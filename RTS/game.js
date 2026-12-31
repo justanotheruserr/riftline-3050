@@ -135,7 +135,7 @@ async function boot(){
  const quality=()=>$('graphics').value
  const reduced=()=>$('motion').checked
  const ui=createCommandUI({
-  sim:()=>sim,selected:()=>selected,groups:()=>groups,selectedGroup:()=>selectedGroup,choose,title,log,closeCatalog,
+  sim:()=>sim,selected:()=>selected,groups:()=>groups,selectedGroup:()=>selectedGroup,choose,title,log,closeCatalog,blockedPurchase,
   mode:()=>mode,setMode:value=>{mode=value;drag=null},pos:(...args)=>pos(...args),ground,
   jump:point=>{if(priorCamera){zoom=priorCamera[2];resetOverview()}focusX=point.x;focusZ=point.z;center()},
   applySettings(id){
@@ -1133,6 +1133,44 @@ async function boot(){
   $('log').append(d);trimLog()
   setTimeout(()=>d.remove(),3800)
   if(cue)sound.cue(cue)
+  return d
+ }
+ const producerWarnings={B2:'lab',B9:'barracks',B10:'factory',B11:'advanced',B8:'airstrip'}
+ const siteWarnings=new Set(['Invalid site','Outside map','Needs level, buildable terrain','Site occupied','Structures overlap','Choose a layout with 1 to 12 structures and a valid site'])
+ function purchaseMessage(issue){
+  if(issue.reason==='complete')return 'Already researched'
+  if(issue.reason==='queued')return 'Queued · Right-click to cancel'
+  return issue.message
+ }
+ function blockedPurchase(error,action){
+  const {code,commander,items}=action
+  const layout=action.action==='layout'
+  if(!layout&&!Object.hasOwn(sim.defs,code))return log(error,true)
+  const issue=layout?sim.previewLayout(action).issue:sim.purchaseIssue(code,commander??productionSeat(code))
+  const reason=issue?.reason||(error==='Build closer to your base'?'closer':siteWarnings.has(error)?'site':'')
+  if(!reason||reason==='unavailable')return log(error,true)
+  const voice=producerWarnings[reason]||reason
+  const name=layout?'Layout':title(code,producerFaction(code))
+  const text=issue?purchaseMessage(issue):error
+  const cues=[voice]
+  let hint=''
+  if(reason==='credits'&&code!=='B3'&&!items?.some(item=>item.code==='B3')&&
+    !sim.units.some(unit=>!unit.team&&unit.code==='B3'&&unit.hp>0)){
+   hint='A supply depot adds income.'
+   cues.push('depot')
+  }else if(reason==='power'&&!items?.some(item=>item.code==='B12')){
+   hint='Build a power reactor.'
+   cues.push('reactor')
+  }
+  $('log').querySelector('.purchaseWarning')?.remove()
+  const notice=log(name+' · '+text,true,null,null)
+  notice.className='purchaseWarning'
+  if(hint){
+   const help=document.createElement('span')
+   help.textContent=hint
+   notice.append(help)
+  }
+  sound.warning(...cues)
  }
  function trimLog(){
   if($('log').children.length>4)$('log').querySelector('div')?.remove()
@@ -1180,10 +1218,12 @@ async function boot(){
     if(!err){log(title(code,producerFaction(code))+' canceled',false,null,'cancel');hud()}
    }
    b.onclick=()=>{
-    const err=sim.canBuy(code,productionSeat(code))
-    if(err)return log(err,true)
+    const owner=productionSeat(code)
+    const error=d.producer?sim.buy(code,owner):sim.canBuy(code,owner)
+    if(error)return blockedPurchase(error,{code,commander:owner})
+    $('log').querySelector('.purchaseWarning')?.remove()
     if(!d.producer){mode=code;closeCatalog();sound.cue('select')}
-    else{mode='';const error=sim.buy(code,productionSeat(code));log(error||title(code,producerFaction(code))+' queued',!!error,null,error?'cancel':'queue')}
+    else{mode='';log(title(code,producerFaction(code))+' queued',false,null,'queue')}
     hud()
    }
    cat.append(b)
@@ -1271,7 +1311,8 @@ async function boot(){
   hud()
  }
  function catalogTip(){
-  const error=hover?sim.canBuy(hover,productionSeat(hover)):''
+  const issue=hover?sim.purchaseIssue(hover,productionSeat(hover)):null
+  const error=issue?purchaseMessage(issue):''
   if(tab!=='tech'){
    if(error)return '<strong>'+error+'</strong>'
    if(tab==='train'&&hover)return 'Click to queue · Right-click to cancel'
@@ -1280,7 +1321,7 @@ async function boot(){
   const player=sim.players[0]
   if(hover){
    const done=player.tech[hover]
-   const status=done?'Researched':error==='Already researched or queued'?'Queued · Right-click to cancel':error
+   const status=done?'Researched':error
    const note=status?'<br><strong class="'+(done?'done':'')+'">'+status+'</strong>':''
    return '<b>'+title(hover)+'</b> · '+sim.defs[hover].seconds+'s<br>'+sim.defs[hover].desc+note
   }
@@ -1414,7 +1455,7 @@ async function boot(){
   const cooldown=Math.ceil(p.cooldowns.orbital)
   const lock=!uplink?'Build an orbital uplink':uplink.jammed?'Uplink jammed':p.power<0?'Restore grid power':cooldown?'Charging for '+cooldown+'s':''
   assetStatus('orbital',!uplink?'Needs uplink':uplink.jammed?'Jammed':p.power<0?'Low power':cooldown?cooldown+'s':'Ready',lock,
-   'Destroys enemy units inside the ring after '+window.orbitalRules.warning+'s. Damages structures. Recharges in '+window.orbitalRules.cooldown+' powered seconds.')
+   'After '+window.orbitalRules.warning+'s, there is a 50% chance all exposed enemy mobile units escape. Otherwise half are destroyed at random, rounded up. Enemy buildings take damage either way. Recharges in '+window.orbitalRules.cooldown+' powered seconds.')
   const rules=window.citadelRules,cost=rules.cost.toLocaleString('en-US'),dome=p.citadel
   const charging=Math.ceil(p.cooldowns.citadel),reason=sim.canCitadel(0,0)
   let status=charging?charging+'s':reason?'Need '+cost:'Ready · '+cost
@@ -1631,8 +1672,16 @@ async function boot(){
   }
  }
  function processEvents(){
+  let alliedEscapes=0,enemyEscapes=0
   for(let i=volley.length-1;i>=0;i--)if(volley[i].at<=clock)fireFrame(volley.splice(i,1)[0])
   for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0,citadelHit} of sim.events.splice(0)){
+   if(type==='evade'){
+    if(a.hp>0&&visible(a)){
+     if(a.team)enemyEscapes++
+     else alliedEscapes++
+    }
+    continue
+   }
    pilot.event(type,a,b)
    if(type==='jam'||type==='dash'){
     if(visible(a))sound.event(type,a)
@@ -1726,6 +1775,12 @@ async function boot(){
     spawnFx('burst',b,3,'#ff923c',max(1,b.r*1.45),y,{major:true,building:b.building,air:b.air,size:b.r},delay)
     orbit.flash(b,elevation(b.x,b.z)+y+1.2,0xff9d3b,b.building?345:125,b.building?16:10,.74,delay)
    }
+  }
+  if(alliedEscapes||enemyEscapes){
+   const groups=[]
+   if(alliedEscapes)groups.push(alliedEscapes+' allied unit'+(alliedEscapes===1?'':'s'))
+   if(enemyEscapes)groups.push(enemyEscapes+' visible enemy unit'+(enemyEscapes===1?'':'s'))
+   log(groups.join(' and ')+' evaded the orbital strike',false,null,null)
   }
  }
  function ring(p,r,color,fill=false,amount=1){
@@ -2382,7 +2437,8 @@ async function boot(){
    mode='';return
   }
   const err=assets[mode]?assets[mode].use(pt):sim.build(mode,pt.x,pt.z)
-  if(err)return log(err,true)
+  if(err)return assets[mode]?log(err,true):blockedPurchase(err,{code:mode})
+  $('log').querySelector('.purchaseWarning')?.remove()
   mode='';sound.cue('place');hud()
  }
  const field=$('field'),mini=$('mini')
@@ -2406,7 +2462,8 @@ async function boot(){
    if(!data)return null
    const model=key(code,faction),item=roster[model],enemy=!!unit?.team
    const ally=unit?partner(unit):online?.coop&&productionSeat(code)!==online.seat
-   return {...data,model,enemy,faction,
+   const issue=unit?null:sim.purchaseIssue(code,productionSeat(code))
+   return {...data,model,enemy,faction,requirement:issue?purchaseMessage(issue):'',
     relation:enemy?'Enemy':ally?'Ally':unit?'Friendly':code.startsWith('B')?'Build':'Production',
     name:item.kit||item.name,role:item.kit?item.name+' · '+item.role:item.role,
     power:-sim.defs[code].power+(code==='B12'&&!enemy&&sim.players[0].tech.reactors?8:0),
@@ -2736,7 +2793,7 @@ async function boot(){
  $('enemy').value='AX'
  $('side').onchange=()=>{ui.traits();mission?browseCampaign():preview()}
  ui.traits()
- const network=setupNetwork({log,options:()=>({...ui.rules(theme,false),difficulty,atlas:mission?null:selectedAtlas?.spec||null}),paused:()=>paused,launch(room,data){
+ const network=setupNetwork({log,blockedPurchase,options:()=>({...ui.rules(theme,false),difficulty,atlas:mission?null:selectedAtlas?.spec||null}),paused:()=>paused,launch(room,data){
   online=room
   room.previous={theme,difficulty,side:$('side').value,enemy:$('enemy').value}
   theme=data.theme;difficulty=room.coop?room.rules.difficulty:'pvp'

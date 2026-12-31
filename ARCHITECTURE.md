@@ -98,13 +98,17 @@ The simulation converts delay into an absolute launch time. Plans contain 1 to 4
 
 `snapshot()` emits state version 3. Restoring older versions scales health to the revised maximum without changing the damage fraction. Active shield fields retain their timers and each ally's remaining allocation. Serialize it immediately for an independent copy because some fields reference live arrays. The state includes players, troops and queues, relay state in map order, rules, contact memory, timers, AI, objective progress, operations, history and results. Unit targets become IDs. Restore derives each rank from stored XP, defaults older units to zero XP, clears former airstrip reservations and resumes interrupted flight orders in the air. The outer envelope uses `relayVersion` 2 for new classic fields. A missing value preserves the previous layout. The timer tuple is next AI decision, wave, patrol, trained counter, wave index, unit serial and world revision.
 
-War asset timers use simulation seconds. `player.descent.arrives` preserves the absolute impact time across saves. New orbital strikes give six seconds of warning, destroy enemy mobile units and deal 480 base damage to buildings, bypassing Citadel. `player.citadel` stores the center, HP, maximum HP and absolute arrival and expiry times. `unit.warp` stores the destination, arrival and end of recovery. `unit.warpReadyAt` records the next legal jump. Older saves start without an active dome or jumps, with the three tier V projects locked.
+War asset timers use simulation seconds. `player.descent.arrives` preserves the absolute impact time across saves. After a six-second warning, one roll per orbital strike gives all living enemy mobile units still touching the ring a 50% chance to escape together. Otherwise the simulation selects half of them at random without replacement, rounding up. Each selected unit is destroyed. Each survivor in the ring emits an `evade` event. Both outcomes bypass Citadel, apply 480 base damage to enemy buildings and preserve the normal terrain effects. Friendly units and buildings are exempt.
+
+Each team initializes `player.orbitalState` from the shared map seed and team index. Saves and multiplayer checksums include this state. Older saves initialize it from the map on load. Both peers use the same sequence to resolve the impact and select casualties.
+
+`player.citadel` stores the center, HP, maximum HP and absolute arrival and expiry times. `unit.warp` stores the destination, arrival and end of recovery. `unit.warpReadyAt` records the next legal jump. Older saves start without an active dome or jumps, with the three tier V projects locked.
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 9
+## Multiplayer protocol 10
 
-Version 1.0.5 adds the Medic to production, formation slots, AI decisions and the simulation of health and experience. Both clients and the relay must use protocol 9. The relay rejects earlier clients before a match starts so they cannot simulate different outcomes.
+Both clients and the host must run the same preview build. Protocol 10 keeps orbital strike outcomes consistent across peers. The relay rejects protocol 9 clients from the published v1.0.5 before a match starts.
 
 The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 

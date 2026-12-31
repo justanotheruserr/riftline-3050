@@ -29,7 +29,7 @@ test('a dreadnought beats one fighter, loses to two, and ties its mirror',()=>{
   }
 })
 
-test('one strike destroys light and heavy tanks but leaves a repairable tower',()=>{
+test('a partial strike hits one of two tanks and leaves a repairable tower',()=>{
   const sim=fresh()
   const [light,heavy,tower,engineer]=seed(sim,[
     ['02',1,5,0],['01',1,-5,0],['B4',1,0,0],['I5',1,0,14],
@@ -39,8 +39,7 @@ test('one strike destroys light and heavy tanks but leaves a repairable tower',(
   sim.step(43)
   assert.equal(sim.strike(0,0),'')
   sim.step(orbitalRules.warning)
-  assert.equal(light.hp,0)
-  assert.equal(heavy.hp,0)
+  assert.equal([light,heavy].filter(unit=>unit.hp===0).length,1)
   assert.equal(tower.hp,tower.maxHp-480)
   assert.ok(tower.hp>180)
   sim.order([engineer],tower.x,tower.z,tower)
@@ -51,14 +50,14 @@ test('one strike destroys light and heavy tanks but leaves a repairable tower',(
   assert.ok(engineer.xp>=100)
 })
 
-test('one strike defeats Ace shields, armor and cover while sparing allies and counting losses once',()=>{
+test('selected orbital hits defeat Ace shields, armor and cover while sparing allies and counting losses once',()=>{
   const sim=createMatch({relays:[],obstacles:[{kind:'rock',x:9.2,z:0,r:1}]},'pvp')
-  const [ship,tank,generator,ally]=seed(sim,[
-    ['11',1,0,0],['01',1,6,0],['05D',1,12,0],['I1',0,-3,0],
+  const [ship,tank,generator,ally,spared]=seed(sim,[
+    ['11',1,0,0],['01',1,6,0],['05D',1,12,0],['I1',0,-3,0],['I3',1,-6,0],
     ['B1',0,-65,0],['B1',1,65,0],['B7',0,-54,0]
   ],true)
-  sim.stop([ship,tank,generator,ally])
-  for(const unit of [ship,tank,generator,ally])unit.stance='passive'
+  sim.stop([ship,tank,generator,ally,spared])
+  for(const unit of [ship,tank,generator,ally,spared])unit.stance='passive'
   for(const unit of [ship,tank])Object.assign(unit,{xp:500,rank:3})
   Object.assign(sim.players[1].tech,{armor:true,composite:true})
   sim.step(22)
@@ -73,6 +72,7 @@ test('one strike defeats Ace shields, armor and cover while sparing allies and c
   const damage=ship.hp+ship.shield+tank.hp+tank.shield
   sim.step(.05)
   assert.equal(ship.hp+ship.shield+tank.hp+tank.shield,0)
+  assert.equal(spared.hp,spared.maxHp)
   assert.equal(ally.hp,ally.maxHp)
   assert.equal(generator.hp,generator.maxHp)
   assert.equal(sim.players[1].airUsed,0)
@@ -81,6 +81,70 @@ test('one strike defeats Ace shields, armor and cover while sparing allies and c
   assert.equal(sim.statsByTeam[0].byCode.B7.kills,2)
   assert.equal(sim.statsByTeam[0].byCode.B7.damage,damage)
   assert.equal(sim.events.filter(event=>event.type==='explode').length,2)
+})
+
+function orbitalMatch(fieldSeed){
+  const previous=window.FIELD
+  window.FIELD={...previous,seed:fieldSeed}
+  let sim
+  try{sim=fresh()}finally{window.FIELD=previous}
+  const units=seed(sim,[
+    ...[-8,-4,0,4,8].map(x=>['I1',1,x,0]),
+    ['I2',0,0,-3],['B3',0,0,-8],['B3',1,0,7],
+    ['B1',0,-65,0],['B1',1,65,0],['B7',0,-54,0]
+  ],true)
+  sim.stop(units)
+  for(const unit of units)unit.stance='passive'
+  sim.players[0].cooldowns.orbital=0
+  assert.equal(sim.strike(0,0),'')
+  return sim
+}
+
+test('one roll per impact lets all five escape or picks three distinct enemies across field seeds',()=>{
+  const outcomes=new Set()
+  let escaped=0
+  for(let fieldSeed=1;fieldSeed<=128;fieldSeed++){
+    const sim=orbitalMatch(fieldSeed)
+    const enemies=sim.units.slice(0,5)
+    const [ally,base,depot]=sim.units.slice(5,8)
+    sim.step(orbitalRules.warning)
+    const losses=enemies.filter(unit=>unit.hp===0)
+    if(!losses.length)escaped++
+    else{
+      assert.equal(losses.length,3)
+      outcomes.add(losses.map(unit=>unit.id).join(','))
+    }
+    assert.equal(sim.statsByTeam[1].lost,losses.length)
+    const escapes=sim.events.filter(event=>event.type==='evade')
+    assert.ok(escapes.every(event=>event.from===event.to))
+    assert.deepEqual(escapes.map(event=>event.from.id).sort(),enemies.filter(unit=>unit.hp>0).map(unit=>unit.id).sort())
+    assert.equal(ally.hp,ally.maxHp)
+    assert.equal(base.hp,base.maxHp)
+    assert.equal(depot.hp,depot.maxHp-480)
+  }
+  assert.ok(escaped>=40&&escaped<=88,'Both roll outcomes must be common')
+  assert.equal(outcomes.size,10,'Every three-of-five subset was selected')
+})
+
+test('orbital rolls agree between peers and survive loading during a second warning',()=>{
+  const first=orbitalMatch(3),peer=orbitalMatch(3)
+  for(const sim of [first,peer]){
+    sim.step(orbitalRules.warning)
+    assert.equal(sim.statsByTeam[1].lost,3)
+    sim.players[0].cooldowns.orbital=0
+    assert.equal(sim.strike(0,0),'')
+    sim.step(orbitalRules.warning-.05)
+  }
+  const resumed=fresh()
+  resumed.restore(save(first))
+  for(const sim of [first,peer,resumed]){
+    sim.step(.05)
+    assert.equal(sim.units.filter(unit=>unit.team===1&&!unit.building).length,2)
+    assert.ok(!sim.units.some(unit=>unit.team===1&&unit.code==='B3'))
+    assert.equal(sim.players[0].descent,null)
+  }
+  assert.deepEqual(save(peer),save(first))
+  assert.deepEqual(save(resumed),save(first))
 })
 
 test('infantry can react after 2.5 seconds and leave the strike zone before impact',()=>{

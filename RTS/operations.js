@@ -46,11 +46,17 @@
     result.cost+=def.cost
     result.power+=Math.max(0,def.power)
     result.items.push({code,x,z,error})
-    if(!result.error&&error)result.error=error
+    if(!result.error&&error){
+     result.error=error
+     const issue=sim.purchaseIssue(code,team,commander)
+     if(issue?.message===error)result.issue=issue
+    }
    }
-   const player=sim.players[team]
-   if(!result.error&&result.cost>player.credits)result.error='Insufficient credits for the full layout'
-   if(!result.error&&result.power>0&&result.power>player.power)result.error='Build a power reactor before placing the full layout'
+   const shortage=sim.resourceIssue(result.cost,result.power,team)
+   if(shortage){
+    result.error='Layout · '+shortage.message
+    result.issue=shortage
+   }
    return result
   }
   function prune(){

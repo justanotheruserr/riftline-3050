@@ -50,6 +50,8 @@ Choose **Skirmish**, **Grassland** and **Easy**. For a first match, leave **Matc
 4. Open **Units** and filter by **Infantry**, **Vehicles**, **Heavy** or **Air**. Click the active filter again to show the whole roster. Each producer holds six orders. The shortest eligible queue takes your order. Hover over the roster counter to see how many of the 65 places are in use or reserved by queued units. Right-click a queued card to refund the unfinished share. Select a production building and right-click the ground to set a rally point.
 5. Build a research lab. **Research** shows three columns of five upgrades. Hover over a project to see its effect and requirements. **Orders → Doctrine** offers two separate choices of permanent bonuses.
 
+**Blocked orders.** Hover or Tab to a card to check what you need. A blocked order shows the credit or power shortfall, missing building, research requirement or placement problem and plays a spoken warning. A supply depot increases income and can help you earn missing credits. Use **Effects** to adjust the voice volume.
+
 Tanks turn their hulls before driving. A short order behind one lets it back up. Turrets can track targets independently. Watch the selected tank's status to see when it is turning or reversing.
 
 ## Controls
@@ -190,7 +192,7 @@ Select a tower or preview its placement to see its reach. Rocket defenses reach 
 
 Choose a ready action under **War assets**. Check the preview and left-click the battlefield or minimap to confirm. Right-click or press **Esc** to cancel targeting.
 
-- **Orbital strike** requires a powered orbital uplink. It charges for 20 powered seconds after construction and 120 powered seconds between uses. Both sides get a six-second warning. Move clear of the entire ring before impact. Any enemy mobile unit touching the blast is destroyed, including shielded aircraft. Buildings take 480 damage before protection. Friendly forces are safe.
+- **Orbital strike** requires a powered orbital uplink. It charges for 20 powered seconds after construction and 120 powered seconds between uses. Both sides get a six-second warning. Move clear of the entire ring before impact. There is a 50% chance all exposed enemy mobile units escape. Otherwise the strike destroys half at random, rounding up. Enemy buildings take 480 base damage either way. Friendly forces are safe.
 - **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 90 seconds after deployment begins.
 - **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 45 seconds from the start of its jump. Jammed or recharging ships and other unit types keep their orders. A blue blueprint traces the hull as the ship accelerates through a portal and emerges at its destination.
 

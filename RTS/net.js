@@ -1,5 +1,10 @@
 'use strict'
-function setupNetwork({launch,log,options,paused=()=>false}){
+function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
+ function reportFailure(error,action){
+  if(blockedPurchase&&(action.op==='buy'||action.op==='build'||action.op==='orders'&&action.action==='layout')){
+   blockedPurchase(error,action)
+  }else log(error,true)
+ }
  const byId=id=>document.getElementById(id)
  const browserMode=location.protocol==='http:'||location.protocol==='https:'
  let active=null
@@ -153,7 +158,7 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:9,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:10,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}
@@ -321,7 +326,7 @@ function setupNetwork({launch,log,options,paused=()=>false}){
     while(index<data.commands.length&&data.commands[index][0]===room.tick){
      const [,seat,action]=data.commands[index++]
      const err=applyOrder(room,seat,action)
-     if(seat===room.seat&&err)log(err,true)
+     if(seat===room.seat&&err)reportFailure(err,action)
     }
     room.base.step(.05)
     if(room.tick===1||room.tick%100===0)room.samples.push([room.tick,checksum(room.base,room.signature)])
@@ -335,7 +340,10 @@ function setupNetwork({launch,log,options,paused=()=>false}){
      room.netStatus.solo=true
      room.netStatus.waiting=false
      status.hidden=true
-     for(const command of room.pending.splice(0))applyOrder(room,room.seat,command)
+     for(const command of room.pending.splice(0)){
+      const error=applyOrder(room,room.seat,command)
+      if(error)reportFailure(error,command)
+     }
      room.refresh()
      log('Partner left · Continue solo with both armies')
      return
@@ -466,6 +474,7 @@ function setupNetwork({launch,log,options,paused=()=>false}){
     room.refresh()
    },
    canBuy:(code,owner=commander)=>sim.canBuy(code,team,owner),
+   purchaseIssue:(code,owner=commander)=>sim.purchaseIssue(code,team,owner),
    checkBuild:(code,x,z)=>sim.checkBuild(code,x,z,team,commander),
    buy:(code,owner=commander)=>sim.canBuy(code,team,owner)||queue({op:'buy',code,...room.coop?{commander:owner}:{}}),
    cancel:(code,owner=commander)=>queued(room,code,team,owner)?queue({op:'cancel',code,...room.coop?{commander:owner}:{}}):'Nothing queued',

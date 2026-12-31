@@ -289,7 +289,11 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
  }
  function issue(cmd,success){
   const error=sim().orders(cmd)
-  if(error){log(error,true);return false}
+  if(error){
+   if(cmd.action==='layout')ctx.blockedPurchase(error,cmd)
+   else log(error,true)
+   return false
+  }
   if(success)log(success)
   return true
  }
@@ -573,7 +577,7 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
   }else if(nav==='layout'&&current){
    const result=state.previewLayout(layout(pt))
    for(const site of result.items){
-    ring(site,state.defs[site.code].r,site.error?'#ff764d':'#b8ff73')
+    ring(site,state.defs[site.code].r,site.error||result.issue?'#ff764d':'#b8ff73')
     if(scale>4){
      const p=pos(site),name=title(site.code),w=canvas.measureText(name).width+9
      canvas.fillStyle='#07151cdd';canvas.fillRect(p.x-w/2,p.y-10,w,18)

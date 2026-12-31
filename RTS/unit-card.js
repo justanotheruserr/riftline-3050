@@ -20,7 +20,8 @@ function createUnitCard({inspect,thumbnail,enabled}){
    <div><b>Strengths</b><span></span></div>
    <div><b>Weaknesses</b><span></span></div>
   </div>
-  <div class="cardLine"></div>`
+  <div class="cardLine"></div>
+  <div class="cardRequirement" hidden></div>`
  const find=name=>card.querySelector('.card'+name)
  function gauge(name,value,max){
   const row=find(name)
@@ -80,6 +81,9 @@ function createUnitCard({inspect,thumbnail,enabled}){
   const line=find('Line')
   line.hidden=!details.length
   line.textContent=details.join('   ·   ')
+  const requirement=find('Requirement')
+  requirement.hidden=!data.requirement
+  requirement.textContent=data.requirement||''
  }
  function hide(){
   if(anchor)anchor.dataset.code?anchor.setAttribute('aria-describedby','tip'):anchor.removeAttribute('aria-describedby')

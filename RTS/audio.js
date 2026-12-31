@@ -1,6 +1,8 @@
 function soundEngine(){
  let ctx,master,loading,session=0,front=false,paused=true,climate,returns
  const tracks={},bank={},loops=[],voices=new Set(),recent=new Map(),buttons=new Set()
+ const warningClips=new Map()
+ let speaking=null,pendingWarning=null
  const {min,max,random,hypot}=Math
  const vary=(value,spread=.07)=>value*(1+(2*random()-1)*spread)
  const camera={x:0,z:0,zoom:49,halfWidth:34,rightX:1,rightZ:0}
@@ -53,6 +55,7 @@ function soundEngine(){
  }
  function level(immediate=false){
   if(!ctx)return
+  if(!warningsEnabled())clearWarnings()
   const adjust=(bus,value,time)=>immediate?bus.gain.setValueAtTime(value,ctx.currentTime):
    bus.gain.setTargetAtTime(value,ctx.currentTime,time)
   adjust(master,document.querySelector('#mute').checked?0:.8,.04)
@@ -63,6 +66,45 @@ function soundEngine(){
    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
    return await ctx.decodeAudioData(bytes.buffer)
   }catch{return null}
+ }
+ function warningsEnabled(){
+  return ctx&&!paused&&!document.getElementById('mute').checked&&document.getElementById('effects').value>0
+ }
+ function clearWarnings(){
+  const source=speaking?.source
+  speaking=pendingWarning=null
+  if(source)source.stop()
+ }
+ function warning(key,secondKey){
+  if(!warningsEnabled())return
+  const keys=[...new Set([key,secondKey])].filter(name=>warningClips.has(name))
+  if(!keys.length)return
+  const id='warning:'+keys.join('/')
+  if(speaking?.id===id||ctx.currentTime-(recent.get(id)?.time??-Infinity)<2)return
+  const request={id,keys,time:ctx.currentTime}
+  if(speaking)pendingWarning=request
+  else speak(request)
+ }
+ async function speak(request){
+  speaking=request
+  const clips=await Promise.all(request.keys.map(key=>warningClips.get(key)))
+  if(speaking!==request)return
+  for(const clip of clips){
+   if(!clip)continue
+   const source=request.source=ctx.createBufferSource()
+   source.buffer=clip
+   source.connect(tracks.effects)
+   recent.set(request.id,{time:ctx.currentTime})
+   await new Promise(resolve=>{
+    source.onended=resolve
+    source.start()
+   })
+   if(speaking!==request)return
+  }
+  speaking=null
+  const next=pendingWarning
+  pendingWarning=null
+  if(next&&ctx.currentTime-next.time<2.5&&warningsEnabled())speak(next)
  }
  function echoPair(taps,stretch){
   const input=ctx.createGain(),outputs=[]
@@ -79,6 +121,7 @@ function soundEngine(){
  }
  function stop(){
   ++session;paused=true
+  clearWarnings()
   for(const src of loops)src.stop()
   loops.length=0
   for(const src of buttons)src.stop()
@@ -113,6 +156,7 @@ function soundEngine(){
     tracks[k]=ctx.createGain()
     tracks[k].connect(master)
    }
+   for(const [key,encoded] of Object.entries(window.RIFTLINE_WARNINGS||{}))warningClips.set(key,decode(encoded))
    loading=Promise.all(Object.entries({...window.SOUNDS,...window.RIFT_FOLEY}).map(async([key,encoded])=>{
     bank[key]=await decode(encoded)
    }))
@@ -358,7 +402,7 @@ function soundEngine(){
    play(gear,volume*.48,.021,rate*pitch)
   }
  }
- return {start,stop,level,cue,event,listener,spatial,get active(){return voices.size+engines.size},
+ return {start,stop,level,cue,warning,event,listener,spatial,get active(){return voices.size+engines.size},
   weather(on){if(front!==on){front=on;level()}},
-  pause(on){paused=on;if(ctx)on?ctx.suspend():ctx.resume()}}
+  pause(on){paused=on;if(on)clearWarnings();if(ctx)on?ctx.suspend():ctx.resume()}}
 }

@@ -543,6 +543,11 @@ header span:before{font-size:11px;color:#b5c9cf}
  font-size:13px;line-height:1.3;padding:12px 14px;
 }
 #unitCard.enemy{--accent:#ffab8b}
+.cardRequirement,#log .purchaseWarning{font-weight:600;color:#ffcb8f}
+.cardRequirement{margin-top:7px;padding:6px 8px;border-radius:3px;background:#432e20;border-left:2px solid #ffa556}
+#log .purchaseWarning{line-height:1.35;background:linear-gradient(105deg,#37281f,#101c25);border-color:#85623f}
+#log .purchaseWarning span{display:block;margin-top:3px;color:#e1e9eb;font-weight:400}
+#hud #mode{max-width:calc(100vw - var(--rail)*var(--interface,1) - 2*var(--gutter));line-height:1.35}
 .cardHead{display:flex;align-items:center;gap:12px;margin-bottom:11px}
 .cardPhoto{
  width:92px;flex:none;background:radial-gradient(ellipse at center,#35525f,#1b303a);

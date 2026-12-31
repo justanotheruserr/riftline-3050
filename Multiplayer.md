@@ -11,7 +11,7 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Version 1.0.5 requires multiplayer protocol 9** so both players see the same Medic orders and healing. Finish your current match, update both players to v1.0.5 and restart the host with the new release. Create a new room and share a fresh invite. Reload any browser tabs still running the previous version before joining.
+**Both players and the host need the same preview build.** The preview uses protocol 10 for the new orbital strike rules. The published v1.0.5 uses protocol 9 and cannot join a preview match. Finish your match, restart the host from the preview folder and reload both clients. Create a new room and share a fresh invite.
 
 ## Co-op
 
@@ -37,7 +37,9 @@ Select your army and use **Orders** to choose a stance or formation, plan routes
 
 Select units and press **Shift + 1–9** or **Ctrl + 1–9** to save a group on your computer. Tap the digit to recall the group or double-tap to center on it. These shortcuts leave your partner's group assignments intact.
 
-For **War assets**, choose the action and left-click either the battlefield or minimap. Right-click or press **Esc** to cancel. Orbital strikes give both teams six seconds to clear the ring. A Citadel cannot protect units from an orbital strike.
+For **War assets**, choose the action and left-click either the battlefield or minimap. Right-click or press **Esc** to cancel.
+
+Both teams get six seconds of warning before an **Orbital strike**. Move completely outside the ring to guarantee escape. At impact, the remaining enemy mobile units have a 50% chance to escape together. Otherwise, half of them are destroyed at random, rounded up. If five are still inside, either all five escape or three are destroyed. Enemy buildings always take 480 base damage. A Citadel cannot block the strike. Friendly units and buildings are safe.
 
 The menu keeps the match running. If network contact drops briefly, leave the page open while it retries. After about 24 seconds without contact, the server marks the disconnected player as gone. Closing or refreshing the page abandons your seat. Multiplayer has no persistent saves or late joins.
 

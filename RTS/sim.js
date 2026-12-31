@@ -80,6 +80,7 @@ window.formationSlots=function(troops,x,z,defs,bounds=window.FIELD||{halfX:320,h
 window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   const {halfX,halfZ,baseX,baseZ}=map.atlas||window.FIELD||{halfX:320,halfZ:216,baseX:232,baseZ:84}
   const scale=map.atlas?.spec.scale??window.FIELD?.scale??4
+  const orbitalSeed=map.atlas?.spec.seed??window.FIELD?.seed??0
   if(map.atlas&&!map.atlas.validation.ok)throw Error('Map validation failed')
   const outside=(x,z,r=0)=>Math.abs(x)>halfX-r||Math.abs(z)>halfZ-r
   const easy=difficulty==='easy',hard=difficulty==='hard',pvp=difficulty==='pvp'
@@ -122,7 +123,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     [380,8,2,745,5,'Prioritizes aircraft. Weak against infantry.'],
     [345,7,2,665,5,'Rapid anti-infantry defense. Cannot target air.'],
     [395,8,3,750,5,'Surveys a radius of 84 and boosts attack range by 8%.'],
-    [1050,22,3.5,1100,13,'Charges an orbital strike every '+window.orbitalRules.cooldown+' powered seconds.'],
+    [1050,22,3.5,1100,13,'Charges every '+window.orbitalRules.cooldown+' powered seconds. Damages enemy buildings. Mobile enemies have a 50% chance to all escape. Otherwise half are destroyed, rounded up.'],
     [760,15,7.8,1700,9,'Builds aircraft. Set a rally point to deploy them.'],
     [310,6,3,840,3,'Trains infantry, including engineers and medics.'],
     [510,10,4,1240,6,'Produces light tanks, jeeps and APCs.'],
@@ -183,6 +184,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     sim.weather={name:'Clear',desc:'',...strategy?.weather?.[theme],active:false,remaining:0}
     for(const p of players){
       p.faction=factions[p.team]
+      p.orbitalState??=(orbitalSeed^(p.team<<31))>>>0
       p.doctrines??=[]
       p.earned??=0
       p.spent??=0
@@ -432,20 +434,37 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     }
     return best
   }
-  function canBuy(code,team=0,commander=0){
-    const p=players[team],d=defs[code]
-    if(!d||code==='B1')return 'Unavailable'
-    if(code==='B11'&&!p.tech.heavy)return 'Research Heavy engineering first'
-    for(const key of d.requires||[])if(!p.tech[key])return 'Research '+defs[key].name+' first'
-    if(d.producer){
-      const u=producer(team,code,commander)
-      if(!u)return 'Requires '+({B2:'research lab',B9:'barracks',B10:'factory',B11:'advanced factory',B8:'airstrip'})[d.producer]
-      if(!d.r&&(p.tech[code]||units.some(b=>b.team===team&&b.queue.some(q=>q.code===code))))return 'Already researched or queued'
-      if(u.queue.length>=6)return 'Queue full'
-      if(d.r&&units.filter(v=>v.team===team).reduce((sum,v)=>sum+(mobile(v)?1:v.code==='B2'?0:v.queue.length),0)>=65)return 'Unit limit reached'
+  function resourceIssue(cost,power,team=0){
+    const player=players[team]
+    const credits=Math.max(0,Math.ceil(cost-player.credits))
+    const energy=power>0?Math.max(0,Math.ceil(power-player.power)):0
+    if(!credits&&!energy)return null
+    const deficits=[]
+    if(credits)deficits.push(credits+(credits===1?' credit':' credits'))
+    if(energy)deficits.push(energy+' power')
+    return {reason:credits&&energy?'both':credits?'credits':'power',message:'Short by '+deficits.join(' and ')}
+  }
+  const producerNames={B2:'research lab',B9:'barracks',B10:'factory',B11:'advanced factory',B8:'airstrip'}
+  function purchaseIssue(code,team=0,commander=0){
+    const player=players[team],def=defs[code]
+    if(!def||code==='B1')return {reason:'unavailable',message:'Unavailable'}
+    if(code==='B11'&&!player.tech.heavy)return {reason:'research',message:'Research Heavy engineering first'}
+    for(const tech of def.requires||[])if(!player.tech[tech])return {reason:'research',message:'Research '+defs[tech].name+' first'}
+    if(def.producer){
+      const source=producer(team,code,commander)
+      if(!source)return {reason:def.producer,message:'Requires '+producerNames[def.producer]}
+      if(!def.r&&(player.tech[code]||units.some(b=>b.team===team&&b.queue.some(q=>q.code===code)))){
+        return {reason:player.tech[code]?'complete':'queued',message:'Already researched or queued'}
+      }
+      if(source.queue.length>=6)return {reason:'queue',message:'Queue full · 6 / 6'}
+      if(def.r&&units.filter(v=>v.team===team).reduce((sum,v)=>sum+(mobile(v)?1:v.code==='B2'?0:v.queue.length),0)>=65){
+        return {reason:'limit',message:'Unit limit reached · 65 / 65'}
+      }
     }
-    if(d.power>0&&p.power<d.power)return 'Build a power reactor'
-    return p.credits<d.cost?'Insufficient credits':''
+    return resourceIssue(def.cost,def.power,team)
+  }
+  function canBuy(code,team=0,commander=0){
+    return purchaseIssue(code,team,commander)?.message||''
   }
   function check(code,x,z,team=0,commander=0){
     const err=canBuy(code,team,commander)
@@ -999,6 +1018,13 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     emit('charge',b,{x,z})
     return ''
   }
+  function orbitalDraw(player){
+    player.orbitalState=(player.orbitalState+0x9e3779b9)>>>0
+    let value=player.orbitalState
+    value=Math.imul(value^(value>>>16),0x21f0aaad)
+    value=Math.imul(value^(value>>>15),0x735a2d97)
+    return ((value^(value>>>15))>>>0)/4294967296
+  }
   function arrival(player){
     const target=player.descent
     if(!target||sim.time+1e-8<target.arrives)return
@@ -1006,11 +1032,20 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     const source={team:player.team,code:'B7',x:target.x,z:target.z}
     emit('orbital',source,target)
     world?.damage(target,3)
+    const exposed=[]
     for(const unit of units){
-      if(unit.team===player.team||dist(unit,target)>window.orbitalRules.radius+unit.r)continue
+      if(unit.hp<=0||unit.team===player.team||dist(unit,target)>window.orbitalRules.radius+unit.r)continue
       if(unit.building)hurt(unit,480,source)
-      else hurt(unit,unit.hp+unit.shield+1,source,1)
+      else exposed.push(unit)
     }
+    const hits=orbitalDraw(player)<.5?0:ceil(exposed.length/2)
+    for(let index=0;index<hits;index++){
+      const pick=index+Math.floor(orbitalDraw(player)*(exposed.length-index))
+      const unit=exposed[pick]
+      exposed[pick]=exposed[index]
+      hurt(unit,unit.hp+unit.shield+1,source,1)
+    }
+    for(let index=hits;index<exposed.length;index++)emit('evade',exposed[index],exposed[index])
   }
   function careAmount(code,player){
     const base=code==='I6'?defs.I6.healing:code==='B13'?28:code==='I5'?(player.doctrines.includes('fortify')?27.3:21):15
@@ -1590,7 +1625,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     B4:['Aircraft, drones','Infantry, power loss'],
     B5:['Infantry, light vehicles','Aircraft, power loss'],
     B6:['Wide vision, extra range','Jammers, power loss'],
-    B7:['Destroys units in the blast','Jammers, power loss'],
+    B7:['Buildings and clustered units','Jammers, power loss'],
     B8:['Aircraft production','Artillery, attack jets'],
     B9:['Infantry production','Tanks, artillery'],
     B10:['Light vehicles and support','Artillery, attack jets'],
@@ -2286,6 +2321,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(p.team!==team||!Number.isFinite(p.credits)||!p.tech||!p.cooldowns||p.doctrines&&(!Array.isArray(p.doctrines)||
         p.doctrines.some((id,index)=>!strategy?.doctrines.some(choice=>choice.id===id&&choice.stage===index+1))))throw Error('Invalid player data')
       for(const code of research)p.tech[code]??=false
+      if(p.orbitalState!=null&&(!Number.isInteger(p.orbitalState)||p.orbitalState<0||p.orbitalState>0xffffffff))throw Error('Invalid orbital state')
       p.cooldowns.citadel??=0
       p.citadel??=null
       const rule=window.citadelRules
@@ -2373,7 +2409,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     history?.restore(data.history)
   }
   indexUnits()
-  Object.assign(sim,{step,order,stop,build,checkBuild:check,buy,cancel,canBuy,strike,canCitadel,citadel,canWarp,warpPoints,warp,
+  Object.assign(sim,{step,order,stop,build,checkBuild:check,buy,cancel,canBuy,purchaseIssue,resourceIssue,strike,canCitadel,citadel,canWarp,warpPoints,warp,
     snapshot,restore,chooseDoctrine,canDoctrine,visible,sight,cover,contacts,exitPoint,unitInfo,
     canDirect,direct,directInput,directTarget})
   const operations=window.createOperations?.(sim)
