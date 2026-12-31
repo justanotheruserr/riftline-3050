@@ -11,7 +11,7 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Upgrading to 1.0.1** requires both players to use multiplayer protocol 6. Finish your match before updating. The host stops the old hosting service, starts it again from the updated release, and opens the newly hosted game. They create a new room and send a fresh invite. The friend opens that invite, chooses a faction and selects **Join**. An old room code or an already open game tab can point to the previous version.
+**Upgrading to 1.0.2** requires both players to use multiplayer protocol 7. Finish your match before updating. The host stops the old hosting service, starts it again from the updated release, and opens the newly hosted game. They create a new room and send a fresh invite. The friend opens that invite, chooses a faction and selects **Join**. An old room code or an already open game tab can point to the previous version.
 
 ## Co-op
 

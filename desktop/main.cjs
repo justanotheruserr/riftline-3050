@@ -5,7 +5,7 @@ const {spawn} = require('node:child_process')
 const {existsSync} = require('node:fs')
 const path = require('node:path')
 const {randomUUID} = require('node:crypto')
-const {invitedGame, gameFile, gamePage, hostedPage} = require('./routing.cjs')
+const {invitedGame, gameFile, gamePage, hostedPage, pilotPermission} = require('./routing.cjs')
 
 const root = app.getAppPath()
 const icon = path.join(__dirname, 'riftline.ico')
@@ -13,8 +13,12 @@ const product = 'Riftline 3050'
 let lobby, online, hostManager
 
 function protect(browserSession, origin) {
-  browserSession.setPermissionRequestHandler((_contents, _name, callback) => callback(false))
-  browserSession.setPermissionCheckHandler(() => false)
+  const allowed = (contents, permission, details) => Boolean(contents && !contents.isDestroyed() &&
+    contents.isFocused() && pilotPermission(root, origin, contents.getURL(), permission, details))
+  browserSession.setPermissionRequestHandler((contents, permission, callback, details) =>
+    callback(allowed(contents, permission, details)))
+  browserSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    allowed(contents, permission, details))
   browserSession.webRequest.onBeforeRequest((details, callback) => {
     const url = new URL(details.url)
     let allowed = url.protocol === 'data:' || url.protocol === 'blob:'

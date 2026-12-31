@@ -334,13 +334,48 @@ test('the guest network view routes special abilities to the right team and rema
     await sync()
     assert.ok(attacker.hp<attacker.maxHp)
     assert.equal(ship.direct.fire,false)
+    if(mode==='coop'){
+      const escort=view.units.find(unit=>unit.commander===1&&unit.code==='08')
+      const ids=[ship.id,escort.id],point={x:50,z:30}
+      const fromHost=async command=>{
+        reply.commands=[[++reply.tick,0,command]]
+        await sync()
+        assert.ok(ship.direct,'host '+command.op+' interrupted the guest pilot')
+        assert.equal(ship.goal,null)
+      }
+      await fromHost({op:'order',ids,...point})
+      assert.ok(escort.goal)
+      await fromHost({op:'stop',ids})
+      assert.equal(escort.goal,null)
+      await fromHost({op:'orders',action:'set',ids,stance:'hold'})
+      assert.equal(ship.stance,'passive')
+      assert.equal(escort.stance,'hold')
+      await fromHost({op:'orders',action:'plan',groups:ids.map(id=>({ids:[id],points:[point]}))})
+      assert.deepEqual(view.plans()[0].groups.map(group=>group.ids),[[escort.id]])
+      await fromHost({op:'orders',action:'append',ids,point:{x:75,z:35}})
+      assert.equal(view.plans()[0].groups[0].points.length,2)
+      base.units.find(unit=>unit.id===ship.id).warpReadyAt=0
+      await fromHost({op:'warp',ids:[ship.id],...point})
+      assert.ok(!ship.warp)
+    }
     assert.equal(view.direct(ship,null),'')
     await sync()
     assert.equal(ship.direct,null)
     if(mode==='coop'){
       const partner=view.units.find(unit=>unit.commander===0&&unit.code==='08')
       assert.ok(view.direct(partner,controls))
+      reply.commands=[[++reply.tick,0,{op:'direct',ids:[partner.id],input:controls}],
+        [reply.tick,0,{op:'order',ids:[ship.id],x:50,z:30}]]
+      await sync()
+      assert.ok(ship.goal,'host can command the ship after the guest leaves Pilot')
+      assert.match(view.stop([partner]),/pilot/i)
+      assert.equal(view.stop([partner,ship]),'')
+      await sync()
+      assert.ok(partner.direct)
+      assert.equal(ship.goal,null)
       room.solo=true
+      assert.equal(view.stop([partner]),'')
+      assert.equal(partner.direct,null)
       assert.equal(view.direct(partner,controls),'')
       assert.ok(partner.direct)
     }

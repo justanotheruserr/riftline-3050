@@ -1181,7 +1181,7 @@ async function boot(){
   const preview=d?.r?sim.unitInfo(k,factionOf(owner),hover?null:selected[0]):null
   const seconds=preview?Number(preview.seconds.toFixed(2)):d?.seconds
   const power=d?.power?-d.power+(k==='B12'&&sim.players[0].tech.reactors?8:0):0
-  const reach=d?.damage?(k==='05B'||k==='05D'?' · Fire range ':' · Range ')+Number((preview?.range??window.unitReach(d,sim.players[0])).toFixed(2)):''
+  const reach=d?.range?(d.supportRange?' · Fire range ':d.damage?' · Range ':' · Reach ')+Number((preview?.range??window.unitReach(d,sim.players[0])).toFixed(2)):''
   const objective=sim.mission?.objective||(sim.rules?.victory==='control'?'Hold a majority of relays for 90 seconds or destroy enemy HQ.':'Destroy enemy HQ. Send ground units or aircraft to relays for income.')
   const complete=sim.players[0].tech[k]
   const details=complete?'Researched':err==='Already researched or queued'?'Queued · Right-click to cancel':err

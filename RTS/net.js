@@ -153,7 +153,7 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:6,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:7,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}
@@ -352,7 +352,26 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   const sim=room.base,shared=!room.coop||sim.defs[code]?.producer==='B2'
   return sim.units.some(u=>u.team===team&&(shared||u.commander===owner)&&u.queue.some(q=>q.code===code))
  }
+ function partnerPilot(room,seat){
+  if(room.coop&&!room.solo)return room.base.units.find(u=>!u.team&&u.commander!==seat&&u.direct)?.id
+ }
+ // Check again at the shared tick in case the partner entered Pilot while an order was in flight.
+ function sharedOrder(room,seat,cmd){
+  const plan=cmd.op==='orders'&&cmd.action==='plan'
+  if(cmd.op==='direct'||(!plan&&!Array.isArray(cmd.ids)))return cmd
+  const pilot=partnerPilot(room,seat)
+  if(!pilot)return cmd
+  const excludePilot=group=>({...group,ids:group.ids.filter(id=>id!==pilot)})
+  if(plan){
+   const groups=cmd.groups.map(excludePilot).filter(group=>group.ids.length)
+   return groups.length?{...cmd,groups}:null
+  }
+  const order=excludePilot(cmd)
+  return order.ids.length?order:null
+ }
  function applyOrder(room,seat,cmd){
+  cmd=sharedOrder(room,seat,cmd)
+  if(!cmd)return 'Partner is piloting this unit'
   const sim=room.base
   const team=room.coop?0:seat
   const commander=room.coop?seat:0
@@ -386,6 +405,8 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   const commander=room.commander
   const own=unit=>unit.team===team?0:1
   function queue(cmd){
+   cmd=sharedOrder(room,room.seat,cmd)
+   if(!cmd)return 'Partner is piloting this unit'
    if(cmd.op==='strike'&&(Math.abs(cmd.x)>FIELD.halfX||Math.abs(cmd.z)>FIELD.halfZ))return 'Outside map'
    if(cmd.op==='order'||cmd.op==='rally'){
     cmd.x=Math.max(-FIELD.halfX,Math.min(FIELD.halfX,cmd.x))
@@ -415,7 +436,10 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   }
   const ids=group=>group.filter(u=>!u.team&&u.hp>0).map(u=>u.id)
   const native=u=>sim.units.find(v=>v.id===u.id)
-  const ships=group=>group.filter(unit=>!unit.team&&unit.code==='11').map(native)
+  const ships=group=>{
+   const pilot=partnerPilot(room,room.seat)
+   return group.filter(unit=>!unit.team&&unit.code==='11'&&unit.id!==pilot).map(native)
+  }
   const view=room.view={
    defs:sim.defs,research:sim.research,events:[],stats:sim.statsByTeam[team],players:[sim.players[team],sim.players[1-team]],
    statsByTeam:[sim.statsByTeam[team],sim.statsByTeam[1-team]],history:sim.history,localTeam:team,netStatus:room.netStatus,

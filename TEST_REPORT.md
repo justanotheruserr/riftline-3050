@@ -1,3 +1,12 @@
+# Riftline 3050 · 1.0.2 test record
+
+Local checks on December 31, 2026
+
+- All 23 simulation scripts passed. The range checks covered base stats, optics, radar, both upgrades, loss of radar power, support radii and first contact against both towers. The [balance report](BALANCE_REPORT.md) gives the matchups and trial conditions.
+- Chrome entered all 20 unit classes. The Pilot regression suite covered native capture, denied capture, mouse look with buttons held, zoom and fire in both orders, re-entry, cursor styles, targeting overlap and return to the map. The card test checked the repair jeep's separate firing and support radii.
+- The Windows executable and a locally hosted game in Electron each passed six consecutive capture and release cycles. The checks read pointer lock and computed cursor state. They did not record the physical Windows cursor.
+- The 1 vs 1 map check verified both clients through tick 200. In co-op, the Japanese guest piloted a tank, both clients matched through tick 300, and the guest took over after the US host left. A separate paired-order test checked that a teammate's orders skip the piloted unit. These runs used a local relay.
+
 # Riftline 3050 · 1.0.1 test record
 
 Local checks on December 31, 2026

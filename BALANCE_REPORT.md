@@ -8,6 +8,40 @@ A Citadel costs 1,200 credits. It blocks regular fire for up to 45 seconds after
 
 Older saves retain their health percentages, shield levels and construction progress. Loading a save from version 2 or earlier applies the new health limits once, including faction bonuses for both allied commanders. Classic matches use the base values.
 
+## Engagement ranges
+
+Range runs from the firing unit's center to the edge of the target. A rocketeer can engage a main battle tank at a center distance of 17.6. The tank can hit back at 17.5. The light tank has a shorter reach but moves faster. A launcher covers aircraft farther out than a fighter or a Sky dreadnought. Artillery reaches farthest among mobile units and requires an escort against aircraft.
+
+Advanced optics adds 15% and a working radar adds 8%. Their combined multiplier is 1.242. A second radar adds coverage without stacking the bonus. A powered, unupgraded laser tower reaches artillery at 40.53 center distance. Fully upgraded artillery needs to close to 38.018 to hit that tower. The rocket tower covers another two units of distance and can also target aircraft.
+
+| Code | Role | Base | Optics and radar | Fixed support radius |
+|---|---|---:|---:|---:|
+| I1 | Rifleman | 10 | 12.42 | |
+| I2 | Rocketeer | 16 | 19.87 | |
+| I3 | Sniper | 21 | 26.08 | |
+| I4 | Assassin | 3 | 3.73 | |
+| I5 | Engineer | — | — | 8 repair |
+| 01 | Main battle tank | 17 | 21.11 | |
+| 02 | Light tank | 14 | 17.39 | |
+| 03 | Artillery | 29 | 36.02 | |
+| 04 | Rocket launcher | 25 | 31.05 | |
+| 05A | Gun jeep | 13 | 16.15 | |
+| 05B | Interceptor jeep | 11.5 | 14.28 | 8 intercept |
+| 05C | Jammer jeep | 9.5 | 11.80 | 12 disruption |
+| 05D | Shield jeep | 11 | 13.66 | 8 shield |
+| 05F | Repair jeep | 10.5 | 13.04 | 12 repair |
+| 06 | APC | 12 | 14.90 | |
+| 07 | Recon drone | 12.5 | 15.53 | |
+| 08 | Helicopter | 15.5 | 19.25 | |
+| 09 | Fighter | 22 | 27.32 | |
+| 10 | Strike jet | 18 | 22.36 | |
+| 11 | Sky dreadnought | 23.5 | 29.19 | |
+| B4 | Rocket defense | 41 | 50.92 | |
+| B5 | Laser defense | 39 | 48.44 | |
+| B13 | Workshop | — | — | 12 repair |
+
+The table rounds upgraded values to two decimals. Repair and disruption measure to the target's edge. Interception and shield projection use center distance. Engineers repair damaged allied vehicles, aircraft and completed buildings. They use the same reach under automatic control, direct orders and Pilot. Radar and optics leave all support radii unchanged.
+
 ## Run another comparison
 
 Use Node.js 20 or later from the Foundry directory. The simulation tests use the bundled game files and need no npm install.
@@ -25,9 +59,9 @@ Damage includes shield absorption and excludes overkill. The efficiency column d
 
 ## Observed results
 
-Node v24.22.3 ran the default 90 trials before and after this pass. Every matchup kept its outcome. In the 84 trials that finished within 36 seconds, mean duration rose from 7.58 to 9.20 seconds (+21.5%). The six dreadnought versus tank trials reached the time limit on both builds.
+Node v24.22.3 ran the default 90 trials. In the 84 trials that finished within 36 seconds, mean duration was 9.19 seconds. The six dreadnought versus tank trials reached the time limit.
 
-At distance 22, the launcher took 4.70 seconds to defeat a fighter, up from 2.40. Some matchups got faster. Three rocketeers defeated a heavy tank in 7.20 seconds, down from 9.15. At equal cost, two riflemen and two rocketeers lost to the jeep and light tank at distance 10 and won at 22 and 40.
+At distance 22, the launcher took 4.70 seconds to defeat a fighter. Three rocketeers defeated a heavy tank in 7 seconds. At equal cost, two riflemen and two rocketeers lost to the jeep and light tank at distance 10 and won at 22 and 40.
 
 All 45 pairs agreed across both insertion orders on outcome, duration, damage and remaining value. Damage calculations now use the protection each unit had at the start of the volley. A promotion earned during that volley affects subsequent attacks.
 
@@ -35,21 +69,21 @@ These rows show distance 22 with the left side inserted first. The outcome colum
 
 | Left | Right | Credits | Damage dealt | Remaining value | Seconds | Left result |
 |---|---|---:|---:|---:|---:|---|
-| `I4` | `I3` | 245 / 215 | 68 / 37.57 | 68.43% / 0% | 1.80 | 6 wins |
-| `I1*3` | `I4` | 285 / 245 | 119 / 138.36 | 48.76% / 0% | 3.75 | 6 wins |
-| `I2*3` | `01` | 540 / 580 | 650 / 124.64 | 51.69% / 0% | 7.20 | 6 wins |
-| `01` | `I1*6` | 580 / 570 | 540 / 407.62 | 37.29% / 0% | 32.00 | 6 wins |
-| `06` | `I1*4` | 355 / 380 | 360 / 114.61 | 74.81% / 0% | 12.30 | 6 wins |
+| `I4` | `I3` | 245 / 215 | 68 / 57.8 | 51.43% / 0% | 1.85 | 6 wins |
+| `I1*3` | `I4` | 285 / 245 | 119 / 138.36 | 48.76% / 0% | 3.65 | 6 wins |
+| `I2*3` | `01` | 540 / 580 | 650 / 124.64 | 51.69% / 0% | 7.00 | 6 wins |
+| `01` | `I1*6` | 580 / 570 | 540 / 398.92 | 38.63% / 0% | 31.80 | 6 wins |
+| `06` | `I1*4` | 355 / 380 | 360 / 111.59 | 75.47% / 0% | 12.10 | 6 wins |
 | `04` | `09` | 690 / 575 | 301 / 31.98 | 89.85% / 0% | 4.70 | 6 wins |
-| `09` | `08` | 575 / 490 | 369 / 112.05 | 62.77% / 0% | 4.35 | 6 wins |
-| `03` | `I1*7` | 660 / 665 | 630 / 115.3 | 53.88% / 0% | 7.10 | 6 wins |
+| `09` | `08` | 575 / 490 | 369 / 112.05 | 62.77% / 0% | 4.25 | 6 wins |
+| `03` | `I1*7` | 660 / 665 | 630 / 121.22 | 51.51% / 0% | 7.10 | 6 wins |
 | `11` | `01*3` | 1950 / 1740 | 1300 / 0 | 100% / 33.33% | 36.00 | 6 timeouts |
 | `11` | `09` | 1950 / 575 | 301 / 510.86 | 84.47% / 0% | 5.60 | 6 wins |
-| `11` | `09*2` | 1950 / 1150 | 457.98 / 1440 | 0% / 23.92% | 10.20 | 6 losses |
-| `11` | `09*3` | 1950 / 1725 | 238.14 / 1440 | 0% / 73.63% | 5.15 | 6 losses |
-| `11` | `04*3` | 1950 / 2070 | 945 / 1120.39 | 29.06% / 0% | 9.30 | 6 wins |
-| `01,I5` | `02*2` | 740 / 650 | 658 / 428.51 | 37.68% / 0% | 13.55 | 6 wins |
-| `I1*2,I2*2` | `05A,02` | 550 / 550 | 524 / 180 | 65.45% / 0% | 8.65 | 4 wins, 2 losses |
+| `11` | `09*2` | 1950 / 1150 | 457.98 / 1440 | 0% / 23.92% | 10.15 | 6 losses |
+| `11` | `09*3` | 1950 / 1725 | 238.14 / 1440 | 0% / 73.63% | 5.10 | 6 losses |
+| `11` | `04*3` | 1950 / 2070 | 945 / 1266.56 | 15.77% / 0% | 9.30 | 6 wins |
+| `01,I5` | `02*2` | 740 / 650 | 658 / 428.51 | 37.68% / 0% | 13.40 | 6 wins |
+| `I1*2,I2*2` | `05A,02` | 550 / 550 | 524 / 180 | 65.45% / 0% | 8.45 | 4 wins, 2 losses |
 
 The lab seeds mobile units through the public snapshot API on a flat, empty classic field. Both groups advance toward opposite goals in 50 ms steps. Aircraft start in flight with no airstrips. Current runs include automatic promotions. The lab excludes research, faction bonuses, base costs, production delays and player interventions. The dreadnought versus three tanks timed out even though the dreadnought took zero damage. Use these results to compare specific interactions. They cannot establish faction win rates.
 
@@ -59,6 +93,7 @@ The lab seeds mobile units through the public snapshot API on a flat, empty clas
 |---|---|
 | `node Tools/check.cjs` | Run the simulation scripts in fresh processes, stopping on the first failure. |
 | `node Tools/counter-check.cjs` | Check 27 expected results at gaps 10, 22 and 40, two orders and three step sizes. All 486 passed. Also checks mirror duels, two towers and movement states. |
+| `node Tools/reach-check.cjs` | Test card range against automatic and Pilot attacks with four upgrade states. Check radar loss, support radii, long-range initiative and tower advantage over every compatible class with full research. |
 | `node Tools/ship-test.cjs` | Air production, refunds, rally points, shields, save recovery and continued flight after airstrip loss. |
 | `node Tools/pilot-check.cjs` | Pilot all 20 mobile classes and check movement, aim, visibility, repairs, cooldowns, stance, co-op ownership and handoff to map orders. |
 | `node Tools/durability.cjs` | Check orbital evacuation and damage, three launcher volleys, dreadnought matchups, tower repairs, power loss, defense range and health migration. |

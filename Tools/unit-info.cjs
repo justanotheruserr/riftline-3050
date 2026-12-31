@@ -52,7 +52,7 @@ test('a live card follows damage, armor, range, promotions and shields without c
   assert.equal(card.rank,3)
   assert.equal(card.xp,500)
   close(card.damage,69*1.2*1.13)
-  close(card.range,15*1.15)
+  close(card.range,17*1.15)
   close(card.damageReduction,1-.8*.82*.91)
   close(sim.unitInfo('B9').seconds,6/1.25)
   const dread=sim.unitInfo('11',null,ship)

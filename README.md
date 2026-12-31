@@ -78,11 +78,13 @@ Choose **Settings** in the lobby or **Settings & hotkeys** from the in-game menu
 Select one infantry unit, vehicle or aircraft and press **V** or choose **Pilot**. Taking control cancels that unit's previous orders. The rest of its formation continues on its route.
 
 - Move with **WASD** relative to where you look. Tracked vehicles turn into a new direction and can reverse. Aircraft maintain their flight height.
-- Look with the mouse or arrow keys. Hold the right mouse button to zoom.
+- Move the mouse to look. Pilot hides the cursor and captures the mouse so you can keep turning. If the browser blocks capture, click inside the view to retry or use the arrow keys. Hold the right mouse button to zoom. You can keep looking and firing while zoomed.
 - Center the reticle on a visible enemy in range. Tap or hold the left mouse button or **Space** to fire. The unit keeps its usual targets, range and cooldown. Even a unit set to Passive can fire on your command.
 - As an engineer, aim at a damaged allied vehicle, aircraft or completed building and use the same controls to repair it. Jeep support systems continue working automatically.
 
-Press **V** or **Esc** to return to the map. The unit resumes its usual stance and keeps its experience. In co-op, each player can pilot one unit from their own army at the same time.
+The range display shows the distance to the target's edge followed by your current reach. For example, **Range 9 / 10** means the target is one unit inside your range. With no target, you see just your reach.
+
+Press **V** or **Esc** to return to the map and restore the cursor. Switching away from the game also ends Pilot mode. The unit resumes its usual stance and keeps its experience. In co-op, each player can pilot one unit from their own army at the same time. Group orders from a teammate skip the unit you are piloting.
 
 ## Commanding several groups
 
@@ -174,7 +176,7 @@ When free to act, troops can use nearby cover, prioritize threats to allies and 
 
 Hover over a unit or building on the field to see its health, shields, strengths and weaknesses. Your own cards reflect promotions and research. Enemy cards show visible health and shields with standard faction stats. Hover over a production choice to compare recruits before spending credits.
 
-Select a tower or preview its placement to see its reach. Rocket defenses reach 38 units and laser defenses reach 36 before bonuses.
+Select a tower or preview its placement to see its reach. Rocket defenses reach 41 units and laser defenses reach 39 before bonuses. Both outrange fully upgraded artillery. See the [range table](BALANCE_REPORT.md#engagement-ranges) for every unit and its support abilities.
 
 ## War assets
 

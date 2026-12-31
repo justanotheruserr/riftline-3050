@@ -1,3 +1,13 @@
+# Riftline 3050 · 1.0.2
+December 31, 2026
+
+- Pilot hides the cursor, captures the mouse on the game page and restores the cursor when you leave. If capture fails, click to retry or look with the arrow keys.
+- Zoom and fire work together in either order. Releasing one button keeps the other action active. Returning to Pilot resets the field of view.
+- The reticle favors a valid target when contacts overlap. The display shows the distance to its edge and the unit's current range.
+- A co-op partner's group orders skip your piloted unit until you return to the map.
+- Rebalanced [engagement ranges](BALANCE_REPORT.md#engagement-ranges) for all 20 mobile roles and both towers. Support jeeps show separate firing and support ranges.
+- Multiplayer uses protocol 7. Update both clients and restart the host with the new version before creating a room.
+
 # Riftline 3050 · 1.0.1
 December 31, 2026
 

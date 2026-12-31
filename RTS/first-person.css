@@ -2,6 +2,7 @@
 #actions #pilot:disabled{color:var(--dim);border-color:var(--edge);background:#122530;cursor:help}
 #actions #pilot:enabled:hover{background:#205966;border-color:#c9fffe}
 #hud.piloting{visibility:hidden}
+body.pilotActive,body.pilotActive *{cursor:none!important}
 #pilotHud{
  position:absolute;inset:0;pointer-events:none;overflow:hidden;--glass:#04141cdf;--readout:#acfbfa;
  color:#f5ffff;text-shadow:0 1px 4px #001218;font:600 13px var(--mono);
@@ -32,6 +33,7 @@
 #pilotCondition{font-size:12px;color:var(--readout)}
 #pilotKeys{bottom:22px;left:50%;transform:translateX(-50%);text-align:center;font:13px/1.5 'Segoe UI',sans-serif;color:#e4f4f8}
 #pilotKeys b{color:var(--readout);font:600 13px var(--mono);letter-spacing:.7px;text-transform:uppercase}
+#pilotRange{font:600 13px var(--mono);white-space:nowrap}
 @media(max-width:960px),(max-height:580px){
  #pilotKeys div{display:none}
  #pilotHud>div:not(#pilotAim),#leavePilot{padding:7px 10px}

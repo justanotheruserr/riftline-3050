@@ -67,7 +67,7 @@ The static check uses mirrored sample cells on grid boundaries. Its costs exclud
 
 Fixed fronts occupy seconds 90–120 of each two-minute period. Seeded starts range from 74 to 96 seconds and ends from 111 to 120 seconds. The forecast joins touching intervals. Light cycles repeat every 240 seconds independently of rendering. Solo saves include the recipe and simulation state. Restoring regenerates the field and checks its signature.
 
-Multiplayer protocol 6 transmits a normalized recipe. Both peers generate and compare signatures before starting. The host and relay reject the `custom` key, stamps, timed events and sandbox settings. Match weather is a separate shared rule.
+Multiplayer protocol 7 transmits a normalized recipe. Both peers generate and compare signatures before starting. The host and relay reject the `custom` key, stamps, timed events and sandbox settings. Match weather is a separate shared rule.
 
 From the Foundry folder, run the following with Node.js. The second example uses an exported Studio file named `my-map.json`.
 

@@ -60,7 +60,7 @@ Commands return an empty string on success and an explanatory string on rejectio
 | `orders` with `plan`, `launch` or `cancel` | Up to eight operations per team. Supply an existing plan ID to replace it. Delay and zero-based relay index apply at launch. −1 means no relay required. |
 | `orders` with `layout` | One anchor and 1 to 12 relative building offsets, excluding HQ. Preview checks each site, pairwise overlap and total credits and power before building. |
 
-Each commander can pilot one unit from their army. Entering first person detaches that unit from its plan. Movement orders, Stop and Warp end direct control, as does a gap of 0.45 simulation seconds without input. The client selects a candidate under the reticle. The simulation checks ownership, sight, horizontal aim, range, target class and cooldown. The network queue combines steering updates while preserving an aimed trigger tap that ends before the next tick.
+Each commander can pilot one unit from their army. Entering first person detaches that unit from its plan. The pilot's own movement orders, Stop and Warp end direct control, as does a gap of 0.45 simulation seconds without input. The client selects a candidate under the reticle. The simulation checks ownership, sight, horizontal aim, range, target class and cooldown. The network queue combines steering updates while preserving an aimed trigger tap that ends before the next tick.
 
 For example, submit this object to `sim.orders(command, team)` using IDs of living friendly units. The transport adds `op: "orders"` for LAN.
 
@@ -101,9 +101,9 @@ War asset timers use simulation seconds. `player.descent.arrives` preserves the 
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 6
+## Multiplayer protocol 7
 
-The relay rejects earlier clients before a match starts. Version 1.0.1 changes formation speed, turn recovery and orbital damage. It adds Citadel and Warp commands. Clients simulate these commands in the same order and include player and unit ability state in their comparisons.
+The relay rejects earlier clients before a match starts. Version 1.0.2 updates unit engagement ranges and protects piloted units from other players' group orders. Clients simulate these commands in the same order and include player and unit ability state in their comparisons.
 
 The host serves the client and accepts JSON at `POST /lan`. The four actions are `create`, `join`, `sync` and `leave`. The relay keeps rooms in memory. Classic fields use the room code as their base 36 seed. For a generated region, the host supplies the normalized version 1 recipe in `rules.atlas`. The relay validates its region, theme, seed, scale, season and simulation parameters. It rejects sandbox maps, edits, custom economy settings and triggers. Only loading clients receive the recipe. Each browser generates its own terrain.
 

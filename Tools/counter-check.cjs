@@ -27,9 +27,11 @@ for(const code of ['B4','B5']){
  const p={tech:{optics:true},radar:true}
  const mobile=Math.max(...Object.keys(defs).filter(k=>k[0]!=='B').map(k=>unitReach(defs[k],p)))
  assert(defs[code].range>mobile+2)
- const s=fresh(),[t,v]=seed(s,[[code,0,0,0],['03',1,36,0],['B6',1,90,0]])
+ const gap=mobile+defs[code].r+.1
+ const s=fresh(),[t,v]=seed(s,[[code,0,0,0],['03',1,gap,0],['B6',1,90,0]])
  s.players[1].tech.optics=true
  s.step(.05)
+ assert(s.players[1].radar&&!s.players[0].radar)
  assert(t.cooldown>0&&v.hp<v.maxHp&&!v.cooldown)
  t.jammed=3;t.cooldown=0
  s.step(.5)

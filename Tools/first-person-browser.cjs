@@ -38,11 +38,38 @@ async function run(){
   },code)
   await page.waitForFunction(()=>check().parts.get(hero)?.root?.visible)
  }
- async function enter(code,viaButton=false){
-  await select(code)
+ async function pointerMode(mode){
+  await page.evaluate(mode=>{
+   const field=document.getElementById('field')
+   window.lockRequests=0
+   delete field.requestPointerLock
+   if(mode==='native')return
+   const reject=()=>{
+    window.lockRequests++
+    return Promise.reject(new DOMException('Pointer lock denied','NotAllowedError'))
+   }
+   Object.defineProperty(field,'requestPointerLock',{value:mode==='denied'?reject:undefined,configurable:true})
+  },mode)
+ }
+ async function checkCursor(){
+  const samples=await page.evaluate(()=>{
+   const button=document.getElementById('leavePilot').getBoundingClientRect()
+   const spots=[[innerWidth/2,innerHeight/2],[7,12],[innerWidth-7,innerHeight-7],[50,innerHeight-60]]
+   if(button.width)spots.push([button.left+5,button.top+5],[button.right-22,button.top+button.height/2])
+   return spots.map(([x,y])=>{
+    const node=document.elementFromPoint(x,y)
+    return {node:node.id||node.tagName,cursor:getComputedStyle(node).cursor}
+   })
+  })
+  assert.ok(samples.every(item=>item.cursor==='none'),'visible pointer in Pilot '+JSON.stringify(samples))
+  assert.equal(await page.locator('#unitCard').isVisible(),false)
+ }
+ async function enter(code,viaButton=false,reuse=false){
+  if(!reuse)await select(code)
   await page.evaluate(()=>{
    const {scene,focusX,focusZ,zoom}=check()
-   window.originalView={background:scene.background,fog:scene.fog,focusX,focusZ,zoom}
+   const cursor=getComputedStyle(document.getElementById('field')).cursor
+   window.originalView={background:scene.background,fog:scene.fog,focusX,focusZ,zoom,cursor}
   })
   if(viaButton)await page.click('#pilot')
   else await page.keyboard.press('v')
@@ -51,18 +78,25 @@ async function run(){
   const view=await page.evaluate(()=>{
    const {pilot,parts,elevation}=check()
    const camera=pilot.camera,eye=camera.position
+   const expected=1/Math.tan(camera.fov*Math.PI/360)
    return {perspective:camera.isPerspectiveCamera,hidden:!parts.get(hero).root.visible,offset:Math.hypot(hero.x-eye.x,hero.z-eye.z),
-    height:eye.y-elevation(hero.x,hero.z)-hero.alt,valid:camera.projectionMatrix.elements.every(Number.isFinite)}
+    height:eye.y-elevation(hero.x,hero.z)-hero.alt,valid:camera.projectionMatrix.elements.every(Number.isFinite),
+    fov:camera.fov,projectionError:Math.abs(camera.projectionMatrix.elements[5]-expected)}
   })
   assert.ok(view.perspective&&view.hidden&&view.offset<1.25&&view.height>0&&view.valid,code+' '+JSON.stringify(view))
+  assert.ok(view.projectionError<1e-5&&view.fov>60,code+' entered zoomed '+JSON.stringify(view))
   assert.equal(await page.locator('#pilotHud').isVisible(),true)
   assert.equal(await page.locator('#pilotAim svg').isVisible(),true)
-  assert.equal(await page.locator('#unitCard').isVisible(),false)
+  await checkCursor()
  }
  async function checkExit(){
   await page.waitForFunction(()=>!check().pilot.active&&(!hero.direct||!check().sim.units.includes(hero))&&!document.pointerLockElement)
   assert.equal(await page.locator('#pilotHud').isVisible(),false)
   assert.equal(await page.locator('#hud aside').isVisible(),true)
+  assert.ok(await page.evaluate(()=>{
+   const style=getComputedStyle(document.getElementById('field'))
+   return style.cursor===originalView.cursor&&style.cursor!=='none'
+  }),'RTS cursor did not return')
   assert.ok(await page.evaluate(()=>{
    const {scene,focusX,focusZ,zoom,pilot}=check()
    return !scene.children.includes(pilot.camera)&&scene.background===originalView.background&&scene.fog===originalView.fog&&
@@ -82,11 +116,34 @@ async function run(){
   const distance=await page.evaluate(()=>Math.hypot(hero.x-check().pilot.camera.position.x,hero.z-check().pilot.camera.position.z))
   assert.ok(distance<1.25,'camera lost moving unit')
  }
- async function exerciseTarget(ally){
+ async function overlap(zoomFirst){
+  const first=zoomFirst?'right':'left',second=zoomFirst?'left':'right'
+  const initial=await page.evaluate(()=>target.hp)
+  await page.mouse.down({button:first})
+  try{
+   await page.waitForFunction(zoom=>zoom?check().pilot.camera.getEffectiveFOV()<48:hero.direct?.fire,zoomFirst)
+   await page.mouse.down({button:second})
+   await page.waitForFunction(initial=>hero.direct?.fire&&check().pilot.camera.getEffectiveFOV()<48&&target.hp<initial,initial)
+   await page.mouse.up({button:first})
+   await page.waitForFunction(zoom=>{
+    const fov=check().pilot.camera.getEffectiveFOV()
+    return zoom?hero.direct?.fire&&fov>65:!hero.direct?.fire&&fov<48
+   },zoomFirst)
+   await checkCursor()
+  }finally{
+   await page.mouse.up({button:second})
+  }
+  await page.waitForFunction(()=>!hero.direct?.fire&&check().pilot.camera.getEffectiveFOV()>65)
+  const idle=await page.evaluate(()=>({until:check().sim.time+Math.max(hero.cooldown,.1)+.2,hp:target.hp}))
+  await page.waitForFunction(until=>check().sim.time>=until,idle.until)
+  assert.equal(await page.evaluate(()=>target.hp),idle.hp,'continued shooting after releasing both buttons')
+ }
+ async function exerciseTarget(ally,replay=false){
   await page.evaluate(ally=>{
    const {sim,pilot}=check(),heading=pilot.heading
    window.aimPoint=range=>({x:hero.x+range*Math.cos(heading),z:hero.z+range*Math.sin(heading)})
    const far=aimPoint(110)
+   if(window.target)Object.assign(target,{x:base.x-55,z:base.z+20})
    window.target=sim.qaSpawn('B10',ally?0:1,far.x,far.z)
    if(ally)target.hp=150
   },ally)
@@ -97,7 +154,7 @@ async function run(){
   }
   await page.evaluate(()=>Object.assign(target,aimPoint(6.5)))
   await page.waitForFunction(()=>check().pilot.target===target)
-  await capture(ally?'engineer':'infantry')
+  if(!replay)await capture(ally?'engineer':'infantry')
   const initial=await page.evaluate(()=>target.hp)
   if(ally)await page.keyboard.down('Space')
   else await page.mouse.down()
@@ -108,8 +165,75 @@ async function run(){
    else await page.mouse.up()
   }
   assert.equal(await page.evaluate(()=>check().paused),false)
+  if(!ally){
+   await overlap(true)
+   await overlap(false)
+  }
   await page.evaluate(()=>Object.assign(target,aimPoint(110)))
   await page.waitForFunction(()=>check().pilot.target!==target)
+ }
+ async function overlappingContacts(){
+  await page.evaluate(()=>{
+   const far=aimPoint(17)
+   window.distant=check().sim.qaSpawn('I1',1,far.x,far.z)
+   distant.stance='passive'
+  })
+  await page.waitForFunction(()=>check().pilot.target===distant)
+  assert.match(await page.locator('#pilotTarget').innerText(),/out of range/i)
+  assert.equal(await page.locator('#pilotRange').isVisible(),true)
+  const beyond=await page.locator('#pilotRange').innerText()
+  assert.match(beyond,/\d/)
+  await page.evaluate(()=>{
+   const near=aimPoint(5)
+   window.closeContact=check().sim.qaSpawn('I1',1,near.x,near.z+.2)
+   closeContact.stance='passive'
+  })
+  await frames()
+  assert.ok(await page.evaluate(()=>check().pilot.target===closeContact&&check().sim.visible(distant)),
+   'a distant contact hid a nearby target in the reticle')
+  assert.doesNotMatch(await page.locator('#pilotTarget').innerText(),/out of range/i)
+  assert.notEqual(await page.locator('#pilotRange').innerText(),beyond)
+  await page.mouse.down()
+  try{await page.waitForFunction(()=>closeContact.hp<closeContact.maxHp)}
+  finally{await page.mouse.up()}
+  assert.ok(await page.evaluate(()=>distant.hp===distant.maxHp))
+  await page.evaluate(()=>{
+   Object.assign(distant,aimPoint(130))
+   Object.assign(closeContact,aimPoint(135))
+  })
+  await page.waitForFunction(()=>!check().pilot.target)
+ }
+ async function fallbackControls(){
+  await pointerMode('denied')
+  await select('I1')
+  await page.hover('#selection')
+  await page.waitForSelector('#unitCard',{state:'visible'})
+  await enter('I1',false,true)
+  assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false)
+  const attempts=await page.evaluate(()=>window.lockRequests)
+  assert.ok(attempts>0)
+  await exerciseTarget(false,true)
+  assert.ok(await page.evaluate(()=>window.lockRequests)>attempts,'mouse press did not retry pointer lock')
+  await page.keyboard.down('w')
+  await page.mouse.down({button:'right'})
+  await page.mouse.down()
+  await page.waitForFunction(()=>hero.direct?.fire&&hero.moving&&check().pilot.camera.getEffectiveFOV()<40)
+  await page.keyboard.press('Escape')
+  await checkExit()
+  await page.mouse.up()
+  await page.mouse.up({button:'right'})
+  await page.keyboard.up('w')
+  await frames()
+  assert.ok(await page.evaluate(()=>check().selected[0]===hero&&!hero.goal&&!hero.direct&&!hero.moving),
+   'movement or order leaked out of Pilot')
+  await enter('I1',false,true)
+  await frames()
+  assert.ok(await page.evaluate(()=>!hero.direct.fire&&!hero.moving&&!hero.direct.x&&!hero.direct.z),
+   'held input leaked into the next Pilot session')
+  await page.keyboard.press('v')
+  await checkExit()
+  await pointerMode('native')
+  console.log('Denied lock, retries, overlapping mouse buttons, held input exit and projection reset passed.')
  }
  try{
   await page.goto(pathToFileURL(path.join(root,'Play.html')).href,{timeout:120000})
@@ -130,7 +254,9 @@ async function run(){
   await page.evaluate(()=>check().choose(check().sim.units.filter(unit=>!unit.team&&!unit.building).slice(0,2)))
   assert.equal(await eligible(),false,'multiple selection should not be pilotable')
   await enter('I1',true)
+  await page.waitForFunction(()=>document.pointerLockElement===document.getElementById('field'))
   await exerciseTarget(false)
+  await overlappingContacts()
   for(const key of ['w','s','a','d'])await move(key)
   const previous=await page.evaluate(()=>check().pilot.heading)
   await page.mouse.down()
@@ -144,17 +270,19 @@ async function run(){
   await page.keyboard.press('Escape')
   await checkExit()
   console.log('Infantry HUD, movement, fog, fire, mouse look, zoom and Escape passed.')
-  await page.evaluate(()=>Object.defineProperty(document.getElementById('field'),'requestPointerLock',{value:undefined,configurable:true}))
+  await pointerMode('missing')
   await enter('I5')
   await exerciseTarget(true)
   const pitch=await page.evaluate(()=>check().pilot.pitch)
   await page.keyboard.down('ArrowUp')
   try{await page.waitForFunction(old=>check().pilot.pitch>old+.01,pitch)}
   finally{await page.keyboard.up('ArrowUp')}
+  await page.hover('#leavePilot')
+  await checkCursor()
   await page.click('#leavePilot')
-  await page.evaluate(()=>delete document.getElementById('field').requestPointerLock)
   await checkExit()
   console.log('Engineer repair and leave button passed.')
+  await fallbackControls()
   for(const code of mobile.slice(2)){
    await enter(code)
    if(code==='11')assert.match(await page.locator('#pilotCondition').innerText(),/340 shield/i)

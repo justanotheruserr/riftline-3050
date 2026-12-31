@@ -12,6 +12,7 @@ window.createFirstPerson=function(ctx){
  let patina
  let unit=null,target=null,issue='',heading=0,pitch=0,focused=false,trigger=false,tapUntil=0
  let elapsed=0,lastInput=null,flash=0,damage=0,walk=0,gear,locked=false,ignoreEsc=0
+ let lockAttempt=0,requesting=false
  let previousSky,previousFog
  const engineer=()=>unit.code==='I5'
  const onFoot=()=>unit.code.startsWith('I')
@@ -35,7 +36,7 @@ window.createFirstPerson=function(ctx){
   document.activeElement?.blur()
   unit=subject;heading=unit.angle||0;pitch=unit.air?-.27:-.024
   target=lastInput=null;elapsed=flash=walk=damage=0;issue=''
-  focused=trigger=false;tapUntil=0;keys.clear()
+  clearButtons();keys.clear()
   const error=sim.direct(unit,{x:0,z:0,heading,pitch,target:null,fire:false})
   if(error){unit=null;ctx.log(error,true);return}
   ctx.begin()
@@ -48,27 +49,47 @@ window.createFirstPerson=function(ctx){
   gear=frames.get(role)
   camera.add(gear);scene.add(camera)
   camera.fov=67
+  camera.updateProjectionMatrix()
   orient(0)
   text('pilotName',title(unit.code,unit))
   text('pilotClass',ctx.faction(unit)+' / '+(onFoot()?'Infantry':unit.air?'Flight deck':'Vehicle'))
   text('pilotVerb',engineer()?'repair':'fire')
   text('pilotExitKey',pilotKey()+' or Esc')
-  text('pilotLook','Arrows or mouse to look')
+  document.body.classList.add('pilotActive')
   el('hud').classList.add('piloting')
   hud.hidden=false
   sound.cue('pilot',unit)
-  try{field.requestPointerLock?.()?.catch(()=>{})}catch{}
+  captureMouse()
+ }
+ function clearButtons(){
+  focused=trigger=false
+  tapUntil=0
+ }
+ function captureMouse(){
+  if(!unit||requesting||document.pointerLockElement===field)return
+  const attempt=++lockAttempt
+  function fallback(){
+   if(!unit||attempt!==lockAttempt||document.pointerLockElement===field)return
+   requesting=false
+   text('pilotLook',field.requestPointerLock?'Click to capture mouse or use arrows':'Mouse or arrows to look')
+  }
+  text('pilotLook','Mouse or arrows to look')
+  if(!field.requestPointerLock)return fallback()
+  requesting=true
+  try{field.requestPointerLock()?.catch(fallback)}catch{fallback()}
  }
  function exit(message){
   if(!unit)return
   const leaving=unit
-  unit=target=null;keys.clear()
+  unit=target=null;keys.clear();clearButtons()
+  ++lockAttempt;requesting=false
   ctx.sim().direct(leaving,null)
   if(document.pointerLockElement===field)document.exitPointerLock()
   locked=false
   camera.remove(gear);scene.remove(camera)
   scene.background=previousSky;scene.fog=previousFog
   hud.hidden=true;el('hud').classList.remove('piloting')
+  document.body.classList.remove('pilotActive')
   const root=parts.get(leaving)?.root
   if(root)root.visible=leaving.hp>0
   sound.cue('release',leaving)
@@ -77,7 +98,12 @@ window.createFirstPerson=function(ctx){
  }
  el('pilot').onclick=enter
  el('leavePilot').onclick=()=>exit()
+ document.addEventListener('pointerlockerror',()=>{
+  if(!unit||document.pointerLockElement===field)return
+  requesting=false;text('pilotLook','Click to capture mouse or use arrows')
+ })
  document.addEventListener('pointerlockchange',()=>{
+  requesting=false
   if(document.pointerLockElement===field){
    if(!unit){document.exitPointerLock();return}
    locked=true;text('pilotLook','Mouse to look')
@@ -91,22 +117,33 @@ window.createFirstPerson=function(ctx){
   heading=atan2(sin(next),cos(next))
   pitch=clamp(pitch+dy,-1.53,1.4)
  }
- field.addEventListener('mousemove',event=>{
-  if(!unit)return
-  const speed=focused?.0012:.00265
-  rotate(event.movementX*speed,-event.movementY*speed)
- })
+ function readButtons(event){
+  if(!unit||!event.isPrimary)return
+  if(!(event.buttons&1))trigger=false
+  else if(event.button===0&&!trigger){
+   trigger=true;tapUntil=ctx.sim().time+.11
+  }
+  if(!(event.buttons&2))focused=false
+  else if(event.button===2)focused=true
+ }
  field.addEventListener('pointerdown',event=>{
   if(!unit)return
   event.stopImmediatePropagation();event.preventDefault()
-  if(event.button===0){trigger=true;tapUntil=ctx.sim().time+.11}
-  if(event.button===2)focused=true
+  if(event.button===0||event.button===2)captureMouse()
+  readButtons(event)
  },true)
- window.addEventListener('pointerup',event=>{
-  if(!unit)return
-  if(event.button===0)trigger=false
-  if(event.button===2)focused=false
+ field.addEventListener('pointermove',event=>{
+  if(!unit||!event.isPrimary)return
+  event.stopImmediatePropagation()
+  readButtons(event)
+  const speed=focused?.0012:.00265
+  rotate(event.movementX*speed,-event.movementY*speed)
  },true)
+ window.addEventListener('pointerup',readButtons,true)
+ window.addEventListener('pointercancel',clearButtons,true)
+ field.addEventListener('pointerleave',()=>{
+  if(unit&&!document.pointerLockElement)clearButtons()
+ })
  for(const event of ['dblclick','wheel'])field.addEventListener(event,e=>{
   if(unit){e.preventDefault();e.stopImmediatePropagation()}
  },{capture:true,passive:false})
@@ -124,6 +161,7 @@ window.createFirstPerson=function(ctx){
  },true)
  window.addEventListener('keyup',event=>keys.delete(event.code),true)
  window.addEventListener('blur',()=>exit())
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)exit()})
 
  function orient(dt){
   const entry=parts.get(unit)
@@ -164,10 +202,13 @@ window.createFirstPerson=function(ctx){
    const rise=middle-camera.position.y
    const vertical=atan2(height*.5,hypot(range,rise))+.028
    const score=hypot(yaw/horizontal,(atan2(rise,range)-pitch)/vertical)
-   if(score>1.05||score+range*.004>=best)continue
-   best=score+range*.004;target=other
+   if(score>1.05)continue
+   const reason=sim.directTarget(unit,other)
+   const priority=score+range*.004+(reason?2:0)
+   if(priority>=best)continue
+   best=priority;target=other;issue=reason
   }
-  issue=target?sim.directTarget(unit,target):''
+  if(!target)issue=''
  }
  function check(){
   if(!unit)return false
@@ -197,15 +238,19 @@ window.createFirstPerson=function(ctx){
   if(!check())return
   orient(0);findTarget()
   const sim=ctx.sim(),cycle=el('pilotCycle')
-  const ready=unit.cooldown<=0
-  const remaining=clamp(1-unit.cooldown/max(.05,sim.defs[unit.code].interval),0,1)
+  const def=sim.defs[unit.code],reach=window.unitReach(def,sim.players[unit.team])
+  const cooldown=engineer()?unit.ability:unit.cooldown
+  const ready=cooldown<=0
+  const remaining=clamp(1-cooldown/max(.05,engineer()?.95:def.interval),0,1)
   cycle.style.strokeDasharray=remaining+' 1'
   cycle.style.opacity=ready?0:1
   const tint=target?issue?'#ffcc78':engineer()?'#84ffc0':'#ff9070':'#dcffff'
   el('pilotAim').style.color=tint
   const name=target?title(target.code,target)+' · '+Math.ceil(target.hp)+' HP':''
   text('pilotTarget',name+(issue?'\n'+issue:''))
-  text('pilotAction',!ready?'Recovery · '+(Math.ceil(unit.cooldown*10)/10).toFixed(1)+'s':
+  const distance=target?max(0,hypot(target.x-unit.x,target.z-unit.z)-target.r).toFixed(1)+' / ':''
+  text('pilotRange',(engineer()?'Repair range ':'Range ')+distance+Number(reach.toFixed(2)))
+  text('pilotAction',!ready?'Recovery · '+(Math.ceil(cooldown*10)/10).toFixed(1)+'s':
    engineer()?'Repair link':!target?'Aim at a contact':issue?'Hold fire':firing()?'Firing':'Ready')
   text('pilotHealth',Math.ceil(unit.hp)+' / '+unit.maxHp+' HP')
   el('pilotLife').style.width=clamp(unit.hp/unit.maxHp*100,0,100)+'%'

@@ -42,4 +42,12 @@ function hostedPage(origin, address) {
   }
 }
 
-module.exports = {invitedGame, gameFile, gamePage, hostedPage}
+function pilotPermission(root, origin, page, permission, details) {
+  if (permission !== 'pointerLock' || !details?.isMainFrame || !details.requestingUrl) return false
+  const playable = address => origin
+    ? hostedPage(origin, address) && ['/', '/Play.html'].includes(new URL(address).pathname)
+    : gameFile(root, address) === 'Play.html'
+  return playable(page) && playable(details.requestingUrl)
+}
+
+module.exports = {invitedGame, gameFile, gamePage, hostedPage, pilotPermission}

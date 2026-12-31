@@ -4,7 +4,27 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const {test} = require('node:test')
 const {pathToFileURL} = require('node:url')
-const {invitedGame, gamePage, hostedPage} = require('./routing.cjs')
+const {invitedGame, gamePage, hostedPage, pilotPermission} = require('./routing.cjs')
+
+test('Only the running game can capture the pointer', () => {
+  const root = path.join(__dirname, '..')
+  const origin = 'https://match.example'
+  const game = pathToFileURL(path.join(root, 'Play.html')).href
+  const gallery = pathToFileURL(path.join(root, 'Atlas.html')).href
+  const hosted = origin + '/#multiplayer'
+  const allows = (server, page, requestingUrl = page, permission = 'pointerLock', isMainFrame = true) =>
+    pilotPermission(root, server, page, permission, {requestingUrl, isMainFrame})
+  assert.ok(allows(null, game))
+  assert.ok(allows(origin, hosted))
+  assert.ok(allows(origin, origin + '/Play.html'))
+  assert.equal(allows(origin, hosted, hosted, 'pointerLock', false), false)
+  assert.equal(allows(null, game, game, 'media'), false)
+  assert.equal(allows(null, game, gallery), false)
+  assert.equal(allows(null, gallery, game), false)
+  assert.equal(allows(origin, hosted, 'https://other.example/'), false)
+  assert.equal(allows(origin, game), false)
+  assert.equal(allows(null, hosted), false)
+})
 
 test('Invite links keep the room code and require HTTPS outside loopback', () => {
   assert.equal(invitedGame('https://match.example').href, 'https://match.example/#multiplayer')
