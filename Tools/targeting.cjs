@@ -170,3 +170,106 @@ test('an outranged unit switches from a nearby decoy to the shooter once in rang
   assert.ok(decoy.hp>0)
   assert.equal(unit.lastVictim,attacker.id)
 })
+
+test('nearby allies answer a lethal hit while moving and do not pass the alert down the line', () => {
+  const sim = fresh()
+  const [ward, helper, distant, decoy, shooter] = seed(sim, [
+    ['I5',0,0,0], ['05A',0,14,0], ['01',0,27,0], ['I1',1,14,3], ['01',1,8,0]
+  ], true)
+  ward.hp=1
+  decoy.stance='passive'
+  helper.cooldown=.1
+  sim.order([helper],100,0)
+  sim.order([shooter],ward.x,ward.z,ward)
+  sim.step(.05)
+  assert.equal(ward.hp,0)
+  sim.step(.1)
+  assert.equal(helper.lastVictim,shooter.id)
+  assert.ok(helper.x>14&&helper.moving&&helper.goal.x===100)
+  assert.equal(distant.x,27)
+  assert.equal(distant.lastVictim,decoy.id)
+})
+
+test('responders can close on unseen artillery firing at a moving ally without tracking it through fog', () => {
+  const sim = fresh()
+  const [ward, armor, aircraft, shooter] = seed(sim, [
+    ['I1',0,0,0], ['01',0,-2,7], ['08',0,-2,-7], ['03',1,28,0]
+  ], true)
+  sim.order([ward],-100,0)
+  sim.order([shooter],ward.x,ward.z,ward)
+  sim.step(.05)
+  assert.equal(shooter.lastVictim,ward.id)
+  assert.equal(sim.visible(shooter),false)
+  shooter.stance='passive'
+  sim.stop([shooter])
+  shooter.x=0
+  shooter.z=54
+  sim.step(.5)
+  for(const unit of [armor,aircraft]){
+    assert.ok(unit.x>-2)
+    assert.equal(unit.response.label,'Supporting ally')
+    assert.ok(unit.goal.x>8&&Math.abs(unit.goal.z)<7)
+  }
+  assert.ok(ward.x<0&&ward.goal.x===-100)
+  const resumed = fresh()
+  resumed.restore(JSON.parse(JSON.stringify(sim.snapshot())))
+  for(const match of [sim,resumed]){
+    match.step(6)
+    for(const unit of match.units.filter(unit=>unit.code==='01'||unit.code==='08')){
+      assert.ok(!unit.moving&&unit.x<17)
+      assert.equal(unit.lastShot,undefined)
+    }
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(sim.snapshot())),JSON.parse(JSON.stringify(resumed.snapshot())))
+})
+
+test('air support engages a distant attacker while manual, held, and passive escorts keep their orders', () => {
+  const sim = fresh()
+  const [ward, air, held, passive, pilot, shooter] = seed(sim, [
+    ['I1',0,0,0], ['08',0,0,7], ['02',0,0,-8], ['08',0,0,-12], ['09',0,5,4], ['03',1,26,0]
+  ], true)
+  sim.stop([held,ward])
+  passive.stance='passive'
+  sim.order([shooter],ward.x,ward.z,ward)
+  for(let i=0;i<40;i++){
+    sim.direct(pilot,{x:0,z:0,heading:0,pitch:0,fire:false,target:null})
+    sim.step(.05)
+  }
+  assert.equal(air.lastVictim,shooter.id)
+  for(const unit of [held,passive,pilot]){
+    assert.equal(unit.lastShot,undefined)
+    assert.ok(!unit.moving)
+  }
+})
+
+test('a personal attacker outranks allied distress and the latter expires after combat', () => {
+  const sim = fresh()
+  const [ward, helper, personal, enemy, decoy] = seed(sim, [
+    ['01',0,0,0], ['01',0,10,0], ['I1',1,11,6], ['01',1,3,0], ['01',1,10,-5]
+  ], true)
+  ward.stance=decoy.stance='passive'
+  helper.cooldown=.1
+  sim.order([personal],helper.x,helper.z,helper)
+  sim.order([enemy],ward.x,ward.z,ward)
+  sim.step(.1)
+  assert.equal(helper.lastVictim,personal.id)
+  sim.stop([personal,enemy])
+  personal.stance=enemy.stance='passive'
+  helper.cooldown=5
+  sim.step(5.1)
+  assert.equal(helper.lastVictim,decoy.id)
+})
+
+test('incoming aircraft do not stall an allied tank responding to a ground attacker', () => {
+  const sim = fresh()
+  const [ward, tank, aircraft, attacker] = seed(sim, [
+    ['01',0,0,8], ['01',0,0,0], ['08',1,7,-5], ['03',1,25,9]
+  ], true)
+  sim.stop([ward])
+  sim.order([aircraft],tank.x,tank.z,tank)
+  sim.order([attacker],ward.x,ward.z,ward)
+  sim.step(3)
+  assert.equal(aircraft.lastVictim,tank.id)
+  assert.equal(attacker.lastVictim,ward.id)
+  assert.equal(tank.lastVictim,attacker.id)
+})

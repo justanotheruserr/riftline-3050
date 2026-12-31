@@ -16,7 +16,7 @@ async function address(relay){
 async function checkLobby(host){
  const errors=await host.evaluate(async()=>{
   const call=async(action,data)=>(await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({protocol:7,action,...data})})).json()
+   body:JSON.stringify({protocol:8,action,...data})})).json()
   const create=atlas=>call('create',{side:'US',theme:'grass',rules:{atlas}})
   const spec=Atlas.normalize({layout:'delta',scale:10,season:'winter'})
   const blocked=[]

@@ -12,6 +12,7 @@ async function run(){
  const page=await browser.newPage({viewport:{width:1280,height:750}})
  page.setDefaultTimeout(18000)
  const errors=[]
+ const interiors=new Map()
  page.on('pageerror',error=>{errors.push(String(error));console.log(error.stack?.slice(0,780)||String(error))})
  page.on('console',entry=>{if(entry.type()==='error'){errors.push(entry.text());console.log(entry.text().slice(0,520))}})
  const game=read('game.js').replace('let nextSeed=rollSeed()','let nextSeed=3050')
@@ -85,6 +86,19 @@ async function run(){
   })
   assert.ok(view.perspective&&view.hidden&&view.offset<1.25&&view.height>0&&view.valid,code+' '+JSON.stringify(view))
   assert.ok(view.projectionError<1e-5&&view.fov>60,code+' entered zoomed '+JSON.stringify(view))
+  const shape=await page.evaluate(()=>{
+   const model=check().pilot.camera.children.find(item=>item.isGroup)
+   const sizes=[]
+   model.traverse(mesh=>{
+    if(mesh.isMesh){
+     const vertices=mesh.geometry.attributes.position
+     sizes.push(vertices.count,...vertices.array.slice(0,6))
+    }
+   })
+   return {name:model.name,sizes}
+  })
+  assert.ok(shape.name.endsWith('-'+code)&&shape.sizes.length>0,code+' is missing its cockpit or equipment')
+  interiors.set(code,shape.sizes.join('/'))
   assert.equal(await page.locator('#pilotHud').isVisible(),true)
   assert.equal(await page.locator('#pilotAim svg').isVisible(),true)
   await checkCursor()
@@ -286,15 +300,29 @@ async function run(){
   for(const code of mobile.slice(2)){
    await enter(code)
    if(code==='11')assert.match(await page.locator('#pilotCondition').innerText(),/340 shield/i)
-   if(['02','08','11'].includes(code)){
-    await move()
-    await capture(code)
-   }
+   if(['02','08','11'].includes(code))await move()
+   await capture(code)
    if(code==='10')await page.evaluate(()=>{hero.hp=0})
    else await page.keyboard.press('v')
    await checkExit()
    console.log(code+' passed')
   }
+  assert.equal(new Set(interiors.values()).size,mobile.length,'Each class should have distinct geometry')
+  await page.setViewportSize({width:1024,height:690})
+  await enter('02')
+  for(const [width,height] of [[1024,690],[800,540]]){
+   await page.setViewportSize({width,height})
+   await frames()
+   assert.ok(await page.evaluate(()=>{
+    const box=id=>document.getElementById(id).getBoundingClientRect()
+    return box('pilotVitals').right<box('pilotKeys').left&&box('pilotKeys').bottom<=innerHeight&&
+      box('pilotKeys').top>box('pilotAim').top+40&&box('pilotCallsign').right<box('leavePilot').left
+   }), 'overlapping pilot displays at '+width+'x'+height)
+   await capture('compact-'+width)
+  }
+  await page.keyboard.press('v')
+  await checkExit()
+  await page.setViewportSize({width:1280,height:750})
   await enter('I1')
   await page.evaluate(()=>document.getElementById('pause').click())
   await page.waitForFunction(()=>!check().pilot.active&&check().paused)

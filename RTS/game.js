@@ -9,7 +9,7 @@ async function boot(){
   }
   urls[key]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
  }
- const [T,{GLTFLoader}]=await Promise.all(['three.module','GLTFLoader'].map(k=>import(urls[k])))
+ const [T,{GLTFLoader},{mergeGeometries}]=await Promise.all(['three.module','GLTFLoader','BufferGeometryUtils'].map(k=>import(urls[k])))
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,alpha:true})
  renderer.localClippingEnabled=true
  const photograph=createOptics(T,renderer)
@@ -983,7 +983,7 @@ async function boot(){
     }
     if(e.field){
      const remaining=(e.flashUntil||0)-clock
-     const pulse=u.maxShield?clamp((u.recharge-6.5)*2,0,1):remaining>.31?0:clamp(remaining*3,0,1)
+     const pulse=u.maxShield?clamp((u.recharge-window.supportRules.shipRecharge+.5)*2,0,1):remaining>.31?0:clamp(remaining*3,0,1)
      e.field.visible=u.shield>0||pulse>0
      const uniforms=e.field.material.uniforms
      uniforms.charge.value=clamp(u.shield/(u.maxShield||window.supportRules.shieldHP),0,1)
@@ -1308,12 +1308,12 @@ async function boot(){
   const cooldown=Math.ceil(p.cooldowns.orbital)
   const lock=!uplink?'Build an orbital uplink':uplink.jammed?'Uplink jammed':p.power<0?'Restore grid power':cooldown?'Charging for '+cooldown+'s':''
   assetStatus('orbital',!uplink?'Needs uplink':uplink.jammed?'Jammed':p.power<0?'Low power':cooldown?cooldown+'s':'Ready',lock,
-   'Destroys enemy units inside the ring after '+window.orbitalRules.warning+'s. Damages structures.')
+   'Destroys enemy units inside the ring after '+window.orbitalRules.warning+'s. Damages structures. Recharges in '+window.orbitalRules.cooldown+' powered seconds.')
   const rules=window.citadelRules,cost=rules.cost.toLocaleString('en-US'),dome=p.citadel
   const charging=Math.ceil(p.cooldowns.citadel),reason=sim.canCitadel(0,0)
   let status=charging?charging+'s':reason?'Need '+cost:'Ready · '+cost
   if(dome)status=dome.arrives>sim.time?'Inbound '+Math.ceil(dome.arrives-sim.time)+'s':'Active '+Math.ceil(dome.expires-sim.time)+'s'
-  assetStatus('citadel',status,reason,'Spend '+cost+' credits to protect an area for '+rules.duration+'s after a '+rules.descent+'s descent.')
+  assetStatus('citadel',status,reason,'Spend '+cost+' credits to protect an area for '+rules.duration+'s after a '+rules.descent+'s descent. Recharges in '+rules.cooldown+'s.')
   const ships=selected.filter(u=>!u.team&&u.code==='11'&&u.hp>0)
   if(assets.warp.button.hidden!==!ships.length)assets.warp.button.hidden=!ships.length
   if(ships.length){
@@ -1453,7 +1453,7 @@ async function boot(){
   const origin=port?.getWorldPosition(vec())||vec(a.x,groundY(a)+(a.alt||0)+(entry?.height||1)*.65,a.z)
   const {size,life,tint:color,arc,rise}=profile
   const jitter=index&&!citadelHit?min(.28,b.r*.38):0
-  const dest={x:b.x+jitter*sin(index*4.2),z:b.z+jitter*cos(index*4.2),y,heavy,small,profile,alien:profile.faction==='AX'}
+  const dest={x:b.x+jitter*sin(index*4.2),z:b.z+jitter*cos(index*4.2),y,heavy,small,profile,alien:profile.faction==='AX',sourceId:a.id}
   if(citadelHit)Object.assign(dest,{x:citadelHit.x,z:citadelHit.z,y:1.42})
   else if(guardId!=null)stopTracer(sim.units.find(unit=>unit.id===guardId),origin,b,dest,life,index)
   dest.lift=min(arc,hypot(dest.x-origin.x,dest.z-origin.z)*rise)*tilt
@@ -1574,7 +1574,7 @@ async function boot(){
     const profile=effectFor(a,kind)
     if(repair){
      const tip=ports?.[0]?.getWorldPosition(vec())
-     spawnFx(kind,tip||a,profile.life,profile.tint,profile.size,tip?tip.y-groundY(tip):((a.alt||0)+(e?.height||1)*.65),{x:b.x,z:b.z,y,profile})
+     spawnFx(kind,tip||a,profile.life,profile.tint,profile.size,tip?tip.y-groundY(tip):((a.alt||0)+(e?.height||1)*.65),{x:b.x,z:b.z,y,profile,sourceId:a.id})
     }else{
      const small=['I1','05A','06','07'].includes(code)
      const event={a,b,kind,profile,y,heavy,small,index:0,bank,guardId,citadelHit}
@@ -2225,7 +2225,7 @@ async function boot(){
  }
  const field=$('field'),mini=$('mini')
  const pilot=createFirstPerson({
-  T,scene,c,parts,groundY,sound,title,visible,reduced,log,plumes,sim:()=>sim,climate:()=>climate,
+  T,scene,c,parts,groundY,sound,title,visible,reduced,log,plumes,mergeGeometries,sim:()=>sim,climate:()=>climate,
   faction:factionOf,color:unitColor,selected:()=>selected,playing:()=>playing&&!paused&&sim.winner===null,
   begin(){
    mode='';drag=null;keys={};mapAim=null;mapPan=false;cards.hide()
@@ -2639,6 +2639,7 @@ async function boot(){
    const ownRoot=parts.get(pilot.unit)?.root
    if(ownRoot)ownRoot.visible=false
    photograph(scene,view,reduced()?0:clock,climate,quality())
+   if(pilot.active)pilot.renderInterior(renderer)
    for(const root of hidden)root.visible=true
    nextMapPaint=clock+.125
   }

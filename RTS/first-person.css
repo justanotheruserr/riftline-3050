@@ -23,7 +23,7 @@ body.pilotActive,body.pilotActive *{cursor:none!important}
 #pilotAim{position:absolute;left:50%;top:50%;color:#d9fffb;filter:drop-shadow(0 1px 2px #001317)}
 #pilotAim svg{position:absolute;width:80px;height:80px;inset:-40px;stroke:currentColor;stroke-width:1.8;fill:none}
 #pilotCycle{stroke-width:2.5}
-#pilotTarget{position:absolute;top:46px;left:0;transform:translateX(-50%);text-align:center;white-space:pre-line;width:max-content;max-width:70vw;line-height:1.55}
+#pilotTarget{position:absolute;bottom:46px;left:0;transform:translateX(-50%);text-align:center;white-space:pre-line;width:max-content;max-width:70vw;line-height:1.55}
 #pilotTarget:not(:empty){background:var(--glass);padding:4px 10px;border-radius:3px}
 #pilotVitals{bottom:22px;left:22px;width:clamp(190px,20vw,270px)}
 #pilotHealth{font-size:16px}
@@ -34,6 +34,9 @@ body.pilotActive,body.pilotActive *{cursor:none!important}
 #pilotKeys{bottom:22px;left:50%;transform:translateX(-50%);text-align:center;font:13px/1.5 'Segoe UI',sans-serif;color:#e4f4f8}
 #pilotKeys b{color:var(--readout);font:600 13px var(--mono);letter-spacing:.7px;text-transform:uppercase}
 #pilotRange{font:600 13px var(--mono);white-space:nowrap}
+#pilotHud #pilotKeys{bottom:9px;padding:6px 10px;max-width:47vw}
+#pilotHud[data-type=cockpit] #pilotKeys{font-size:12px;line-height:1.4}
+#pilotHud #pilotKeys.compact div{display:none}
 @media(max-width:960px),(max-height:580px){
  #pilotKeys div{display:none}
  #pilotHud>div:not(#pilotAim),#leavePilot{padding:7px 10px}
@@ -44,7 +47,7 @@ body.pilotActive,body.pilotActive *{cursor:none!important}
  #pilotVitals{width:158px}
 }
 @media(max-width:630px){
- #pilotKeys{bottom:112px}
+ #pilotHud #pilotKeys{bottom:104px;max-width:95vw}
  #pilotCallsign b{font-size:13px}
  #pilotCallsign small{font-size:9px}
 }

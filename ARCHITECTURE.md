@@ -7,6 +7,7 @@ The client is a set of ordered browser scripts. [Play.html](Play.html) loads the
 | Boundary | Files in RTS unless noted | Responsibility |
 |---|---|---|
 | Entry and presentation | [game.js](RTS/game.js), [command-ui.js](RTS/command-ui.js), [first-person.js](RTS/first-person.js), game.css, command-ui.css, first-person.css | Boot Three.js and Web Audio, manage lobby, cameras and HUD, translate input into map orders or pilot controls, save local state |
+| Pilot interiors | [pilot-cockpits.js](RTS/pilot-cockpits.js), [pilot-infantry.js](RTS/pilot-infantry.js) | Build the camera-mounted model by faction and class. The Pilot controller updates live displays, renders the interior after clearing world depth and keeps the five most recently used models. |
 | Content | [roster.js](roster.js), [catalog.js](RTS/catalog.js), [campaign.js](RTS/campaign.js), [strategy.js](RTS/strategy.js) | Model keys and names, mission records, faction and AI descriptions, doctrine stages and prices, weather descriptions |
 | World | [maps.js](RTS/maps.js), [routes.js](RTS/routes.js), [atlas.js](RTS/atlas.js) | Classic obstacle circles or validated Atlas surfaces, weighted clearance paths, start pads, site positions and signatures |
 | Map Studio | [Atlas.html](Atlas.html), [atlas-ui.js](RTS/atlas-ui.js), [atlas-ui.css](RTS/atlas-ui.css) | Field comparison, map authoring, import, export, playtesting and tactical layers |
@@ -54,7 +55,7 @@ Commands return an empty string on success and an explanatory string on rejectio
 | `order`, `rally`, `stop` | Select owned entities by ID on the wire. Movement uses world coordinates, an optional target ID and an advance flag. |
 | `direct` | Send one mobile ID in `ids` and an `input` object with world movement `x,z`, camera angles `heading,pitch` in radians, a target ID or null and a boolean `fire`. Set `input` to null to release control. |
 | `buy`, `cancel`, `build`, `strike`, `doctrine` | Class or doctrine code and site where applicable. Queue cancellation refunds the unfinished share rounded down. |
-| `citadel` | Send `x,z`. Spend 1,200 credits once on acceptance. The team shares deployment and a 60-second cooldown. |
+| `citadel` | Send `x,z`. Spend 1,200 credits once on acceptance. The team shares deployment and a 90-second cooldown. |
 | `warp` | Send `ids,x,z`. Resolve ready friendly dreadnoughts and use the same slots as `warpPoints`. Detach jumping ships from plans with `sim.stop`. |
 | `orders` with `set` or `append` | Update formation or stance, or append a point to a selected group. Direct unit orders detach affected members from plans. |
 | `orders` with `plan`, `launch` or `cancel` | Up to eight operations per team. Supply an existing plan ID to replace it. Delay and zero-based relay index apply at launch. −1 means no relay required. |
@@ -101,9 +102,9 @@ War asset timers use simulation seconds. `player.descent.arrives` preserves the 
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 7
+## Multiplayer protocol 8
 
-The relay rejects earlier clients before a match starts. Version 1.0.2 updates unit engagement ranges and protects piloted units from other players' group orders. Clients simulate these commands in the same order and include player and unit ability state in their comparisons.
+The relay rejects earlier clients before a match starts. Version 1.0.3 changes formation slots, automatic repairs, responses to incoming fire and ability timers. All clients and the relay must use the same protocol for the simulation to stay in sync.
 
 The host serves the client and accepts JSON at `POST /lan`. The four actions are `create`, `join`, `sync` and `leave`. The relay keeps rooms in memory. Classic fields use the room code as their base 36 seed. For a generated region, the host supplies the normalized version 1 recipe in `rules.atlas`. The relay validates its region, theme, seed, scale, season and simulation parameters. It rejects sandbox maps, edits, custom economy settings and triggers. Only loading clients receive the recipe. Each browser generates its own terrain.
 

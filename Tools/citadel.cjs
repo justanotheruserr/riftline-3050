@@ -24,7 +24,7 @@ test('Citadel charges once, lands after two seconds, lasts 45, and upgrades the 
   assert.ok(sim.citadel(0,0))
   assert.equal(player.spent,1200)
   assert.equal(player.credits,0)
-  assert.equal(player.cooldowns.citadel,60)
+  assert.equal(player.cooldowns.citadel,90)
   assert.deepEqual(player.citadel,{x:320,z:-216,hp:6000,maxHp:6000,arrives:2,expires:47})
   assert.equal(count(sim,'citadelDrop'),1)
   player.tech.lattice=true
@@ -41,8 +41,10 @@ test('Citadel charges once, lands after two seconds, lasts 45, and upgrades the 
     assert.equal(game.players[0].citadel,null)
     assert.equal(count(game,'citadelDown'),1)
     assert.ok(game.canCitadel(0,0))
-    game.step(13)
+    game.step(42.95)
     game.players[0].credits=2000
+    assert.equal(game.canCitadel(0,0),'Citadel recharging')
+    game.step(.05)
     assert.equal(game.citadel(-70,-70),'')
     assert.equal(game.players[0].citadel.hp,9000)
     assert.equal(game.players[0].citadel.maxHp,9000)

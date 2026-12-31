@@ -77,6 +77,8 @@ Choose **Settings** in the lobby or **Settings & hotkeys** from the in-game menu
 
 Select one infantry unit, vehicle or aircraft and press **V** or choose **Pilot**. Taking control cancels that unit's previous orders. The rest of its formation continues on its route.
 
+Each of the 15 vehicle and aircraft roles has a distinct cockpit with faction-specific trim. Check the shield jeep's display to see when the field will be ready, or the dreadnought's bridge to track remaining shield points. On foot, riflemen carry a Pulse rifle, rocketeers an Arc launcher, snipers a Prism rifle and assassins a Veil blade. Engineers carry a repair tool.
+
 - Move with **WASD** relative to where you look. Tracked vehicles turn into a new direction and can reverse. Aircraft maintain their flight height.
 - Move the mouse to look. Pilot hides the cursor and captures the mouse so you can keep turning. If the browser blocks capture, click inside the view to retry or use the arrow keys. Hold the right mouse button to zoom. You can keep looking and firing while zoomed.
 - Center the reticle on a visible enemy in range. Tap or hold the left mouse button or **Space** to fire. The unit keeps its usual targets, range and cooldown. Even a unit set to Passive can fire on your command.
@@ -92,8 +94,9 @@ Press **O**. Use **More** or scroll inside the panel to reach lower controls. **
 
 - **Orders** locates Idle, Damaged (below 60% HP), Ground or Air units and shows production and income. Click a class chip to isolate it or Shift-click to remove it.
 - **Auto grid** assigns positions by role and puts aircraft on a flank. Line spreads units across the front, Column narrows the group, Wedge leads with a point and Screen puts support farther back. One dashed line shows the group's route. Units wait for the slowest member, compress for narrow gaps and regroup in open ground. Select a fast unit separately to send it ahead.
+- **Engineer escorts** work in all five formations. Select engineers together with tanks or APCs and give the group one order. Armor leads while engineers take the rear, even when you reverse direction. If you right-click an enemy, engineers stay with their escorts and repair damage as they go.
 - **March speed** follows the slowest member on the current terrain. Faster units ease off when they get ahead and pick up speed as the group catches up. Split off fast units to move at their own pace. Map size and the length of an order give no speed bonus.
-- **Automatic** prioritizes an attacker the unit can hit. Idle units can move a short distance to return fire. If a shooter disappears, they can approach its last firing position. A direct move or retreat keeps the unit on its route while it fires at targets in range. A direct target takes priority.
+- **Automatic** prioritizes a unit's own attacker, then enemies firing on allies within 16 map units. Idle ground units and aircraft can move to help. If the attacker disappears, responders can approach its last firing position. Moving or retreating units keep their route and return fire in range. Your direct target takes priority.
 - **Advance** pauses the group on contact. **Hold position** allows fire in range while staying put. **Passive** waits for a direct target. **Aggressive** lets eligible ground units close a short gap. **X** immediately halts a route. Another direct order releases that stop.
 
 To coordinate two routes, select a group and choose **Plan this group**. Pick a formation and stance. Under **Next point**, choose Move or Advance and engage before clicking each destination on the field or minimap. Choose **Done plotting**, select different units, then **Add selected as next group**. Each letter identifies a route. Click a numbered point to locate it or **Undo** to remove the last one.
@@ -166,13 +169,13 @@ Right-click a relay label on the full map to send a group to its center. The seg
 
 At strategic zoom, squares are buildings, dots are ground units and chevrons are aircraft. Health cells show 20% each, or 10% up close. Amber tracks show construction or production and a blue track shows remaining shield strength. The moving gantry marks construction stages. Smoke can linger after a hit. Each firing group applies damage once per burst.
 
-Units can cruise at up to 3.45 times normal speed on long clear routes. They slow near opposition or their destination. Idle ground units can assist nearby allies. Engineers restore vehicles and buildings. Repair jeeps and service bays help nearby vehicles and aircraft. Assassins prioritize snipers when advancing with Q. Their dash lasts 2.1 seconds with a ten-second cooldown.
+Engineers repair allied vehicles, aircraft and completed buildings within eight units of the target's edge, even on the move. They favor heavily damaged allies and those under fire. Right-click a damaged ally to put it first. Idle engineers on Automatic look for damage within 19 units and can leave their post to get in range. Use **X** to keep an engineer in place while it repairs nearby allies. Repair jeeps and service bays also restore vehicles and aircraft.
 
 Select a barracks, factory, advanced factory or airstrip to see the exit for the next recruit. Right-click the ground or minimap to set a rally point. Follow the flag, route and minimap marker to find it again.
 
-Select an interceptor or shield generator to see its protective radius. The interceptor blocks one projectile every four seconds at Rookie rank. It prioritizes lethal hits and cannot stop beams or melee attacks. When an ally comes under fire, the generator projects a field for five seconds. Each eligible unit within eight map units gets up to 75 shield points. Leaving and reentering does not refill spent points. Dreadnoughts use their own shields. The selection panel shows the next recharge.
+Select an interceptor or shield generator to see its protective radius. The interceptor blocks one projectile every four seconds at Rookie rank. It prioritizes lethal hits and cannot stop beams or melee attacks. When an ally comes under fire, the generator projects a field for five seconds. Each eligible unit within eight map units gets up to 75 shield points. Leaving and reentering does not refill spent points. A Rookie shield generator needs 16 seconds between activations. Promotions shorten this interval. Dreadnoughts use their own shields. The selection panel shows the next recharge.
 
-When free to act, troops can use nearby cover, prioritize threats to allies and switch focus to avoid wasting volleys. The cover indicator shows the damage reduction at the unit's location. Engineers give priority to allies that need repairs urgently.
+When free to act, troops can use nearby cover, prioritize threats to allies and switch focus to avoid wasting volleys. The cover indicator shows the damage reduction at the unit's location. Assassins prioritize snipers when advancing with **Q**. Their dash lasts 2.1 seconds with a ten-second cooldown.
 
 Hover over a unit or building on the field to see its health, shields, strengths and weaknesses. Your own cards reflect promotions and research. Enemy cards show visible health and shields with standard faction stats. Hover over a production choice to compare recruits before spending credits.
 
@@ -182,8 +185,8 @@ Select a tower or preview its placement to see its reach. Rocket defenses reach 
 
 Choose a ready action under **War assets**. Check the preview and left-click the battlefield or minimap to confirm. Right-click or press **Esc** to cancel targeting.
 
-- **Orbital strike** requires a powered orbital uplink. It charges for 20 powered seconds after construction and 65 between uses. Both sides get a six-second warning. Move clear of the entire ring before impact. Any enemy mobile unit touching the blast is destroyed, including shielded aircraft. Buildings take 480 damage before protection. Friendly forces are safe.
-- **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 60 seconds after deployment begins.
+- **Orbital strike** requires a powered orbital uplink. It charges for 20 powered seconds after construction and 120 powered seconds between uses. Both sides get a six-second warning. Move clear of the entire ring before impact. Any enemy mobile unit touching the blast is destroyed, including shielded aircraft. Buildings take 480 damage before protection. Friendly forces are safe.
+- **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 90 seconds after deployment begins.
 - **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 45 seconds from the start of its jump. Jammed or recharging ships and other unit types keep their orders.
 
 ## Sky dreadnought
@@ -192,7 +195,7 @@ Airstrips produce aircraft. After launch, aircraft stay in formation and can fig
 
 Build a lab and research **Heavy engineering**, then choose **Units → Air**. A Sky dreadnought costs 1,950 credits and takes 34 seconds at the base production rate.
 
-Three firing groups favor ground targets. Each ship has 1,100 hull HP and a separate 340-point shield. Seven seconds after the last hit, the shield recovers 18 points per second unless the ship is jammed. When ordered together, a dreadnought and ground troops match pace.
+Three firing groups favor ground targets. Each ship has 1,100 hull HP and a separate 340-point shield. Twelve seconds after the last hit, the shield recovers 18 points per second unless the ship is jammed. When ordered together, a dreadnought and ground troops match pace.
 
 The five ships are Highwater (US), Zarya (Russia), Horizon (China), Hoshizora (Japan) and Vesper (Alien). Each has a four-view sheet in the gallery.
 

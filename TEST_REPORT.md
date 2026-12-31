@@ -1,3 +1,13 @@
+# Riftline 3050 · 1.0.3 test record
+
+Local checks on December 31, 2026
+
+- All 24 simulation scripts passed.
+- Chrome entered Pilot with all 20 mobile classes. Mouse capture, zoom and return to the RTS view passed. The tank HUD also passed layout checks at 1024 × 690 and 800 × 540.
+- An isolated WebGL check rendered all 75 cockpit variants with distinct geometry and all 25 faction variants of the five infantry models.
+- The packaged Windows app passed six consecutive mouse capture and return cycles.
+- The Python relay and hosted game checks passed, along with all five host launcher checks.
+
 # Riftline 3050 · 1.0.2 test record
 
 Local checks on December 31, 2026

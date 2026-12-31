@@ -47,9 +47,9 @@ function damage(code){
  if(code==='09'){
   assert.ok(u.shield<340&&u.hp===u.maxHp&&u.maxHp===sim.defs['11'].hp)
   const remaining=u.shield
-  v.hp=0;sim.step(6)
+  v.hp=0;sim.step(11.95)
   assert.equal(u.shield,remaining)
-  sim.step(3)
+  sim.step(.1)
   assert.ok(u.shield>remaining)
   sim.step(22)
   assert.equal(u.shield,340)

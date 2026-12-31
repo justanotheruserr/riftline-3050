@@ -4,6 +4,8 @@ All 20 mobile units gained 16.3% to 26.4% base HP. All 13 structures gained 21.0
 
 An orbital strike now destroys every opposing mobile unit whose footprint intersects the 10-unit blast radius, even a fully shielded Ace dreadnought. The six-second warning allows time to move. In the escape test a rocketeer starts at the center, waits 2.5 seconds, then clears the blast on open ground. Buildings take 480 base damage, or 384 with Fortification. Friendly forces are unaffected.
 
+The first orbital strike requires 20 powered seconds. Further strikes require 120 powered seconds each. The Citadel cooldown starts on purchase and lasts 90 seconds. A Rookie shield jeep has a 16-second interval between activations, shortened by promotions. A dreadnought begins regenerating 18 shield points per second after 12 seconds without damage, provided it is free of jamming.
+
 A Citadel costs 1,200 credits. It blocks regular fire for up to 45 seconds after a two-second descent. Its 6,000 HP increases to 9,000 for deployments ordered after Citadel Lattice. It blocks the entire final hit and passes subsequent hits through. Orbital strikes bypass the dome. Warp Drive gives a dreadnought an escape option, but the ship cannot fire during the 1.6-second charge or 0.9-second recovery. A ship under fire can be destroyed before it jumps.
 
 Older saves retain their health percentages, shield levels and construction progress. Loading a save from version 2 or earlier applies the new health limits once, including faction bonuses for both allied commanders. Classic matches use the base values.
@@ -100,6 +102,7 @@ The lab seeds mobile units through the public snapshot API on a flat, empty clas
 | `node Tools/citadel.cjs` | Check shield accounting, overlap, projected barriers, splash, orbital bypass, powered radar sight, group jumps, recovery, saves and multiplayer seat mapping. |
 | `node Tools/unit-info.cjs` | Compare card values with actual recruits, faction bonuses, promotions, live health, shield capacity and enemy visibility. |
 | `node Tools/targeting.cjs` | Check unit priorities, support for allies, approaches to distant attackers, return fire during retreat, shield accounting and repair orders. |
+| `node Tools/escort-check.cjs` | Check repair priorities, repairs during movement, escort positions after turns and engineer behavior on group attacks. |
 | `node Tools/progression.cjs` | Sustained flight for all aircraft classes, contested captures, combat and support XP, promotions, research requirements and both players’ technology history. |
 | `node --expose-gc Tools/relay-check.cjs` | Check relay spacing and approach clearance in the three classic environments with three and five sites. |
 | `node --expose-gc Tools/atlas-metrics-classic.cjs` | Compare four legacy field signatures for save compatibility. |

@@ -8,11 +8,24 @@ window.createFirstPerson=function(ctx){
  const camera=new T.PerspectiveCamera(67,1,.045,185)
  camera.userData.pilot=true
  const point=new T.Vector3(),look=new T.Vector3(),keys=new Set()
- const frames=new Map(),airColor=new T.Color(),geometries=new Map()
- let patina
+ const frames=new Map(),airColor=new T.Color()
+ const interior=new T.Scene()
+ interior.environment=scene.environment
+ interior.environmentIntensity=.52
+ const fill=new T.HemisphereLight(0xd6e7fa,0x877b75,.98)
+ const keyLight=new T.DirectionalLight(0xffedce,2.4)
+ const rim=new T.DirectionalLight(0xb6e2ff,1.65)
+ const pulse=new T.PointLight(0xffae5c,0,1.25)
+ keyLight.position.set(-3,5,1)
+ rim.position.set(2,2,-4)
+ pulse.position.set(.06,.02,-.55)
+ camera.add(pulse)
+ interior.add(keyLight,rim,fill)
+ let yawDrift=0,tiltDrift=0,oldYaw=0,oldPitch=0
  let unit=null,target=null,issue='',heading=0,pitch=0,focused=false,trigger=false,tapUntil=0
  let elapsed=0,lastInput=null,flash=0,damage=0,walk=0,gear,locked=false,ignoreEsc=0
  let lockAttempt=0,requesting=false
+ let guideUntil=0
  let previousSky,previousFog
  const engineer=()=>unit.code==='I5'
  const onFoot=()=>unit.code.startsWith('I')
@@ -44,10 +57,13 @@ window.createFirstPerson=function(ctx){
   airColor.set({grass:0xb2d7e0,snow:0xcbe0f5,desert:0xffd1a5}[ctx.climate()]||0xb2d7e0)
   scene.background=airColor
   scene.fog=new T.Fog(airColor,20,112)
-  const role=onFoot()?engineer()?'engineer':'infantry':unit.air?'air':'ground'
-  if(!frames.has(role))frames.set(role,makeFrame(role))
-  gear=frames.get(role)
-  camera.add(gear);scene.add(camera)
+  const faction=ctx.faction(unit),code=unit.code,model=faction+'-'+code
+  gear=interiorModel(model,faction,code)
+  camera.add(gear);interior.add(camera)
+  oldYaw=heading;oldPitch=pitch;yawDrift=tiltDrift=0
+  hud.dataset.type=onFoot()?'foot':'cockpit'
+  guideUntil=ctx.sim().time+5
+  pulse.color.set(engineer()?0x78ffe5:faction==='AX'?0xacaaff:0xffba76)
   camera.fov=67
   camera.updateProjectionMatrix()
   orient(0)
@@ -86,7 +102,7 @@ window.createFirstPerson=function(ctx){
   ctx.sim().direct(leaving,null)
   if(document.pointerLockElement===field)document.exitPointerLock()
   locked=false
-  camera.remove(gear);scene.remove(camera)
+  camera.remove(gear);interior.remove(camera)
   scene.background=previousSky;scene.fog=previousFog
   hud.hidden=true;el('hud').classList.remove('piloting')
   document.body.classList.remove('pilotActive')
@@ -181,7 +197,16 @@ window.createFirstPerson=function(ctx){
   camera.updateMatrixWorld()
   const half=Math.tan(camera.fov*PI/360)
   gear.scale.set(half*(onFoot()?min(1.9,aspect):aspect),half,1)
-  gear.position.set(0,-(focused?.033:0)+offset*.26,reduced()?0:flash*.017)
+  if(dt>0){
+   const decay=reduced()?0:Math.exp(-dt*10)
+   yawDrift=decay*clamp(yawDrift+sin(heading-oldYaw),-.22,.22)
+   tiltDrift=decay*clamp(tiltDrift+pitch-oldPitch,-.16,.16)
+   oldYaw=heading;oldPitch=pitch
+  }
+  const focus=clamp((67-camera.fov)/35,0,1)
+  const sway=onFoot()?.053:.026
+  gear.position.set(-yawDrift*sway,offset*.26-tiltDrift*sway-(onFoot()?0:focus*.012),reduced()?0:flash*(onFoot()?.012:.002))
+  gear.rotation.z=yawDrift*(unit.air?.17:onFoot()?.1:.032)
   sound.listener({x:unit.x,z:unit.z,zoom:0,halfWidth:10,rightX:-sin(heading),rightZ:cos(heading)})
  }
  function findTarget(){
@@ -241,6 +266,15 @@ window.createFirstPerson=function(ctx){
   const def=sim.defs[unit.code],reach=window.unitReach(def,sim.players[unit.team])
   const cooldown=engineer()?unit.ability:unit.cooldown
   const ready=cooldown<=0
+  el('pilotKeys').classList.toggle('compact',locked&&sim.time>=guideUntil)
+  pulse.intensity=reduced()?0:flash*(onFoot()?.045:.017)
+  const daylight=1-(sim.environment?.night||0)*.65
+  keyLight.intensity=2.4*daylight
+  interior.environmentIntensity=.52*daylight
+  gear.userData.update?.({dt,time:sim.time,unit,focus:clamp((67-camera.fov)/35,0,1),flash,
+   motion:!!unit.moving&&!focused&&!reduced(),walk,reduced:reduced(),heading,pitch,reach,
+   speed:(parts.get(unit)?.pace||0)*def.speed,ready})
+  gear.updateWorldMatrix(true,true)
   const remaining=clamp(1-cooldown/max(.05,engineer()?.95:def.interval),0,1)
   cycle.style.strokeDasharray=remaining+' 1'
   cycle.style.opacity=ready?0:1
@@ -359,129 +393,36 @@ window.createFirstPerson=function(ctx){
    c.fillStyle='#ff764338';c.fill();c.stroke()
   }
  }
- function surfaceTexture(){
-  const tile=document.createElement('canvas')
-  tile.width=tile.height=256
-  const brush=tile.getContext('2d'),image=brush.createImageData(256,256)
-  let seed=42
-  const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  for(let row=0;row<256;row++){
-   const grain=160+next()*30
-   for(let col=0;col<256;col++){
-    const value=grain+next()*55,at=(row*256+col)*4
-    image.data[at]=image.data[at+1]=image.data[at+2]=value;image.data[at+3]=255
-   }
+ function interiorModel(model,faction,code){
+  let view=frames.get(model)
+  if(view)frames.delete(model)
+  else{
+   const create=onFoot()?window.createPilotInfantry:window.createPilotCockpit
+   view=create({T,code,faction,mergeGeometries:ctx.mergeGeometries})
+   view.name=model
   }
-  brush.putImageData(image,0,0)
-  for(let i=0;i<500;i++){
-   const x=next()*256,y=next()*256,length=next()**4*23
-   brush.strokeStyle=i%3?'#ffffffaa':'#0d1b2466';brush.lineWidth=.3+next()
-   brush.beginPath();brush.moveTo(x,y);brush.lineTo(x+length,y+(next()-.5)*length);brush.stroke()
-  }
-  const tex=new T.CanvasTexture(tile)
-  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4
-  return tex
- }
- function beveledBox(w,h,d){
-  const key=[w,h,d].join('/')
-  if(geometries.has(key))return geometries.get(key)
-  const geometry=new T.BoxGeometry(1,1,1,6,6,6)
-  const {position,normal,uv}=geometry.attributes,r=min(w,h,d)*.18
-  const delta=new T.Vector3(),corner=new T.Vector3(),size=[w,h,d]
-  for(let i=0;i<position.count;i++){
-   for(let axis=0;axis<3;axis++){
-    const value=position.getComponent(i,axis)
-    corner.setComponent(axis,clamp(value*6,-1,1)*(size[axis]/2-r))
-    delta.setComponent(axis,Math.sign(value)*max(0,Math.abs(value)*3-.5))
-   }
-   delta.normalize();corner.addScaledVector(delta,r)
-   uv.setXY(i,9*(normal.getX(i)?corner.z:corner.x),9*(normal.getY(i)?corner.z:corner.y))
-   position.setXYZ(i,corner.x,corner.y,corner.z);normal.setXYZ(i,delta.x,delta.y,delta.z)
-  }
-  geometries.set(key,geometry)
-  return geometry
- }
- function makeFrame(role){
-  const frame=new T.Group(),medic=role==='engineer'
-  patina??=surfaceTexture()
-  const metal=(color,roughness=.57)=>new T.MeshStandardMaterial({color,roughness,metalness:.58,
-   map:patina,roughnessMap:patina,bumpMap:patina,bumpScale:.00038})
-  const dark=metal(0x27343e),alloy=metal(medic?0x457961:0x596e74),edge=metal(0xb5bbba,.41)
-  const strip=new T.MeshBasicMaterial({color:medic?0x70ffbc:0x76eaff}),warning=new T.MeshBasicMaterial({color:0xffb04a})
-  function plate(surface,x,y,z,w,h,d,angle=0,parent=frame){
-   const mesh=new T.Mesh(beveledBox(w,h,d),surface)
-   mesh.position.set(x,y,z);mesh.rotation.z=angle
-   parent.add(mesh)
-   return mesh
-  }
-  if(role==='infantry'||medic){
-   const tool=new T.Group()
-   tool.position.set(.159,-.205,-.37);tool.rotation.set(-.085,.235,-.07)
-   frame.add(tool)
-   const shell=(surface,x,y,z,w,h,d)=>plate(surface,x,y,z,w,h,d,0,tool)
-   shell(dark,0,0,0,.069,.1,.3)
-   shell(alloy,-.021,.003,.008,.038,.075,.225)
-   shell(edge,-.038,.024,-.004,.008,.009,.235)
-   shell(dark,0,.052,0,.053,.018,.216)
-   for(let i=0;i<9;i++)shell(alloy,0,.064,.082-.019*i,.051,.009,.011)
-   shell(dark,0,.086,.012,.047,.043,.055)
-   shell(alloy,0,.09,.035,.044,.031,.017)
-   shell(dark,0,.09,.043,.036,.024,.004)
-   shell(strip,0,.09,.046,medic?.016:.025,.003,.002)
-   if(medic)shell(strip,0,.09,.046,.003,.016,.002)
-   shell(dark,-.039,-.006,-.01,.009,.035,.155)
-   for(let i=0;i<7;i++)shell(i<2?warning:strip,-.045,.002,.045-.018*i,.003,.009,.011)
-   for(const z of [-.09,.067]){
-    const latch=new T.Mesh(new T.CylinderGeometry(.008,.008,.005,10),edge)
-    latch.rotation.z=PI/2;latch.position.set(-.041,.025,z);tool.add(latch)
-    shell(dark,-.044,.025,z,.001,.009,.002)
-   }
-   shell(alloy,-.03,-.013,.099,.033,.09,.035)
-   shell(dark,-.047,-.012,.099,.005,.065,.022)
-   for(let i=0;i<4;i++)shell(edge,-.051,-.033+i*.013,.099,.003,.003,.015)
-   const fabric=metal(0x243235,.98);fabric.metalness=.08
-   const sleeve=new T.Mesh(new T.CylinderGeometry(.055,.079,.26,20),fabric)
-   sleeve.rotation.x=-.83;sleeve.position.set(-.058,-.162,.014);tool.add(sleeve)
-   const cuff=new T.Mesh(new T.CylinderGeometry(.06,.064,.022,20),dark)
-   cuff.rotation.x=-.83;cuff.position.set(-.058,-.104,-.045);tool.add(cuff)
-   for(let i=0;i<4;i++){
-    shell(fabric,-.046,-.054,-.085+i*.021,.071,.048,.02)
-    shell(dark,-.078,-.05,-.085+i*.021,.016,.03,.018)
-   }
-   const padded=new T.SphereGeometry(1,18,12)
-   const palm=new T.Mesh(padded,fabric),thumb=new T.Mesh(padded,fabric)
-   palm.scale.set(.041,.043,.055);palm.position.set(-.056,-.061,-.063)
-   thumb.scale.set(.017,.021,.042);thumb.position.set(-.07,-.031,-.065);thumb.rotation.x=.52
-   tool.add(palm,thumb)
-  }else{
-   const air=role==='air'
-   for(const side of [-1,1]){
-    const tilt=side*(air?.29:.12)
-    plate(dark,side*.49,-.42,-.53,.45,.142,.075,tilt)
-    plate(alloy,side*.49,-.347,-.53,.455,.014,.075,tilt)
-    plate(edge,side*.49,-.336,-.55,.46,.004,.029,tilt)
-    const slant=side*(air?-.13:.032)
-    plate(dark,side*.475,-.092,-.49,.047,1.21,.044,slant)
-    plate(alloy,side*.452,-.092,-.495,.007,1.21,.034,slant)
-    for(const y of [-.17,.18,.34]){
-     const x=side*.475-Math.tan(slant)*(y+.092)
-     plate(alloy,x,y,-.466,.051,.046,.014,slant)
-     plate(dark,x-side*.015,y,-.458,.011,.026,.004,slant)
-     plate(strip,x-side*.015,y,-.455,.004,.016,.003,slant)
+  frames.set(model,view)
+  if(frames.size>5){
+   const [old,object]=frames.entries().next().value
+   const resources=new Set()
+   object.traverse(mesh=>{
+    if(mesh.geometry)resources.add(mesh.geometry)
+    for(const material of [].concat(mesh.material||[])){
+     resources.add(material)
+     for(const value of Object.values(material))if(value?.isTexture)resources.add(value)
     }
-    plate(strip,side*.373,-.365,-.485,.064,.004,.004,tilt)
-    for(let i=0;i<8;i++)plate(i===6?warning:alloy,side*(.311+.009*i),-.422+i*.002,-.486,.005,.018,.005,tilt)
-   }
-   plate(dark,0,-.565,-.56,.61,.126,.145)
-   plate(alloy,0,-.501,-.56,.618,.018,.145)
-   for(const side of [-1,1]){
-    plate(dark,side*.18,-.488,-.566,.183,.018,.089)
-    plate(alloy,side*.18,-.476,-.6,.185,.007,.009)
-    for(let i=0;i<6;i++)plate(i===5?warning:strip,side*(.117+.015*i),-.478,-.579,.011,.004,.016)
-   }
-   for(let i=-4;i<=4;i++)plate(i?alloy:strip,.013*i,-.488,-.53,.007,.005,.05)
+   })
+   for(const resource of resources)resource.dispose()
+   frames.delete(old)
   }
-  return frame
+  return view
+ }
+ function renderInterior(renderer){
+  const clear=renderer.autoClear
+  renderer.autoClear=false
+  renderer.clearDepth()
+  renderer.render(interior,camera)
+  renderer.autoClear=clear
  }
  function project(position,height){
   point.set(position.x,groundY(position)+(height||0),position.z).sub(camera.position)
@@ -502,7 +443,15 @@ window.createFirstPerson=function(ctx){
   if(!f.other?.profile)return
   const end=project(f.other,f.other.y)
   if(!end)return
-  const source=!start||start.scale>innerHeight*.5?{x:innerWidth*(onFoot()?.6:.5),y:innerHeight*.75}:start
+  const tip=gear.userData.tip
+  let source=start
+  if(f.other.sourceId===unit.id&&tip){
+   tip.getWorldPosition(point).project(camera)
+   source={x:(1+point.x)*innerWidth*.5,y:(1-point.y)*innerHeight*.5}
+  }else if(!start||start.scale>innerHeight*.5){
+   if(f.other.sourceId!==unit.id)return
+   source={x:innerWidth*.5,y:innerHeight*.75}
+  }
   const beam=f.kind==='beam'||f.kind==='repair'
   const front=beam?1:min(1,t*1.32),back=beam?0:max(0,front-.22)
   c.save();c.globalCompositeOperation='lighter';c.globalAlpha=1-t
@@ -511,6 +460,6 @@ window.createFirstPerson=function(ctx){
   c.moveTo(source.x+(end.x-source.x)*back,source.y+(end.y-source.y)*back)
   c.lineTo(source.x+(end.x-source.x)*front,source.y+(end.y-source.y)*front);c.stroke();c.restore()
  }
- return {configure,enter,exit,input,draw,event,effect,camera,get active(){return !!unit},get unit(){return unit},
+ return {configure,enter,exit,input,draw,event,effect,camera,renderInterior,get active(){return !!unit},get unit(){return unit},
   get heading(){return heading},get pitch(){return pitch},get target(){return target}}
 }

@@ -169,10 +169,21 @@ async function run(){
    await guest.waitForFunction(()=>!!window.resumeRally)
   }
   const departing=host.waitForResponse(reply=>reply.url()===url+'lan'&&reply.request().postDataJSON()?.action==='leave')
-  await host.click('#quit')
-  await departing
-  if(handoff)await guest.evaluate(()=>window.resumeRally())
-  await guest.waitForFunction(()=>inspect().sim.netStatus.solo)
+  if(handoff)await host.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')))
+  else await host.click('#quit')
+  const departure=await departing
+  assert.ok(departure.ok(),'Relay rejected the host leaving')
+  assert.deepEqual(await departure.json(),{})
+  if(handoff){
+   const rally=guest.waitForResponse(reply=>reply.url()===url+'lan'&&
+    reply.request().postDataJSON()?.commands?.some(order=>order.op==='rally'))
+   await guest.evaluate(()=>window.resumeRally())
+   const response=await rally
+   assert.equal((await response.json()).left,0,'Guest order did not coincide with the handoff')
+  }
+  await guest.waitForFunction(()=>inspect().sim.netStatus.solo||inspect().sim.winner!==null)
+  const state=await guest.evaluate(()=>({solo:inspect().sim.netStatus.solo,ended:inspect().sim.ended}))
+  assert.equal(state.solo,true,state.ended||'Match ended before the guest took over')
   if(handoff)assert.ok(await guest.evaluate(()=>inspect().sim.units.some(u=>!u.team&&u.commander===1&&u.code==='B10'&&u.rally?.x===-52&&u.rally.z===39)))
   const before=await guest.evaluate(()=>inspect().sim.time)
   await guest.click('#army')

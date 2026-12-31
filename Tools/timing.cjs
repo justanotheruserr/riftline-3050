@@ -9,7 +9,7 @@ async function verify(T){
   assert.equal(s.strike(target(s).x,target(s).z),'')
   const arrives=s.time+6
   assert.equal(s.players[0].descent.arrives,arrives)
-  assert.equal(s.players[0].cooldowns.orbital,65)
+  assert.equal(s.players[0].cooldowns.orbital,120)
   assert.equal(s.events.filter(e=>e.type==='charge').length,1)
   s.step(2)
   assert.equal(target(s).hp,hp)
@@ -23,11 +23,15 @@ async function verify(T){
    assert.equal(game.events.some(e=>e.type==='orbital'),false)
    game.step(.05)
    assert.equal(target(game).hp,hp-480)
-   assert.ok(Math.abs(game.players[0].cooldowns.orbital-59)<1e-6)
+   assert.ok(Math.abs(game.players[0].cooldowns.orbital-114)<1e-6)
    game.step(2)
    assert.equal(target(game).hp,hp-480)
    assert.equal(game.events.filter(e=>e.type==='orbital').length,1)
    assert.equal(game.players[0].descent,null)
+   game.step(111.95)
+   assert.equal(game.strike(0,0),'Orbital strike charging')
+   game.step(.05)
+   assert.equal(game.strike(0,0),'')
   }
   const previous=createMatch(map,'pvp')
   save.players[0].descent.arrives=save.time+.5

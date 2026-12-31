@@ -8,17 +8,21 @@ window.createAtmosphere=function(T,scene,elevation){
   return ((number^(number>>>16))>>>0)/4294967296
  }
  const wind={value:0},season={value:new T.Vector2()},offset={value:0}
- const uniforms={wind,season,offset}
- const ridge=new T.Mesh(new T.CylinderGeometry(81,81,82,96,1,true),new T.ShaderMaterial({
+ const uniforms={wind,season,offset,piloting:{value:false},horizon:{value:new T.Color()}}
+ const backdrop=new T.CylinderGeometry(81,81,82,96,1,true),dome=new T.SphereGeometry(155,80,48)
+ const ridge=new T.Mesh(backdrop,new T.ShaderMaterial({
   uniforms,side:T.BackSide,
   vertexShader:`
+   uniform bool piloting;
    varying vec3 direction;
    void main(){
-    direction=position+vec3(0.,31.,0.);
+    direction=piloting?position:position+vec3(0.,31.,0.);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
    uniform float wind,offset;
+   uniform bool piloting;
+   uniform vec3 horizon;
    uniform vec2 season;
    varying vec3 direction;
    float hash(vec2 point){
@@ -43,6 +47,7 @@ window.createAtmosphere=function(T,scene,elevation){
     mist=mix(mist,vec3(.76,.86,.97),snow);
     vec3 sky=mix(mist,vec3(.105,.32,.54),smoothstep(.005,.16,altitude));
     vec2 cloudUV=vec2(angle*8.-wind*.017,altitude*32.);
+    if(piloting)cloudUV=dir.xz*3.9/max(.22,.28+altitude)-vec2(wind*.025,0.);
     float cloud=detail(cloudUV+offset);
     sky=mix(sky,vec3(1.23,1.12,.98),smoothstep(.43,.82,cloud)*.82);
     sky+=vec3(1.,.83,.54)*.38*exp(-abs(angle-.84)*8.-abs(altitude-.09)*10.);
@@ -62,6 +67,7 @@ window.createAtmosphere=function(T,scene,elevation){
      sky=mix(sky,slope,smoothstep(-.001,.001,height-altitude));
     }
     sky=mix(mist,sky,smoothstep(-.078,-.018,altitude));
+    if(piloting)sky=mix(horizon,sky,smoothstep(-.045,.008,altitude));
     gl_FragColor=vec4(sky,1.);
     #include <colorspace_fragment>
    }`
@@ -204,7 +210,13 @@ window.createAtmosphere=function(T,scene,elevation){
   wind.value=time
   offset.value=noise(bounds.seed||3050)*83
   ridge.visible=lobby
-  if(lobby)ridge.position.set(camera.position.x,camera.position.y+31,camera.position.z)
+  if(lobby){
+   const pilot=!!camera.userData.pilot
+   uniforms.piloting.value=pilot
+   if(pilot)uniforms.horizon.value.copy(scene.fog.color)
+   ridge.geometry=pilot?dome:backdrop
+   ridge.position.set(camera.position.x,camera.position.y+(pilot?0:31),camera.position.z)
+  }
   birds.visible=!lobby&&time>0&&span<97&&!storm&&night<.46
   if(birds.visible)flight(x,z,span,time,theme,bounds)
   leaves.visible=!lobby&&time>0&&span<38&&theme==='grass'&&quality!=='fast'

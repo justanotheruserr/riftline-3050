@@ -1,3 +1,13 @@
+# Riftline 3050 · 1.0.3
+December 31, 2026
+
+- Press **V** to enter one of 15 vehicle and aircraft cockpits with live instruments and faction trim. All five infantry classes have their own animated equipment.
+- Tanks and APCs lead mixed formations. Engineers follow behind, repair on the move and seek damaged allies near their post when idle.
+- Units alert nearby allies when attacked. Moving units return fire without leaving their route. Idle ground units and aircraft can move to assist.
+- Orbital strikes now need 120 powered seconds between uses, up from 65. The initial 20-second charge and six-second warning stay the same.
+- Citadel cooldown increased from 60 to 90 seconds. Rookie shield generators recharge in 16 seconds, up from 11. Dreadnought shields start recovering 12 seconds after the last hit, up from seven.
+- Multiplayer uses protocol 8. Update both players' copies and restart the host with version 1.0.3 before creating a room.
+
 # Riftline 3050 · 1.0.2
 December 31, 2026
 
