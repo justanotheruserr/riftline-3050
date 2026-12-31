@@ -55,21 +55,53 @@ async function run(){
   await page.waitForFunction(()=>check().parts.get(ship)?.root?.visible)
   const dest=await page.evaluate(()=>{
    const {parts,pos}=check()
+   const {root,body,field,length}=parts.get(ship)
+   const rest=body.position.x
    window.meshes=[]
-   parts.get(ship).body.traverse(node=>{if(node.isMesh)meshes.push([node,node.material])})
+   body.traverse(node=>{if(node.isMesh)meshes.push([node,node.material])})
+   window.warpView=()=>{
+    const projection=root.getObjectByName('WarpBlueprint')
+    const gates=root.parent.children.filter(child=>child.name==='WarpGate')
+    const surface=meshes[0][0].material
+    const plane=(Array.isArray(surface)?surface[0]:surface).clippingPlanes?.[0]
+    const center=root.localToWorld(root.position.clone().set(body.position.x-rest,0,0))
+    const axis=root.position.clone().set(length*.5,0,0).applyQuaternion(root.quaternion)
+    return {
+     x:ship.x,z:ship.z,offset:(body.position.x-rest)*root.scale.x,
+     blueprint:!!projection?.visible&&projection.position.x===rest,
+     shield:field.visible,gateCount:gates.length,
+     atGate:gates.some(gate=>gate.visible&&Math.abs(plane.distanceToPoint(gate.position))<.0001),
+     nose:plane?.distanceToPoint(center.clone().sub(axis)),
+     stern:plane?.distanceToPoint(center.add(axis)),
+     restored:!projection&&body.position.x===rest&&field.visible&&gates.length===0&&
+      meshes.every(([node,material])=>node.material===material)
+    }
+   }
    return pos({x:ship.x+18,z:ship.z})
   })
   assert.equal(await frame('before'),0)
+  const before=await page.evaluate(()=>warpView())
+  assert.ok(before.restored)
   await page.click('#warp')
   await page.mouse.click(dest.x,dest.y)
   await page.waitForFunction(()=>ship.warp&&check().warps.count===1)
   assert.equal(await frame('charge',.72),1)
   assert.equal(await frame('out',.39),1)
   assert.ok(await page.evaluate(()=>meshes.length&&meshes.every(([node,material])=>node.material!==material)))
-  assert.equal(await frame('arrive',.56),2)
-  assert.equal(await frame('in',.235),2)
-  assert.equal(await frame('after',.7),0)
-  assert.ok(await page.evaluate(()=>!ship.warp&&meshes.every(([node,material])=>node.material===material)))
+  assert.equal(await frame('crossing',.32),1)
+  const leaving=await page.evaluate(()=>warpView())
+  assert.ok(leaving.atGate&&leaving.offset<0&&leaving.nose<0&&leaving.stern>0&&!leaving.shield)
+  assert.deepEqual([leaving.x,leaving.z],[before.x,before.z])
+  assert.equal(await frame('arrive',.37),2)
+  const image=await page.evaluate(()=>warpView())
+  assert.ok(image.blueprint&&image.gateCount===2&&image.atGate&&image.nose<0&&image.stern<0)
+  assert.notEqual(image.x,before.x)
+  assert.equal(await frame('in',.24),2)
+  const entering=await page.evaluate(()=>warpView())
+  assert.ok(entering.atGate&&entering.offset>0&&entering.offset<image.offset&&entering.nose>0&&entering.stern<0)
+  assert.deepEqual([entering.x,entering.z],[image.x,image.z])
+  assert.equal(await frame('after',.55),0)
+  assert.ok(await page.evaluate(()=>!ship.warp&&warpView().restored))
   assert.deepEqual(await page.evaluate(()=>sounds),['warpCharge','warpArrive','warpReady'])
   await page.evaluate(()=>{
    document.getElementById('motion').checked=true
@@ -78,9 +110,11 @@ async function run(){
    if(err)throw Error(err)
   })
   assert.equal(await frame('reduced',1.18),0)
+  assert.ok(await page.evaluate(()=>ship.warp&&warpView().restored))
   assert.equal(await frame('reduced-end',1.4),0)
+  assert.ok(await page.evaluate(()=>!ship.warp&&warpView().restored))
   assert.deepEqual(errors,[])
-  console.log('Chrome passed Warp Drive targeting, charge, departing hull, simultaneous wake and arrival, material restoration, audio sequence, reduced motion')
+  console.log('Chrome passed Warp Drive targeting, portal crossings, blueprint, wake, shield and hull restoration, audio sequence, reduced motion')
  }finally{await browser.close()}
 }
 run().catch(error=>{console.error(error);process.exitCode=1})

@@ -25,9 +25,12 @@ window.createFirstPerson=function(ctx){
  let unit=null,target=null,issue='',heading=0,pitch=0,focused=false,trigger=false,tapUntil=0
  let elapsed=0,lastInput=null,flash=0,damage=0,walk=0,gear,locked=false,ignoreEsc=0
  let lockAttempt=0,requesting=false
- let guideUntil=0
+ let guideUntil=0,healedUntil=0
  let previousSky,previousFog
  const engineer=()=>unit.code==='I5'
+ const medic=()=>unit.code==='I6'
+ const support=()=>engineer()||medic()
+ const wounded=other=>other!==unit&&other.team===unit.team&&other.code.startsWith('I')&&other.hp>0&&other.hp<other.maxHp
  const onFoot=()=>unit.code.startsWith('I')
  const pilotKey=()=>el('pilot').getAttribute('aria-keyshortcuts')||'V'
  const movement=(plus,minus)=>Number(keys.has(plus))-Number(keys.has(minus))
@@ -62,14 +65,14 @@ window.createFirstPerson=function(ctx){
   camera.add(gear);interior.add(camera)
   oldYaw=heading;oldPitch=pitch;yawDrift=tiltDrift=0
   hud.dataset.type=onFoot()?'foot':'cockpit'
-  guideUntil=ctx.sim().time+5
-  pulse.color.set(engineer()?0x78ffe5:faction==='AX'?0xacaaff:0xffba76)
+  guideUntil=ctx.sim().time+5;healedUntil=0
+  pulse.color.set(support()?0x78ffe5:faction==='AX'?0xacaaff:0xffba76)
   camera.fov=67
   camera.updateProjectionMatrix()
   orient(0)
   text('pilotName',title(unit.code,unit))
   text('pilotClass',ctx.faction(unit)+' / '+(onFoot()?'Infantry':unit.air?'Flight deck':'Vehicle'))
-  text('pilotVerb',engineer()?'repair':'fire')
+  text('pilotVerb',medic()?'heal':engineer()?'repair':'fire')
   text('pilotExitKey',pilotKey()+' or Esc')
   document.body.classList.add('pilotActive')
   el('hud').classList.add('piloting')
@@ -205,7 +208,7 @@ window.createFirstPerson=function(ctx){
   }
   const focus=clamp((67-camera.fov)/35,0,1)
   const sway=onFoot()?.053:.026
-  gear.position.set(-yawDrift*sway,offset*.26-tiltDrift*sway-(onFoot()?0:focus*.012),reduced()?0:flash*(onFoot()?.012:.002))
+  gear.position.set(-yawDrift*sway,offset*.26-tiltDrift*sway-(onFoot()?0:focus*.012),reduced()||medic()?0:flash*(onFoot()?.012:.002))
   gear.rotation.z=yawDrift*(unit.air?.17:onFoot()?.1:.032)
   sound.listener({x:unit.x,z:unit.z,zoom:0,halfWidth:10,rightX:-sin(heading),rightZ:cos(heading)})
  }
@@ -215,7 +218,9 @@ window.createFirstPerson=function(ctx){
   target=null
   for(const other of sim.units){
    if(other===unit||other.hp<=0)continue
-   if(engineer()?other.team||other.code.startsWith('I')||other.hp>=other.maxHp:!other.team)continue
+   if(medic()){
+    if(!wounded(other))continue
+   }else if(engineer()?other.team!==unit.team||other.code.startsWith('I')||other.hp>=other.maxHp:other.team===unit.team)continue
    const dx=other.x-unit.x,dz=other.z-unit.z,range=hypot(dx,dz)
    if(range>78||!visible(other))continue
    const height=parts.get(other)?.height||1
@@ -264,7 +269,7 @@ window.createFirstPerson=function(ctx){
   orient(0);findTarget()
   const sim=ctx.sim(),cycle=el('pilotCycle')
   const def=sim.defs[unit.code],reach=window.unitReach(def,sim.players[unit.team])
-  const cooldown=engineer()?unit.ability:unit.cooldown
+  const cooldown=support()?unit.ability:unit.cooldown
   const ready=cooldown<=0
   el('pilotKeys').classList.toggle('compact',locked&&sim.time>=guideUntil)
   pulse.intensity=reduced()?0:flash*(onFoot()?.045:.017)
@@ -273,26 +278,28 @@ window.createFirstPerson=function(ctx){
   interior.environmentIntensity=.52*daylight
   gear.userData.update?.({dt,time:sim.time,unit,focus:clamp((67-camera.fov)/35,0,1),flash,
    motion:!!unit.moving&&!focused&&!reduced(),walk,reduced:reduced(),heading,pitch,reach,
-   speed:(parts.get(unit)?.pace||0)*def.speed,ready})
+   speed:(parts.get(unit)?.pace||0)*def.speed,ready,patient:medic()?target:null})
   gear.updateWorldMatrix(true,true)
-  const remaining=clamp(1-cooldown/max(.05,engineer()?.95:def.interval),0,1)
+  const remaining=clamp(1-cooldown/max(.05,support()?.95:def.interval),0,1)
   cycle.style.strokeDasharray=remaining+' 1'
   cycle.style.opacity=ready?0:1
-  const tint=target?issue?'#ffcc78':engineer()?'#84ffc0':'#ff9070':'#dcffff'
+  const tint=target?issue?'#ffcc78':support()?'#84ffc0':'#ff9070':'#dcffff'
   el('pilotAim').style.color=tint
-  const name=target?title(target.code,target)+' · '+Math.ceil(target.hp)+' HP':''
+  const name=target?title(target.code,target)+' · '+Math.ceil(target.hp)+(medic()?' / '+target.maxHp:'')+' HP':''
   text('pilotTarget',name+(issue?'\n'+issue:''))
   const distance=target?max(0,hypot(target.x-unit.x,target.z-unit.z)-target.r).toFixed(1)+' / ':''
-  text('pilotRange',(engineer()?'Repair range ':'Range ')+distance+Number(reach.toFixed(2)))
+  text('pilotRange',(medic()?'Healing range ':engineer()?'Repair range ':'Range ')+distance+Number(reach.toFixed(2)))
   text('pilotAction',!ready?'Recovery · '+(Math.ceil(cooldown*10)/10).toFixed(1)+'s':
+   medic()?(!target?'Aim at wounded infantry':issue?'Patient located':firing()?'Healing':'Ready to heal'):
    engineer()?'Repair link':!target?'Aim at a contact':issue?'Hold fire':firing()?'Firing':'Ready')
   text('pilotHealth',Math.ceil(unit.hp)+' / '+unit.maxHp+' HP')
   el('pilotLife').style.width=clamp(unit.hp/unit.maxHp*100,0,100)+'%'
   el('pilotLife').style.background=unit.hp<unit.maxHp*.3?'#ff8262':''
   el('pilotGuard').hidden=!unit.shield
   el('pilotShield').style.width=clamp(unit.shield/(unit.maxShield||window.supportRules.shieldHP)*100,0,100)+'%'
-  text('pilotCondition',unit.jammed?'Systems jammed':unit.shield?Math.ceil(unit.shield)+' shield':unit.pivoting?'Turning':
-   unit.reversing?'Reversing':unit.air?'Airborne':unit.moving?'Moving':'Stationary')
+  const condition=unit.jammed?'Systems jammed':unit.shield?Math.ceil(unit.shield)+' shield':unit.pivoting?'Turning':
+   unit.reversing?'Reversing':unit.air?'Airborne':unit.moving?'Moving':'Stationary'
+  text('pilotCondition',sim.time<healedUntil?condition+' · + HP':condition)
   const strike=sim.players[1].descent
   const alarm=strike&&hypot(unit.x-strike.x,unit.z-strike.z)<=window.orbitalRules.radius+unit.r+4
   el('pilotWarning').hidden=!alarm
@@ -312,7 +319,8 @@ window.createFirstPerson=function(ctx){
  }
  function event(type,from,to){
   if(!unit)return
-  if(from===unit&&(type==='fire'||type==='repair'))flash=1
+  if(from===unit&&(type==='fire'||type==='repair'||type==='heal'))flash=1
+  if(type==='heal'&&to===unit)healedUntil=ctx.sim().time+.86
   if(type==='hit'&&to===unit)damage=1
  }
  function instruments(){
@@ -377,6 +385,12 @@ window.createFirstPerson=function(ctx){
    if(other===unit||other.hp<=0)continue
    const x=(other.x-unit.x)*scale,z=(other.z-unit.z)*scale
    if(hypot(x,z)>radius-4||!visible(other))continue
+   if(medic()&&wounded(other)){
+    c.fillStyle=other.hp<other.maxHp*.35?'#ffbf79':'#76ffca'
+    c.fillRect(x-4.5,z-1.5,9,3)
+    c.fillRect(x-1.5,z-4.5,3,9)
+    continue
+   }
    c.fillStyle=ctx.color(other);const size=other.building?5:3
    c.fillRect(x-size/2,z-size/2,size,size)
   }
@@ -451,6 +465,11 @@ window.createFirstPerson=function(ctx){
   }else if(!start||start.scale>innerHeight*.5){
    if(f.other.sourceId!==unit.id)return
    source={x:innerWidth*.5,y:innerHeight*.75}
+  }
+  if(f.kind==='heal'){
+   const scale=clamp(end.scale,16,44)
+   ctx.tracers.draw(f,source,f.r*scale,t,end,scale)
+   return
   }
   const beam=f.kind==='beam'||f.kind==='repair'
   const front=beam?1:min(1,t*1.32),back=beam?0:max(0,front-.22)

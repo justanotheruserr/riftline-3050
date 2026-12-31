@@ -23,6 +23,7 @@ Advanced optics adds 15% and a working radar adds 8%. Their combined multiplier 
 | I3 | Sniper | 21 | 26.08 | |
 | I4 | Assassin | 3 | 3.73 | |
 | I5 | Engineer | — | — | 8 repair |
+| I6 | Medic | — | — | 8 healing |
 | 01 | Main battle tank | 17 | 21.11 | |
 | 02 | Light tank | 14 | 17.39 | |
 | 03 | Artillery | 29 | 36.02 | |
@@ -42,7 +43,7 @@ Advanced optics adds 15% and a working radar adds 8%. Their combined multiplier 
 | B5 | Laser defense | 39 | 48.44 | |
 | B13 | Workshop | — | — | 12 repair |
 
-The table rounds upgraded values to two decimals. Repair and disruption measure to the target's edge. Interception and shield projection use center distance. Engineers repair damaged allied vehicles, aircraft and completed buildings. They use the same reach under automatic control, direct orders and Pilot. Radar and optics leave all support radii unchanged.
+The table rounds upgraded values to two decimals. Healing, repair and disruption measure to the target's edge. Interception and shield projection use center distance. Engineers repair damaged allied vehicles, aircraft and completed buildings. They use the same reach under automatic control, direct orders and Pilot. Medics restore 12 HP to one allied infantry unit every 0.95 seconds at base rank. Field service raises this to 15.6 HP per pulse. Radar and optics leave all support radii unchanged.
 
 ## Run another comparison
 
@@ -97,12 +98,13 @@ The lab seeds mobile units through the public snapshot API on a flat, empty clas
 | `node Tools/counter-check.cjs` | Check 27 expected results at gaps 10, 22 and 40, two orders and three step sizes. All 486 passed. Also checks mirror duels, two towers and movement states. |
 | `node Tools/reach-check.cjs` | Test card range against automatic and Pilot attacks with four upgrade states. Check radar loss, support radii, long-range initiative and tower advantage over every compatible class with full research. |
 | `node Tools/ship-test.cjs` | Air production, refunds, rally points, shields, save recovery and continued flight after airstrip loss. |
-| `node Tools/pilot-check.cjs` | Pilot all 20 mobile classes and check movement, aim, visibility, repairs, cooldowns, stance, co-op ownership and handoff to map orders. |
+| `node Tools/pilot-check.cjs` | Pilot all 21 mobile classes and check movement, aim, visibility, repairs, cooldowns, stance, co-op ownership and handoff to map orders. |
 | `node Tools/durability.cjs` | Check orbital evacuation and damage, three launcher volleys, dreadnought matchups, tower repairs, power loss, defense range and health migration. |
 | `node Tools/citadel.cjs` | Check shield accounting, overlap, projected barriers, splash, orbital bypass, powered radar sight, group jumps, recovery, saves and multiplayer seat mapping. |
 | `node Tools/unit-info.cjs` | Compare card values with actual recruits, faction bonuses, promotions, live health, shield capacity and enemy visibility. |
 | `node Tools/targeting.cjs` | Check unit priorities, support for allies, approaches to distant attackers, return fire during retreat, shield accounting and repair orders. |
 | `node Tools/escort-check.cjs` | Check repair priorities, repairs during movement, escort positions after turns and engineer behavior on group attacks. |
+| `node Tools/medic-check.cjs` | Check infantry triage, target restrictions, safe approaches, mixed formations, co-op and restored matches. |
 | `node Tools/progression.cjs` | Sustained flight for all aircraft classes, contested captures, combat and support XP, promotions, research requirements and both players’ technology history. |
 | `node --expose-gc Tools/relay-check.cjs` | Check relay spacing and approach clearance in the three classic environments with three and five sites. |
 | `node --expose-gc Tools/atlas-metrics-classic.cjs` | Compare four legacy field signatures for save compatibility. |

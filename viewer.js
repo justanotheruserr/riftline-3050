@@ -226,7 +226,7 @@ async function start(){
    el('mobile').value=id
    el('role').textContent=role(entry)
    el('metrics').textContent=tris.toLocaleString('en-US')+' triangles'
-   if(id.endsWith('-I5'))ports.length=0
+   if(id.endsWith('-I5')||id.endsWith('-I6'))ports.length=0
    el('play').hidden=!motions.length;el('fire').hidden=!ports.length
    el('glb').href='GLB/'+id+'.glb';el('blend').href='Blender/'+id+'.blend'
    el('png').href='Views/'+id+'.png'

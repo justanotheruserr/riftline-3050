@@ -70,7 +70,7 @@ async function render({rate, preview, roster = false}) {
   const markers = [], missing = []
   if (roster) {
     const {profile} = createTracers(null)
-    const codes = ['I1','I2','I3','I4','I5','01','02','03','04','05A','05B','05C','05D','05F','06','07','08','09','10','11']
+    const codes = ['I1','I2','I3','I4','I5','01','02','03','04','05A','05B','05C','05D','05F','06','07','08','09','10','11','I6']
     let sources = 0
     const createSource = context.createBufferSource.bind(context)
     context.createBufferSource = () => { sources++; return createSource() }
@@ -92,8 +92,9 @@ async function render({rate, preview, roster = false}) {
       }])
     }
     codes.forEach((code, index) => {
-      add(index + .06, 'move', code)
-      add(index + .45, code === 'I5' ? 'repair' : 'fire', code)
+      const start = code === 'I6' ? 56.4 : index
+      add(start + .06, 'move', code)
+      add(start + .45, code === 'I6' ? 'heal' : code === 'I5' ? 'repair' : 'fire', code)
     })
     add(20.25, 'intercept', '05B')
     add(20.95, 'jam', '05C')

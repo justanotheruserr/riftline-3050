@@ -1,3 +1,14 @@
+# Riftline 3050 · 1.0.5 test record
+
+Local checks on December 31, 2026
+
+- All 25 simulation scripts passed, including Medic behavior, group jumps and saves during Warp Drive.
+- Chrome verified the portal crossings, the blueprint before the ship emerges, the return of the shield and hull, the sound sequence and reduced motion.
+- The command panel checks covered all 12 buildable structures, placement, keyboard dismissal, camera stability, production, queue selection and research. Layouts were checked from 720 × 470 to 1920 × 1080.
+- Staged Chrome checks covered treating a wounded soldier and using the Medic scanner in Pilot mode. The audio checks covered 93 cases.
+- Forest checks covered 12 vehicle crossings.
+- Local Chrome clients stayed in sync in co-op through tick 400 and in versus through tick 300. Generated map sessions, the relay and hosted game checks, five Windows host checks and four desktop routing checks passed. These checks did not include a live match between remote internet players.
+
 # Riftline 3050 · 1.0.4 test record
 
 Local checks on December 31, 2026

@@ -10,7 +10,8 @@ window.createPilotInfantry=function({T,code,faction}){
  }
  const [paint,trim,accent]=factionColors[faction]||factionColors.US
  const [designation,signal]={
-  I1:['PULSE',accent],I2:['ARC',0xffbd4c],I3:['PRISM',0x74dbff],I4:['VEIL',0xc49bff],I5:['REPAIR',0x77ffb6]
+  I1:['PULSE',accent],I2:['ARC',0xffbd4c],I3:['PRISM',0x74dbff],I4:['VEIL',0xc49bff],I5:['REPAIR',0x77ffb6],
+  I6:['MEDIC',0x63ffca]
  }[code]
  const black=0x14191c,dark=0x253035,iron=0x414c51,steel=0x859092,rim=0xb8c3c3
  const amber=0xe99b32,leather=0x393b39,cloth=0x55574b
@@ -215,6 +216,32 @@ window.createPilotInfantry=function({T,code,faction}){
  screen.colorSpace=T.SRGBColorSpace;screen.anisotropy=4
  const display=new T.MeshBasicMaterial({map:screen})
  let lastText=''
+ function vitals(ready,patient){
+  const status=ready?designation:'CYCLE'
+  const health=patient?Math.ceil(patient.hp)+' / '+patient.maxHp:'SCAN'
+  if(lastText===status+health)return
+  lastText=status+health
+  pen.fillStyle='#071a1b';pen.fillRect(0,0,384,160)
+  pen.fillStyle='#153436'
+  for(let x=10;x<384;x+=18)pen.fillRect(x,0,1,160)
+  for(let y=8;y<160;y+=18)pen.fillRect(0,y,384,1)
+  pen.fillStyle=ready?'#79ffca':'#ffc06d'
+  pen.fillRect(17,24,40,14);pen.fillRect(30,11,14,40)
+  pen.font='bold 42px Consolas, monospace';pen.fillText(faction+' / '+status,73,45)
+  pen.strokeStyle='#79ffca';pen.lineWidth=5
+  pen.beginPath();pen.moveTo(15,94)
+  for(const [x,y] of [[42,94],[52,85],[61,95],[74,95],[81,107],[90,64],[99,116],[106,94],[122,94],[133,83],[144,94],[162,94]])pen.lineTo(x,y)
+  pen.stroke()
+  const ratio=patient?clamp(patient.hp/patient.maxHp):0
+  pen.fillStyle=patient&&ratio<.35?'#ffc06d':'#d2fff1'
+  pen.font='bold 52px Consolas, monospace';pen.textAlign='right'
+  pen.fillText(health,370,107,186);pen.textAlign='left'
+  for(let i=0;i<18;i++){
+   pen.fillStyle=i>=ratio*18?'#244844':ratio<.35?'#ffc06d':'#6bffbf'
+   pen.fillRect(15+i*20,129,16,16)
+  }
+  screen.needsUpdate=true
+ }
  function readout(ready,range){
   const status=ready?designation:'CYCLE'
   if(lastText===status+range)return
@@ -445,21 +472,80 @@ window.createPilotInfantry=function({T,code,faction}){
   gauntlet(.005,-.072,.082)
   tip.position.z=-.404
  }
+ function medic(){
+  const ivory=0xe9e8d9,teal=0x087869
+  panel(dark,0,-.004,-.048,.202,.132,.302)
+  panel(black,0,-.018,-.042,.208,.064,.29)
+  panel(paint,0,-.064,-.045,.159,.055,.257)
+  for(const side of [-1,1]){
+   const x=side*.099
+   panel(ivory,x,.012,-.042,.022,.097,.281)
+   panel(teal,x,-.026,-.042,.025,.023,.269)
+   for(const z of [-.152,.072]){
+    panel(iron,x,.006,z,.032,.11,.023)
+    if(side<0)rivet(x-.016,.021,z)
+   }
+   panel(teal,x*1.12,.021,-.043,.008,.062,.064)
+   panel(ivory,x*1.17,.021,-.043,.003,.046,.015)
+   panel(ivory,x*1.17,.021,-.043,.003,.015,.046)
+   const bottle=side*.057
+   tube(black,bottle,.069,-.076,.204,.038)
+   tube(0x269d91,bottle,.069,-.074,.138,.039,glass)
+   for(const z of [-.152,.002]){
+    tube(dark,bottle,.069,z,.028,.044)
+    tube(ivory,bottle,.069,z,.021,.046)
+    tube(signal,bottle,.069,z-.005,.004,.047,powered)
+   }
+   for(let i=0;i<7;i++)panel(ivory,bottle,.108,-.13+i*.017,i%3?.011:.022,.002,.003)
+   cable(teal,[[bottle,.069,-.174],[bottle,.064,-.216],[x*.68,.013,-.256]],.009)
+   panel(trim,x*.68,.005,-.223,.057,.077,.092,[0,side*.16])
+   panel(signal,x*.60,.011,-.271,.042,.041,.009,[0,side*.16],powered)
+  }
+  panel(iron,0,.037,-.111,.038,.081,.202)
+  panel(teal,0,.077,-.11,.018,.009,.181)
+  tube(dark,0,.012,-.225,.093,.047)
+  tube(ivory,0,.012,-.265,.03,.05)
+  tube(0x10867e,0,.012,-.282,.011,.041,glass)
+  band(signal,0,.012,-.288,.035,.003,powered)
+  panel(paint,0,.036,.079,.256,.152,.086)
+  panel(ivory,0,.04,.114,.251,.138,.045)
+  panel(dark,0,.112,.081,.169,.005,.064)
+  panel(teal,0,.115,.081,.153,.004,.055)
+  panel(ivory,0,.118,.081,.049,.003,.016)
+  panel(ivory,0,.118,.081,.016,.003,.044)
+  for(const side of [-1,1]){
+   panel(black,side*.1,.113,.081,.021,.004,.059)
+   for(let i=0;i<4;i++)panel(steel,side*.1,.116,.061+i*.013,.02,.005,.005)
+   for(const z of [.059,.103])strut(iron,[side*.065,.115,z],[side*.065,.119,z],.004,.004,hard,6)
+  }
+  panel(teal,0,.04,.133,.232,.118,.014)
+  digital(0,.042,.145,.203)
+  for(const side of [-1,1]){
+   panel(dark,side*.125,.043,.106,.016,.149,.068)
+   panel(signal,side*.125,.084,.141,.008,.026,.003,[],lights)
+  }
+  cable(black,[[-.107,-.016,.086],[-.138,-.034,.11],[-.128,-.11,.123],[-.046,-.128,.069]],.007)
+  glove(-.096,-.09,-.126)
+  gauntlet(.005,-.085,.064)
+  tip.position.set(0,.012,-.29)
+ }
  const [build,x,y,z,tilt,yaw,roll]={
   I1:[pulse,.275,-.236,-.468,.15,.402,-.084],
   I2:[arc,.344,-.24,-.517,.12,.397,-.077],
   I3:[prism,.28,-.243,-.495,.143,.351,-.056],
   I4:[veil,.354,-.136,-.48,.016,-.14,-.34],
-  I5:[repair,.299,-.235,-.48,.131,.417,-.095]
+  I5:[repair,.299,-.235,-.48,.131,.417,-.095],
+  I6:[medic,.257,-.209,-.513,.169,.35,-.051]
  }[code]
  build();bake()
  let cycle=0
- frame.userData.update=({dt=0,focus=0,flash=0,motion=false,reduced=false,walk=0,ready=true,reach=0})=>{
-  if(code!=='I4')readout(ready,Number(reach.toFixed(1)))
+ frame.userData.update=({dt=0,focus=0,flash=0,motion=false,reduced=false,walk=0,ready=true,reach=0,patient=null})=>{
+  if(code==='I6')vitals(ready,patient)
+  else if(code!=='I4')readout(ready,Number(reach.toFixed(1)))
   if(!reduced)cycle+=dt
   const pace=motion&&!reduced?(1-focus):0
   const idle=reduced?0:sin(cycle*2.8)*.0023*(1-focus)
-  const pulse=clamp(flash),kick=reduced?0:pulse*pulse
+  const pulse=clamp(flash),kick=reduced||code==='I6'?0:pulse*pulse
   const sweep=code==='I4'&&!reduced?sin(pulse*PI):0
   rig.position.set(x+sin(walk*.5)*.008*pace-.29*sweep-.046*focus,y+idle+.005*cos(walk)*pace+.032*sweep-.018*focus,z+kick*.012)
   rig.rotation.set(tilt+kick*.032,yaw+sweep*.63,roll+.013*sin(walk*.5)*pace+sweep*.53)

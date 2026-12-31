@@ -446,8 +446,10 @@ window.buildMap = function (T,theme) {
     prop(x,z,.166*h,h,desert?'Palm':'Pine '+Math.floor(rand(1,wide?3:5)),tree)
   }
   const levelPads=[...homes.map(p=>({...p,r:38})),...clearings.map(p=>({...p,r:10}))]
+  const pools=[]
   function oasis(x,z,r){
     levelPads.push({x,z,r:r*1.36})
+    pools.push({x,z,r})
     if(data){
       const xx=Math.round(x*pixels+width/2),zz=Math.round(z*pixels+height/2),radius=Math.ceil(r*1.5*pixels)
       const patch=g.getImageData(xx-radius,zz-radius,2*radius,2*radius),px=patch.data
@@ -618,16 +620,27 @@ window.buildMap = function (T,theme) {
       context.fillStyle=shade
       context.fillRect(x-reach,z-reach,2*reach,2*reach)
     }
+    function water(x,z,r,flow){
+      const reach=r*3.6
+      const depth=context.createRadialGradient(x,z,0,x,z,reach)
+      for(const [span,value] of [[0,255],[.42,253],[.88,217],[1.22,157],[1.67,97],[2.34,50],[3.6,0]]){
+        depth.addColorStop(span/3.6,'rgb(0,0,'+Math.round(value*flow)+')')
+      }
+      context.fillStyle=depth
+      context.fillRect(x-reach,z-reach,2*reach,2*reach)
+    }
+    for(const {x,z,r} of pools){
+      context.save()
+      context.translate(x,z)
+      context.scale(1,1/1.17)
+      water(0,0,r*.78,1)
+      context.restore()
+    }
     for(const line of channels)for(const side of [-1,1]){
       for(const point of line){
         if(point.flow<.01)continue
         const {x,z,breadth,flow}=point
-        for(const [span,value] of [[3.6,39],[2.2,79],[1.6,125],[1.21,169],[1,208],[.69,255]]){
-          context.fillStyle='rgb(0,0,'+Math.round(value*flow)+')'
-          context.beginPath()
-          context.arc(x*side,z*side,breadth*span,0,tau)
-          context.fill()
-        }
+        water(x*side,z*side,breadth,flow)
       }
     }
     if(channels.length){
@@ -941,86 +954,127 @@ window.treeCanopy=function(T,winter,breeze){
     pen.beginPath();pen.moveTo(x,y);pen.lineTo(u,v);pen.stroke()
   }
   pen.lineCap='round'
-  const pine=['#19342b','#2a4732','#395937','#506b40','#628052','#87975d']
-  const alder=['#253a23','#394e27','#4d6731','#64803f','#7e9348','#a3af60']
-  const palm=['#3a4d25','#53692f','#6e8239','#848e43','#98a356','#b4b96e']
+  const pine=['#122a22','#1e392c','#31503b','#476845','#6c8754','#a1ad69']
+  const alder=['#253927','#314c2a','#496532','#66813f','#87a052','#b7be75']
+  const palm=['#383e21','#50602b','#6b7d35','#7d903a','#98a351','#bcca79']
   function tone(hues,light){
-    return hues[min(5,max(0,Math.floor(light*4+rand(-1.45,2.25))))]
+    return hues[min(5,max(0,Math.floor(light*4+rand(-1.2,1.9))))]
   }
   function leaflet(x,y,angle,size,light){
     const dx=cos(angle)*size,dy=sin(angle)*size
+    const curl=rand(.32,.63)
     pen.fillStyle=tone(alder,light)
     pen.beginPath();pen.moveTo(x,y)
-    pen.quadraticCurveTo(x+.35*dx-.56*dy,y+.35*dy+.56*dx,x+dx,y+dy)
-    pen.quadraticCurveTo(x+.54*dx+.54*dy,y+.54*dy-.54*dx,x,y)
+    pen.quadraticCurveTo(x+.32*dx-curl*dy,y+.32*dy+curl*dx,x+dx,y+dy)
+    pen.quadraticCurveTo(x+.41*dx+.53*dy,y+.41*dy-.53*dx,x,y)
     pen.fill()
-    stroke(x,y,x+dx*.86,y+dy*.86,1.3,'#dae1815a')
+    pen.beginPath();pen.moveTo(x,y)
+    pen.quadraticCurveTo(x+.41*dx+.53*dy,y+.41*dy-.53*dx,x+dx,y+dy)
+    pen.fillStyle='#101c1547';pen.fill()
+    stroke(x,y,x+dx*.85,y+dy*.85,1.1,'#d9df8061')
   }
-  function spray(kind,variant){
-    const fir=kind===0,fan=kind===2
-    pen.save()
-    pen.translate(kind*256,variant*512)
-    pen.beginPath()
-    pen.rect(3,3,250,506)
-    pen.clip()
-    const count=fan?44:fir?16:9
-    const stem=y=>128+4*sin(y*.021+variant)
-    for(let i=0;i<count;i++){
-      const y=505-i*470/count,v=y-470/count
-      stroke(stem(y),y,stem(v),v,2+7*(1-i/count),fan?'#b4ad59':'#685036')
+  function firTip(x,y,angle,len,light,snow){
+    const dx=cos(angle)*len,dy=sin(angle)*len
+    stroke(x,y,x+dx,y+dy,3,tone(pine,light-.16))
+    for(let i=0;i<27;i++){
+      const t=i/27,needle=rand(6,14)*(1-.38*t)
+      const dir=angle+(i%2?-1:1)*rand(.29,1.37)*(1-.54*t)
+      const tipX=x+dx*t,tipY=y+dy*t
+      const ink=snow&&i%3?rand()<.43?'#becfd6':'#8d9fa9':tone(pine,light+.22*t)
+      stroke(tipX,tipY,tipX+cos(dir)*needle,tipY+sin(dir)*needle,rand(1.2,3.2),ink)
     }
-    for(const sign of [-1,1])for(let i=0;i<count;i++){
-      const t=(i+rand(.08,.94))/count
-      const y=492-t*433,x=stem(y)
-      const dx=sign*rand(fan?87:62,112)*sin((fan?.18:.72)+t*(fan?2.85:2.38))**.6
-      const dy=-min(y-(fan?13:rand(53,81)),rand(.52,1.28)*Math.abs(dx)+25)
-      if(fan){
-        const width=rand(4,9)
-        pen.fillStyle=tone(palm,.32+t*.45)
-        pen.beginPath();pen.moveTo(x,y)
-        pen.quadraticCurveTo(x+.71*dx,y+dy*.79-width,x+dx,y+dy)
-        pen.quadraticCurveTo(x+.71*dx,y+dy*.79+width,x,y+width)
-        pen.fill()
-        stroke(x,y,x+dx*.75,y+dy*.83,1.8,'#d8d69791')
-        continue
-      }
-      stroke(x,y,x+dx,y+dy,3,'#705134')
-      const hoarfrost=fir&&winter&&rand()>.21
-      for(let j=0;j<(fir?14:8);j++){
-        const q=(j+rand())/(fir?14:8),u=x+q*dx,v=y+q*dy
-        const light=.21+q*.43+t*.21
-        if(fir){
-          const length=rand(11,36),lean=sign*rand(-12,16)
-          const frost=hoarfrost&&rand()>.24
-          stroke(u,v,u+lean,v-length,2.9,tone(pine,light))
-          for(let k=0;k<13;k++){
-            const step=rand(),ax=u+step*lean,ay=v-step*length
-            const color=frost?rand()<.6?'#cad6d7':'#84999c':tone(pine,light+rand(-.35,.2))
-            stroke(ax,ay,ax+rand(-9,9),max(6,ay-rand(6,18)),rand(1.7,4.8),color)
-          }
-          if(frost)stroke(u+lean*.55,v-length*.58,u+lean,max(8,v-length),rand(5,12),'#ebf3f4e0')
-        }else{
-          const ox=u+rand(-11,11),oy=v-rand(5,26)
-          stroke(u,v,ox,oy,2.3,'#635033')
-          for(let k=0;k<7;k++)leaflet(ox,oy,rand(-3.55,.45),rand(8,22),light+.13*sin(k))
+    if(snow){
+      const thickness=rand(3,10)
+      stroke(x+dx*.24,y+dy*.24,x+dx*.97,y+dy*.97,thickness+4,'#81969db2')
+      stroke(x+dx*.28,y+dy*.28-3,x+dx,y+dy-3,thickness,'#f0f7f8e8')
+    }
+  }
+  function leafCluster(){
+    pen.save()
+    pen.scale(1,2)
+    for(let i=0;i<27;i++){
+      const angle=i*2.4+rand(-.18,.18)
+      const radius=rand(70,100)*Math.sqrt((i+1)/27)
+      const x=128+cos(angle)*radius,y=128+sin(angle)*radius
+      stroke(128,128,x,y,rand(1.15,2.6),'#4a3e2b')
+      for(let j=0;j<4;j++){
+        const side=angle+j*1.58+rand(-.6,.6)
+        const tx=x+cos(side)*9,ty=y+sin(side)*9
+        const light=.14+.42*radius/96+rand(-.29,.26)
+        for(let k=0;k<7;k++){
+          const direction=side+k*2.4
+          leaflet(tx,ty,direction,rand(7,16),light+.23*k/7)
         }
       }
     }
     pen.restore()
   }
-  for(let i=0;i<3;i++)for(let j=0;j<2;j++)spray(i,j)
-  pen.fillStyle='#79614c';pen.fillRect(768,0,256,1024)
-  for(let i=0;i<3800;i++){
-    const x=rand(773,1018),y=rand(0,1024)
-    stroke(x,y,x+rand(-4,4),y+rand(3,83),rand(.6,8),i%2?'#23180f42':'#d8be8b42')
+  function spray(kind,variant){
+    const fir=kind===0,fan=kind===2
+    pen.save()
+    pen.translate(kind*256,variant*512)
+    pen.beginPath();pen.rect(3,3,250,506);pen.clip()
+    if(kind===1){
+      leafCluster()
+      pen.restore()
+      return
+    }
+    const count=fan?39:10
+    const stem=y=>128+5*sin(y*.018+variant)+6*sin(y*.009+variant*3)
+    for(let i=0;i<count;i++){
+      const y=506-i*458/count,v=y-458/count
+      stroke(stem(y),y,stem(v),v,1.5+7*(1-i/count),fan?'#ae9e5a':'#605039')
+    }
+    for(const sign of [-1,1])for(let i=0;i<count;i++){
+      if(i>0&&i<count-1&&rand()<(fan?.09:.07))continue
+      const t=(i+rand(.08,.94))/count
+      const y=484-t*424,x=stem(y)
+      const dx=sign*rand(fan?77:58,fan?110:92)*sin((fan?.06:.68)+t*(fan?2.97:2.4))**.58
+      const dy=-min(y-(fan?9:54),rand(.36,1.02)*Math.abs(dx)+26)
+      if(fan){
+        const width=rand(2.8,8)
+        pen.fillStyle=tone(palm,.27+t*.5)
+        pen.beginPath();pen.moveTo(x,y)
+        pen.quadraticCurveTo(x+.57*dx,y+dy*.91-width,x+dx,y+dy)
+        pen.quadraticCurveTo(x+.57*dx,y+dy*.91+width,x,y+width)
+        pen.fill()
+        stroke(x,y,x+dx*.61,y+dy*.77,1.35,'#d8d69799')
+        continue
+      }
+      stroke(x,y,x+dx,y+dy,2.5,'#665136')
+      const snow=winter&&rand()>.26
+      const lateral=Math.atan2(dy,dx)
+      for(let j=0;j<9;j++){
+        const q=(j+rand(.1,.95))/9,u=x+q*dx,v=y+q*dy
+        const light=.09+q*.51+t*.22
+        const direction=lateral+(j%2?-1:1)*rand(.35,1.1)
+        firTip(u,v,direction,rand(17,37)*(1-.24*q),light,snow&&rand()>.16)
+      }
+      firTip(x+dx,y+dy,lateral,rand(13,23),.75,snow)
+    }
+    if(fir)firTip(stem(50),50,-1.55,35,.78,winter)
+    pen.restore()
   }
-  for(let i=0;i<87;i++){
-    const x=rand(788,996),y=rand(0,1024)
-    stroke(x,y,x+rand(5,22),y+rand(-7,7),rand(1.2,4.6),'#2c211b92')
+  for(let i=0;i<3;i++)for(let j=0;j<2;j++)spray(i,j)
+  pen.fillStyle='#73604c';pen.fillRect(776,0,248,1024)
+  for(let i=0;i<1300;i++){
+    const x=rand(780,1015),y=rand(-41,1024),dx=rand(-7,7),dy=rand(12,72)
+    const width=rand(.75,7.5)
+    stroke(x,y,x+dx,y+dy,width,'#201c167a')
+    stroke(x+width*.8,y+2,x+dx+width*.82,y+dy,width*.56,'#d6b88a77')
+  }
+  for(let i=0;i<1700;i++){
+    const x=rand(776,1016),y=rand(0,1024)
+    stroke(x,y,x+rand(-5,5),y+rand(-2,10),rand(.7,4),i%3?'#32261562':'#b6b58c7a')
+  }
+  for(let i=0;i<41;i++){
+    const y=i*25+rand(0,8)
+    stroke(934,y,1017,y-4,rand(3.5,8),'#28190eac')
+    stroke(934,y+4,1017,y-1,3,'#e6d2a3a5')
   }
   const map=new T.CanvasTexture(atlas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.29,roughness:.91})
+  const material=new T.MeshStandardMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.24,roughness:.91})
   const depth=new T.MeshDepthMaterial({map,depthPacking:T.RGBADepthPacking,side:T.DoubleSide,alphaTest:material.alphaTest})
   material.addEventListener('dispose',()=>depth.dispose())
   const wind=shader=>{
@@ -1049,9 +1103,23 @@ window.treeCanopy=function(T,winter,breeze){
     wind(shader)
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
-      diffuseColor.rgb/=max(.55,diffuseColor.a);
+      diffuseColor.rgb/=max(.59,diffuseColor.a);
+    `).replace('#include <normal_fragment_begin>',`
+      #include <normal_fragment_begin>
+      if(vMapUv.x<.75)normal*=faceDirection;
     `).replace('#include <opaque_fragment>',`
-      if(vMapUv.x<.75)outgoingLight+=diffuseColor.rgb*vec3(.18,.23,.14);
+      if(vMapUv.x<.75){
+        vec3 transmission=.11*reflectedLight.indirectDiffuse;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 sunDirection=directionalLights[0].direction;
+          float backlit=max(0.,-dot(normal,sunDirection));
+          vec3 eyeRay=isOrthographic?vec3(0.,0.,-1.):normalize(-vViewPosition);
+          float forwardLight=pow(max(0.,dot(eyeRay,sunDirection)),4.);
+          float rim=(.46+.54*(1.-diffuseColor.a))*(.046+.16*backlit+.21*forwardLight);
+          transmission+=directionalLights[0].color*rim*diffuseColor.rgb*vec3(.86,1.,.53);
+        #endif
+        outgoingLight+=transmission;
+      }
       #include <opaque_fragment>
     `)
   }
@@ -1067,7 +1135,12 @@ window.treeCanopy=function(T,winter,breeze){
       uv.push(u,v)
     }
     const lean=fan?.12:rand(-.04,.04)
-    const trunk=y=>y*lean*(fan?1.68-.68*y:1)
+    function trunk(y){
+      if(fan)return y*lean*(1.68-.68*y)
+      if(kind!==1||sapling||distant)return y*lean
+      const kink=y<.246?.024*(y-.087)/.159:y<.49?.024-.037*(y-.246)/.244:-.013+.019*(y-.49)/.319
+      return y*lean+(y<.087?0:kink)
+    }
     function limb(start,end,r1,r2,sides){
       const axis=end.clone().sub(start).normalize()
       const across=new T.Vector3(0,0,1).cross(axis).normalize()
@@ -1076,8 +1149,9 @@ window.treeCanopy=function(T,winter,breeze){
       for(let i=0;i<=sides;i++){
         const t=i/sides,dir=across.clone().multiplyScalar(cos(t*tau)).addScaledVector(along,sin(t*tau))
         for(const [point,r] of [[start,r1],[end,r2]]){
-          const p=point.clone().addScaledVector(dir,r)
-          add(p.x,p.y,p.z,dir.x,dir.y,dir.z,.76+.23*t,.1+.83*point.y,.34+min(.54,.98*point.y))
+          const flare=point.y<0&&!fan?1+.49*cos(t*tau*4):1
+          const p=point.clone().addScaledVector(dir,r*flare)
+          add(p.x,p.y,p.z,dir.x,dir.y,dir.z,fan?.917+.072*t:.761+.143*t,.1+.83*point.y,.34+min(.54,.98*point.y))
         }
         const a=base+i*2
         if(i<sides)indices.push(a,a+2,a+1,a+1,a+2,a+3)
@@ -1087,54 +1161,130 @@ window.treeCanopy=function(T,winter,breeze){
     const height=fan?.824:fir?.986:.809
     if(!distant){
       limb(root(-.08),root(.087),.048,.024,8)
-      limb(root(.087),root(.49),.024,fan?.02:.017,8)
+      if(kind===1&&!sapling){
+        limb(root(.087),root(.246),.024,.021,8)
+        limb(root(.246),root(.49),.021,.017,8)
+      }else limb(root(.087),root(.49),.024,fan?.02:.017,8)
       limb(root(.49),root(height),fan?.02:.017,fan?.031:.004,7)
     }else limb(root(-.08),root(height),.026,.011,4)
     const variantWidth=variant%2?.86:1
-    const count=distant?(fan?8:fir?14:11):sapling?(fir?25:17):(fan?18:fir?49:38)
-    const total=count+(distant||fan?0:sapling?7:fir?22:14)
-    const start=rand(.165,.27)
-    for(let j=0;j<total;j++){
-      const secondary=j>=count
-      const fraction=secondary?(j-count+rand(.13,.88))/(total-count):(j+rand(.13,.88))/count
-      const t=secondary?.33+.67*fraction:fraction
-      const angle=j*2.39996+rand(-.29,.29)
-      const dx=cos(angle),dz=sin(angle)
-      const length=rand(.78,1.18)*(fan?.505-.147*t:fir?.029+.278*(1-t)**.75:.38-.207*t*t)
-      const reach=variantWidth*length*(secondary?(fir?.57:.66):1)
-      const foot=fan?.79+.042*t:fir?start+(.958-start)*t:.30+.481*t+.033*sin(angle*3)
-      const rise=secondary?(fir?.14-.068*t:.174)+rand(-.02,.031):
-        (fan?-.38+.64*t:fir?-.092+.119*t:.079+.031*t)+rand(-.055,.055)
-      const arch=secondary?.016:fan?.137:fir?rand(.005,.035):rand(.028,.099)
-      const width=rand(.83,1.15)*(fan?.107:fir?.044+.086*(1-t):.17-.056*t)*(distant?1.53:1)
-      const tilt=rand(-.91,.91)
-      const twist=.44*sin(angle*13)+.23*cos(j*1.3)
-      const tone=rand(.75,1.23)*(.6+.62*t),warm=rand(-.12,.14)+(fan&&t<.16?.25:0)
-      const branches=!fir&&!fan
-      const offset=secondary?0:branches?.18-.96*t**5:fir?-.08:0
-      if(branches&&!distant&&!secondary&&(!sapling||j%2===0)){
-        const end=new T.Vector3(trunk(foot)+dx*reach*.44,foot+rise*.44+arch*.985,dz*reach*.44)
-        limb(root(foot-.084),end,.013,.003,3)
+    function bough(center,radius,turn,light,warm){
+      const count=sapling?2:3
+      for(let i=0;i<count;i++){
+        const angle=turn+i*2.4+rand(-.27,.27)
+        const dx=cos(angle),dz=sin(angle)
+        const tilt=i===0?rand(.14,.53):rand(.86,1.71)
+        const rise=sin(tilt),flat=cos(tilt)
+        const rowOffset=rand()<.5?0:.5
+        const offset=rand(-.22,.22)
+        const start=points.length/3
+        const clockwise=rand(-.8,.8)
+        for(let point=0;point<5;point++){
+          const u=point?cos(point*PI*.5+clockwise)*1.41:0
+          const v=point?sin(point*PI*.5+clockwise)*1.41:0
+          const toward=(point?-.22:.28)+offset
+          const across=v*flat+toward*rise
+          const height=toward*flat-v*rise
+          const x=dx*across+dz*u,z=dz*across-dx*u
+          const shade=light*(1+.32*height+.17*across)
+          const textureU=!point?0:point<3?1:-1
+          const textureV=!point?0:point===1||point===4?-1:1
+          add(center.x+x*radius,center.y+height*radius*.88,center.z+z*radius,
+            center.x*2.3+x,.46+height+.66*center.y,center.z*2.3+z,.375+textureU*.119,
+            rowOffset+.25+textureV*.239,shade,warm)
+        }
+        for(let j=1;j<=4;j++)indices.push(start,start+j,start+(j%4+1))
       }
-      const base=points.length/3
-      const bands=distant?1:fan?4:2,cols=distant||secondary?1:2
-      const sampleRow=rand()<.5?0:.5
+    }
+    function frond(base,angle,length,rise,width,lift,tilt,exposure,warm,folded){
+      const dx=cos(angle),dz=sin(angle)
+      const start=points.length/3
+      const bands=distant?1:fan?4:2,cols=folded&&!distant?2:1
+      const rowOffset=rand()<.5?0:.5
+      const twist=rand(-.51,.51),bend=rand(-.14,.14)*length
+      const curl=fan?.36:fir?.48:.58
       for(let row=0;row<=bands;row++){
-        const d=row/bands,k=offset+(1-offset)*d
+        const fraction=row/bands,bulge=4*fraction*(1-fraction)
+        const y=base.y+rise*fraction+lift*bulge
         for(let col=0;col<=cols;col++){
-          const side=2*col/cols-1,span=width*side*(secondary?.84:.74+.27*sin(d*PI))
-          const fold=distant||secondary?0:Math.abs(span)*(fan?.24:.46)
-          const y=foot+rise*d+arch*4*d*(1-d)+span*(tilt*(1-.51*d)+twist*d)-fold
-          const x=trunk(foot)+dx*reach*k+dz*span,z=dz*reach*k-dx*span
-          const normal=fan?.5:fir?.74:.79
-          const slope=fan?(.24-rise-.46*(1-2*k)):.63+.32*t
-          const shade=tone*(.38+.78*d)*(1+.11*side*tilt)*(fan?.77:1)
-          add(x,y,z,normal*dx+dz*side*.31,slope,normal*dz-dx*side*.31,
-            (kind+.5+side*.489)*.25,sampleRow+.007+.486*d,shade,warm)
+          const side=2*col/cols-1
+          const spread=width*side*(.75+.25*bulge)
+          const cross=spread+bend*bulge
+          const fold=folded?Math.abs(spread)*curl:0
+          const py=y+spread*(tilt*(1-.74*fraction)+twist*fraction)-fold
+          const x=base.x+dx*length*fraction+dz*cross,z=base.z+dz*length*fraction-dx*cross
+          const slope=fan?.24-rise-.46*(1-2*fraction):fir?.65+.28*py:.26+1.61*(py-.36)
+          const lateral=fan?.5:fir?.87:.39
+          const normalX=lateral*dx+dz*side*.36+x,normalZ=lateral*dz-dx*side*.36+z
+          const light=exposure*(.43+.74*fraction)*(1+.15*side*tilt)*(fan?.77:1)
+          add(x,py,z,normalX,slope,normalZ,(kind+.5+side*.475)*.25,rowOffset+.009+.482*fraction,light,warm)
           if(row&&col){
-            const a=base+row*(cols+1)+col,b=a-cols-1
+            const a=start+row*(cols+1)+col,b=a-cols-1
             indices.push(b-1,a-1,a,b-1,a,b)
           }
+        }
+      }
+    }
+    if(fan){
+      const count=distant?8:18
+      for(let i=0;i<count;i++){
+        const tier=(i+rand(.13,.88))/count
+        const radius=rand(.85,1.15)*(.505-.173*tier)
+        const rise=-.45+.73*tier+rand(-.041,.041)
+        const spread=rand(.083,.127)*(distant?1.51:1)
+        frond(root(.79+.042*tier),i*2.4+rand(-.23,.23),radius,rise,spread,
+          rand(.117,.172),rand(-.72,.72),rand(.91,1.17)*(.64+.62*tier),tier<.18?.49:rand(-.04,.16),true)
+      }
+    }else if(fir){
+      const count=distant?14:sapling?21:41
+      const low=rand(.163,.232)
+      for(let i=0;i<count;i++){
+        const tier=(i+rand(.09,.91))/count
+        const height=low+(.977-low)*tier
+        const angle=i*2.4+rand(-.46,.46)
+        const length=rand(.77,1.22)*(.024+.273*(1-tier)**.79)*variantWidth
+        const spread=(.029+length*.41)*(distant?1.55:1)
+        const rise=-length*rand(.09,.41)+.054*tier-(winter?.09*length:0)
+        const lift=rand(-.008,.029)*(1-tier)
+        const light=rand(.76,1.22)*(.67+.57*tier)
+        const warm=rand(-.11,.13)
+        frond(root(height),angle,length,rise,spread,lift,rand(-.53,.53),light,warm,true)
+        if(!distant&&i%10){
+          const fork=rand(.16,.56)
+          const base=root(height)
+          base.x+=cos(angle)*length*fork;base.z+=sin(angle)*length*fork
+          base.y+=fork*rise+lift*4*fork*(1-fork)
+          frond(base,angle+(i%2?1:-1)*rand(.12,1.07),length*rand(.41,.74),rand(.058,.117)*(1-.25*tier),
+            spread*.86,rand(.001,.026),rand(-.69,.69),light,warm,false)
+        }
+      }
+    }else if(distant){
+      for(let i=0;i<11;i++){
+        const tier=i/11
+        frond(root(.31+tier*.36),i*2.4,(.41-.24*tier*tier)*variantWidth,.24,.255,.036,
+          rand(-.59,.59),.73+.42*tier,rand(-.11,.16),false)
+      }
+    }else{
+      const leaders=sapling?6:10
+      for(let i=0;i<leaders;i++){
+        const tier=(i+rand(.1,.9))/leaders,angle=i*2.4+rand(-.3,.3)
+        const base=root(.204+.343*tier)
+        const length=variantWidth*rand(.132,.185)*(1-.72*tier*tier)
+        const fork=base.clone()
+        fork.x+=length*cos(angle);fork.z+=length*sin(angle)
+        fork.y+=rand(.15,.25)
+        limb(base,fork,.014,.006,3)
+        const warm=rand(-.07,.19)
+        const sprays=sapling?3:4
+        for(let j=0;j<sprays;j++){
+          const bearing=angle+j*2.4+rand(-.39,.39)
+          const out=variantWidth*rand(.081,.133)
+          const tip=fork.clone()
+          tip.x+=out*cos(bearing);tip.z+=out*sin(bearing)
+          tip.y+=rand(-.026,.091)+.023*tier
+          if(!j&&!sapling&&out>.104)limb(fork,tip,.009,.003,3)
+          const light=rand(.78,1.37)*(.67+.55*tier)
+          bough(tip,rand(.107,.156)*(1-.08*tier),bearing,light,warm)
         }
       }
     }

@@ -7,7 +7,7 @@ sys.path.insert(0, str(source))
 from forms import *
 import forms
 
-roles = dict(I1="Rifleman", I2="Rocketeer", I3="Sniper", I4="Assassin", I5="Engineer")
+roles = dict(I1="Rifleman", I2="Rocketeer", I3="Sniper", I4="Assassin", I5="Engineer", I6="Medic")
 
 
 def oval(p, size, paint='body', pitch=0, detail=10):
@@ -105,7 +105,7 @@ def sweep(start,end,profile,paint,n=10):
 
 
 def leg(sign,bulk,alien,role):
-    step={'I1':.167,'I2':.206,'I3':.178,'I4':.238,'I5':.128}[role]
+    step={'I1':.167,'I2':.206,'I3':.178,'I4':.238,'I5':.128,'I6':.158}[role]
     hip=Vector((.018+sign*.048,.114*sign,1.039))
     knee=Vector((-.103+sign*step*.68,sign*.163,.582))
     ankle=Vector((.032+step*sign,.182*sign,.129))
@@ -157,7 +157,7 @@ def leg(sign,bulk,alien,role):
 def head(faction,role):
     if faction=='AX':
         oval((-.166,0,1.971),(.152,.128,.171),'dark',-.21,16)
-        length,width={'I1':(.22,.178),'I2':(.093,.142),'I3':(.486,.122),'I4':(.156,.136),'I5':(.054,.151)}[role]
+        length,width={'I1':(.22,.178),'I2':(.093,.142),'I3':(.486,.122),'I4':(.156,.136),'I5':(.054,.151),'I6':(.135,.17)}[role]
         shell([(-.153,0,1.979,.176,.149),(-.094,0,2.087,.213,width),
                (length*.47-.064,0,2.164,length*.49+.103,width*.69),
                (length,0,2.204,.009,.006)],'body',0,.97,16)
@@ -308,8 +308,13 @@ def arm(sign,faction,role,hand):
     box('Patch',(pad.x,sign*.372,1.645),(.127,.018,.077),'fabric',.005)
     for edge in (-1,1):
         cyl('Stud',(pad.x+edge*.082,sign*.362,1.69),.009,.022,'metal','Y',8,0)
-    for i in (-1,0,1):
-        box('Patch stripe',(pad.x+i*.027,sign*.383,1.645),(.011,.006,.047),'accent',0,(0,.278,0))
+    if role=='I6':
+        box('Trauma patch',(pad.x,sign*.383,1.645),(.111,.009,.082),'clinic',.003)
+        for length,height in [(.065,.021),(.021,.065)]:
+            box('Insignia',(pad.x,sign*.389,1.645),(length,.005,height),'white',.001)
+    else:
+        for i in (-1,0,1):
+            box('Patch stripe',(pad.x+i*.027,sign*.383,1.645),(.011,.006,.047),'accent',0,(0,.278,0))
     sweep(shoulder,elbow,[(.55,.096,.089),(.602,.101,.093),(.621,.097,.087)],'dark')
     sweep(shoulder,elbow,[(.702,.087,.079),(.732,.094,.082),(.773,.085,.074)],'shade')
     oval(elbow,(.08,.079,.077),'fabric')
@@ -327,7 +332,60 @@ def arm(sign,faction,role,hand):
     oval(hand+Vector((0,sign*.047,.013)),(.047,.011,.031),'body')
 
 
+def medical_pack(alien):
+    if alien:
+        mantle('I6')
+        for sign in (-1,1):
+            oval((.32,.205*sign,1.55),(.143,.088,.276),'light',-.22,16)
+            oval((.412,.223*sign,1.55),(.068,.061,.208),'signal',-.22,16)
+    else:
+        cyl('Helmet patch',(-.163,0,2.111),.098,.035,'clinic','Z',20,.006)
+        for length,width in [(.139,.046),(.046,.139)]:
+            box('Helmet insignia',(-.163,0,2.131),(length,width,.008),'white',.002)
+        box('Harness',(.142,0,1.506),(.22,.396,.507),'fabric',.04)
+        for sign in (-1,1):
+            box('Trauma pouch',(.223,sign*.189,1.493),(.176,.103,.326),'shade',.024)
+            box('Compression strap',(.223,sign*.189,1.514),(.182,.112,.051),'clinic',.01)
+            box('Pull tab',(.317,sign*.19,1.514),(.013,.061,.029),'white',.003)
+    box('Field kit',(.293,0,1.524),(.237,.342,.528),'white' if not alien else 'light',.044)
+    box('Rubber seam',(.379,0,1.521),(.079,.348,.487),'rubber',.028)
+    box('Pack cover',(.408,0,1.535),(.04,.308,.405),'clinic',.019)
+    for width,height in [(.248,.08),(.08,.248)]:
+        box('Medical insignia',(.431,0,1.566),(.012,width,height),'white',.003)
+    for index in range(4):
+        box('Charge indicator',(.431,.032*index-.048,1.374),(.01,.02,.013),'mint',.002)
+    box('Top panel',(.265,0,1.788),(.193,.287,.019),'clinic',.009)
+    for length,width in [(.164,.054),(.054,.164)]:
+        box('Top insignia',(.265,0,1.8),(length,width,.009),'white',.002)
+    for sign in (-1,1):
+        cyl('Infusion pod',(.332,sign*.183,1.577),.043,.282,'clinic','Z',12,.005)
+        for height in [1.441,1.691]:
+            cyl('Collar',(.332,sign*.183,height),.047,.029,'metal','Z',12,.004)
+        cyl('Valve',(.332,sign*.183,1.727),.028,.04,'mint','Z',10,.003)
+
+
+def scanner():
+    box('Hand scanner',(-.531,.101,1.378),(.394,.169,.149),'rubber',.031)
+    box('Pearl housing',(-.53,.101,1.398),(.369,.181,.118),'white',.022)
+    beam('Grip',(-.387,.101,1.364),(-.361,.101,1.2),.054,.057,'rubber',.008)
+    box('Reader',(-.726,.101,1.39),(.055,.189,.129),'dark',.016)
+    box('Lens',(-.756,.101,1.39),(.014,.141,.052),'mint',.006)
+    box('Display rim',(-.439,.101,1.458),(.15,.148,.029),'dark',.009,(0,.16,0))
+    box('Display',(-.438,.101,1.473),(.128,.125,.01),'glass',.004,(0,.16,0))
+    for index,h in enumerate([.022,.051,.084,.037,.048]):
+        box('Vitals',(-.437,.058+.021*index,1.48),(h,.011,.006),'mint',.001,(0,.16,0))
+    for sign in (-1,1):
+        y=.101+sign*.047
+        cyl('Cartridge',(-.614,y,1.456),.032,.136,'clinic','X',12,.005)
+        cyl('Latch',(-.669,y,1.456),.034,.019,'silver','X',12,.003)
+    marker('Fire_C',(-.769,.101,1.39))
+    return [(-.633,.065,1.31),(-.369,.101,1.268)]
+
+
 def pack(role,alien):
+    if role=='I6':
+        medical_pack(alien)
+        return
     if alien:
         mantle(role)
         return
@@ -420,6 +478,8 @@ def mantle(role):
 
 
 def equipment(role):
+    if role=='I6':
+        return scanner()
     if role=='I4':
         for sign in (-1,1):
             y=sign*.344
@@ -484,6 +544,7 @@ def export():
             bpy.ops.wm.read_factory_settings(use_empty=True)
             bpy.context.preferences.filepaths.save_version=0
             forms.reset(faction)
+            forms.palette['clinic']='008F72'
             forms.palette['fabric']={'US':'625846','RU':'434b56','CN':'374438','JP':'585861','AX':'331f4a'}[faction]
             build(faction,role)
             groups=assemble(dict(id=uid,name=label))

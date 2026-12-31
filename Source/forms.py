@@ -14,7 +14,7 @@ alien_signal={
  '01':'C69B50','02':'48A7A4','03':'C96D3A','04':'B34561',
  '05A':'C58943','05B':'8DA855','05C':'AF588E','05D':'457DA9','05F':'409977','06':'B5ADA0',
  '07':'91A95E','08':'BB813C','09':'4E97B3','10':'BC584A','11':'B6A580',
- 'I1':'C69B50','I2':'C96D3A','I3':'4E97B3','I4':'AF588E','I5':'409977'}
+ 'I1':'C69B50','I2':'C96D3A','I3':'4E97B3','I4':'AF588E','I5':'409977','I6':'42DDC2'}
 alien=False
 def reset(faction):
     global buckets, pivots, markers, palette, alien

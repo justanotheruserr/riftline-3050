@@ -26,7 +26,7 @@ On **Grassland**, follow the blue streams on the minimap to find shallow crossin
 
 [Seated crew](Screenshots/Crew.jpg) · [Shield and interceptor effects](Screenshots/Protection.jpg) · [Factory rally point](Screenshots/Rally.jpg)
 
-The screenshots use staged units and camera positions in the game. Use the silhouettes in the guide to identify all 20 roles from above. In the model gallery, select any unit and choose **Four views** for front, side, top and rear projections.
+The screenshots use staged units and camera positions in the game. The silhouette guide shows the original 20 roles. Look for the white cross on a green pack to spot the new [Medic](Views/US-I6.png). In the model gallery, select any unit and choose **Four views** for front, side, top and rear projections.
 
 ## Map Studio
 
@@ -46,7 +46,7 @@ Choose **Skirmish**, **Grassland** and **Easy**. For a first match, leave **Matc
 
 1. Select the starting helicopter or drag around a few units. Right-click a relay diamond on the minimap. An aircraft or ground unit captures a neutral relay in six seconds. Four units need just three seconds. You keep ownership after leaving. If both sides enter the ring, capture and relay income pause.
 2. Send a second group to another relay. Use **M** to see the whole field and **H** to return home. Both HQ locations stay marked. You need sight to see enemy health. Mobile contacts fade after 12 seconds. A building stays on the map as you last saw it until you scout its site again. Powered radar sees 84 units locally in clear conditions and adds 8% to attack range.
-3. Choose **Build** to place a depot near your base. Click the same building card again or press **Esc** to cancel placement. Base income is 9 credits per second from HQ, 6 from each completed depot and 7 from each uncontested relay you own. A reactor adds 26 power when finished. A deficit slows queues to 45% and takes defenses, radar and the orbital uplink offline.
+3. Open **Build** under the minimap. Filter buildings by **Economy**, **Production**, **Support** or **Defense**. Click the active filter again to show all buildings. Choose **Economy → Supply depot**. The panel closes so you can place the depot near your base. Click the ground to build or press **Esc** to cancel. Base income is 9 credits per second from HQ, 6 from each completed depot and 7 from each uncontested relay you own. A reactor adds 26 power when finished. A deficit slows queues to 45% and takes defenses, radar and the orbital uplink offline.
 4. Open **Units** and filter by **Infantry**, **Vehicles**, **Heavy** or **Air**. Click the active filter again to show the whole roster. Each producer holds six orders. The shortest eligible queue takes your order. Hover over the roster counter to see how many of the 65 places are in use or reserved by queued units. Right-click a queued card to refund the unfinished share. Select a production building and right-click the ground to set a rally point.
 5. Build a research lab. **Research** shows three columns of five upgrades. Hover over a project to see its effect and requirements. **Orders → Doctrine** offers two separate choices of permanent bonuses.
 
@@ -58,7 +58,7 @@ Tanks turn their hulls before driving. A short order behind one lets it back up.
 |---|---|
 | Select one, select a group, toggle membership | Left-click, drag a box, hold Shift while selecting |
 | Select a mobile class across the map | Double-click one of its members |
-| Move, focus on an enemy or direct an engineer to repair | Right-click the destination or target |
+| Move, attack, repair with an engineer or heal with a medic | Right-click the destination or target |
 | Queue a waypoint after the current order | Shift + right-click on the field or minimap |
 | Advance and engage | Q, then left-click the field or minimap |
 | Stop and hold | X |
@@ -85,6 +85,7 @@ Each of the 15 vehicle and aircraft roles has a distinct cockpit with faction-sp
 - Move the mouse to look. Pilot hides the cursor and captures the mouse so you can keep turning. If the browser blocks capture, click inside the view to retry or use the arrow keys. Hold the right mouse button to zoom. You can keep looking and firing while zoomed.
 - Center the reticle on a visible enemy in range. Tap or hold the left mouse button or **Space** to fire. The unit keeps its usual targets, range and cooldown. Even a unit set to Passive can fire on your command.
 - As an engineer, aim at a damaged allied vehicle, aircraft or completed building and use the same controls to repair it. Jeep support systems continue working automatically.
+- As a medic, aim the scanner at a wounded allied soldier and hold the left mouse button or Space to treat them. The scanner shows the patient's health.
 
 The range display shows the distance to the target's edge followed by your current reach. For example, **Range 9 / 10** means the target is one unit inside your range. With no target, you see just your reach.
 
@@ -92,7 +93,7 @@ Press **V** or **Esc** to return to the map and restore the cursor. Switching aw
 
 ## Commanding several groups
 
-Press **O**. Use **More** or scroll inside the panel to reach lower controls. **Return to production** restores the catalog.
+Press **O**. Use **More** or scroll inside the panel to reach lower controls. **Close orders** returns to the field. Choose **Build**, **Units** or **Research** to switch panels directly. While production is underway, click **Queue** above the war assets to select the building working on the displayed order.
 
 - **Orders** locates Idle, Damaged (below 60% HP), Ground or Air units and shows production and income. Click a class chip to isolate it or Shift-click to remove it.
 - **Auto grid** assigns positions by role and puts aircraft on a flank. Line spreads units across the front, Column narrows the group, Wedge leads with a point and Screen puts support farther back. One dashed line shows the group's route. Units wait for the slowest member, compress for narrow gaps and regroup in open ground. Select a fast unit separately to send it ahead.
@@ -140,7 +141,7 @@ Every faction can complete all 15 projects. Finishing a project unlocks the one 
 |---|---|---|---|
 | I | **Heavy engineering** unlocks advanced factories and dreadnoughts | **Pulse calibration** adds 20% attack damage | **Adaptive armor** cuts damage to mobile units by 20% |
 | II | **Composite plating** cuts damage to ground vehicles by 18% | **Advanced optics** adds 15% range | **Self repair** restores 3 HP/s to mobile units |
-| III | **Rapid assembly** speeds construction by 25% | **Relay sync** speeds capture by 25% | **Field service** boosts repairs from engineers, repair jeeps and service bays by 30% |
+| III | **Rapid assembly** speeds construction by 25% | **Relay sync** speeds capture by 25% | **Field service** boosts medic healing and repairs from engineers, repair jeeps and service bays by 30% |
 | IV | **Grid cores** adds 8 power per reactor | **War academy** adds 40% to XP gains | **Hull weave** restores 4 HP/s to powered buildings after 10 seconds without taking damage |
 | V | **Warp Drive** lets Sky dreadnoughts jump across the map | **Deep Scan** extends powered radar sight by 30% | **Citadel Lattice** increases the health of new Citadel shields from 6,000 to 9,000 |
 
@@ -173,6 +174,8 @@ At strategic zoom, squares are buildings, dots are ground units and chevrons are
 
 Engineers repair allied vehicles, aircraft and completed buildings within eight units of the target's edge, even on the move. They favor heavily damaged allies and those under fire. Right-click a damaged ally to put it first. Idle engineers on Automatic look for damage within 19 units and can leave their post to get in range. Use **X** to keep an engineer in place while it repairs nearby allies. Repair jeeps and service bays also restore vehicles and aircraft.
 
+Train a **Medic** at any Barracks for 170 credits. Medics stay behind the squad and automatically treat one wounded allied soldier at a time, including other medics and your co-op partner's infantry. Each pulse restores up to 12 HP every 0.95 seconds at base rank within eight units. They prioritize severe wounds and incoming fire. Right-click a wounded soldier to treat them first, or use **X** to heal in place. Medics earn XP for healing. They cannot attack, treat themselves, revive casualties or repair vehicles, aircraft or buildings.
+
 Select a barracks, factory, advanced factory or airstrip to see the exit for the next recruit. Right-click the ground or minimap to set a rally point. Follow the flag, route and minimap marker to find it again.
 
 Select an interceptor or shield generator to see its protective radius. The interceptor blocks one projectile every four seconds at Rookie rank. It prioritizes lethal hits and cannot stop beams or melee attacks. When an ally comes under fire, the generator projects a field for five seconds. Each eligible unit within eight map units gets up to 75 shield points. Leaving and reentering does not refill spent points. A Rookie shield generator needs 16 seconds between activations. Promotions shorten this interval. Dreadnoughts use their own shields. The selection panel shows the next recharge.
@@ -189,7 +192,7 @@ Choose a ready action under **War assets**. Check the preview and left-click the
 
 - **Orbital strike** requires a powered orbital uplink. It charges for 20 powered seconds after construction and 120 powered seconds between uses. Both sides get a six-second warning. Move clear of the entire ring before impact. Any enemy mobile unit touching the blast is destroyed, including shielded aircraft. Buildings take 480 damage before protection. Friendly forces are safe.
 - **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 90 seconds after deployment begins.
-- **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 45 seconds from the start of its jump. Jammed or recharging ships and other unit types keep their orders.
+- **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 45 seconds from the start of its jump. Jammed or recharging ships and other unit types keep their orders. A blue blueprint traces the hull as the ship accelerates through a portal and emerges at its destination.
 
 ## Sky dreadnought
 
@@ -231,7 +234,7 @@ For Atlas maps, see the [system audit](MAP_SYSTEM_AUDIT.md), [generator specific
 
 ## Models and source
 
-The 113 game models include 75 vehicles, 25 infantry figures and 13 shared structures. Blender contains editable scenes, GLB contains game exports, and Views contains matching front, side, top and back projections. The separate concept atlas represents the earlier art direction. Use the model projections for geometry.
+The 118 game models include 75 vehicles, 30 infantry figures and 13 shared structures. Blender contains editable scenes, GLB contains game exports, and Views contains matching front, side, top and back projections. The separate concept atlas represents the earlier art direction. Use the model projections for geometry.
 
 The gallery includes a Studio render link for 28 models. The Studio folder contains their editable Blender lighting setups and Cycles renders. These use the same geometry as the corresponding game models. The lighting and procedural materials differ between Cycles and the live Three.js view. To generate another render, run `blender -b --factory-startup --python Source/studio.py -- US-02` from this folder with the desired ID. It replaces the matching Studio files.
 

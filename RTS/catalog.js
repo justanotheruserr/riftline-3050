@@ -1,5 +1,5 @@
 const teams=['US','RU','CN','JP','AX']
-const infantry=['Rifleman','Rocketeer','Sniper','Assassin','Engineer']
+const infantry=['Rifleman','Rocketeer','Sniper','Assassin','Engineer','Medic']
 const structures=['Command center','Research lab','Supply depot','Rocket defense','Laser defense','Radar','Orbital uplink','Airstrip','Barracks','Factory','Advanced factory','Power reactor','Service bay']
 for(const prefix of teams){
  const faction=ROSTER.find(u=>u.id.startsWith(prefix)).faction

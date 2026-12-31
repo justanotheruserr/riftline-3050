@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'..')
 const output=process.argv[2]
 const read=file=>fs.readFileSync(path.join(root,'RTS',file),'utf8')
-const mobile=['I1','I5','02','08','11','I2','I3','I4','01','03','04','05A','05B','05C','05D','05F','06','07','09','10']
+const mobile=['I1','I5','I6','02','08','11','I2','I3','I4','01','03','04','05A','05B','05C','05D','05F','06','07','09','10']
 async function run(){
  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
  const page=await browser.newPage({viewport:{width:1280,height:750}})
@@ -158,8 +158,8 @@ async function run(){
    window.aimPoint=range=>({x:hero.x+range*Math.cos(heading),z:hero.z+range*Math.sin(heading)})
    const far=aimPoint(110)
    if(window.target)Object.assign(target,{x:base.x-55,z:base.z+20})
-   window.target=sim.qaSpawn('B10',ally?0:1,far.x,far.z)
-   if(ally)target.hp=150
+   window.target=sim.qaSpawn(hero.code==='I6'?'I1':'B10',ally?0:1,far.x,far.z)
+   if(ally)target.hp=Math.min(150,target.maxHp/2)
   },ally)
   await page.waitForFunction(()=>check().parts.get(target)?.root)
   if(!ally){
@@ -299,6 +299,7 @@ async function run(){
   await fallbackControls()
   for(const code of mobile.slice(2)){
    await enter(code)
+   if(code==='I6')await exerciseTarget(true,true)
    if(code==='11')assert.match(await page.locator('#pilotCondition').innerText(),/340 shield/i)
    if(['02','08','11'].includes(code))await move()
    await capture(code)
@@ -330,7 +331,7 @@ async function run(){
   await checkExit()
   await capture('returned')
   assert.deepEqual(errors,[])
-  console.log('20 mobile classes, death, menu and RTS return passed.')
+  console.log(mobile.length+' mobile classes, death, menu and RTS return passed.')
  }catch(error){
   await capture('failure').catch(()=>{})
   const detail=await page.evaluate(()=>{

@@ -102,11 +102,11 @@ War asset timers use simulation seconds. `player.descent.arrives` preserves the 
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 8
+## Multiplayer protocol 9
 
-The relay rejects earlier clients before a match starts. Version 1.0.3 changes formation slots, automatic repairs, responses to incoming fire and ability timers. All clients and the relay must use the same protocol for the simulation to stay in sync.
+Version 1.0.5 adds the Medic to production, formation slots, AI decisions and the simulation of health and experience. Both clients and the relay must use protocol 9. The relay rejects earlier clients before a match starts so they cannot simulate different outcomes.
 
-Version 1.0.4 keeps protocol 8. The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
+The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 
 The host serves the client and accepts JSON at `POST /lan`. The four actions are `create`, `join`, `sync` and `leave`. The relay keeps rooms in memory. Classic fields use the room code as their base 36 seed. For a generated region, the host supplies the normalized version 1 recipe in `rules.atlas`. The relay validates its region, theme, seed, scale, season and simulation parameters. It rejects sandbox maps, edits, custom economy settings and triggers. Only loading clients receive the recipe. Each browser generates its own terrain.
 

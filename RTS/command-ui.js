@@ -96,7 +96,7 @@ window.createCommandUI=function(ctx){
   manual('settings')
   el('optionsTab').focus({preventScroll:true})
  }
- for(const bar of document.querySelectorAll('#levels,#theater,#tabs,#modes,#panelTabs,#opTabs,#chapters')){
+ for(const bar of document.querySelectorAll('#levels,#theater,#modes,#panelTabs,#opTabs,#chapters')){
   const update=()=>{
    for(const control of bar.querySelectorAll('button:not([aria-haspopup])'))control.setAttribute('aria-pressed',String(control.classList.contains('active')))
   }
@@ -255,6 +255,7 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
   el('opTabs').querySelector('[data-tool="doctrine"]').hidden=!!sim().rules?.classic
  }
  function show(name){
+  ctx.closeCatalog()
   tab=name;setMode('');confirm=''
   root.hidden=false;el('ops').classList.add('active');el('ops').setAttribute('aria-expanded','true')
   render();body.scrollTop=0

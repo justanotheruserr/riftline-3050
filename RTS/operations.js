@@ -84,6 +84,7 @@
    if(!point||!members.length){group.ids=[];return}
    const target=point.target&&sim.units.find(unit=>unit.id===point.target&&unit.hp>0)
    const visible=target&&(target.team===team||!sim.visible||sim.visible(target,team))
+   if(point.target&&!visible&&members.every(unit=>unit.code==='I6'))return
    base.order(members,point.x,point.z,visible?target:null,point.advance)
   }
   function activate(plan){
@@ -97,7 +98,7 @@
    if(unit.hunt)return false
    if(unit.target?.hp>0){
     if(unit.target.team!==unit.team)return false
-    if(unit.code==='I5'&&unit.target.hp<unit.target.maxHp)return false
+    if((unit.code==='I5'||unit.code==='I6')&&unit.target.hp<unit.target.maxHp)return false
     return Math.hypot(unit.target.x-unit.x,unit.target.z-unit.z)<=unit.r+unit.target.r+5
    }
    return !unit.path.length||!!unit.response

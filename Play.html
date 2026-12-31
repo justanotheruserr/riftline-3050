@@ -148,22 +148,31 @@
 </dialog>
 <div id="hud" hidden>
 <header aria-label="Match resources"><strong><i></i> RIFTLINE</strong><span id="time" title="Elapsed time"></span><span id="money" title="Credits and income per second"></span><span id="energy" title="Available power"></span><span id="forces" title="Active and queued units"></span><button id="pause" title="Menu [Space]" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>Menu</button></header>
-<aside>
+<aside aria-label="Battlefield controls">
+<div id="commandDock">
 <div id="sectorRow"><div class="tag" id="sector"></div><select id="mapLayer" aria-label="Tactical map layer" hidden></select></div><canvas id="mini" width="480" height="324" aria-label="Minimap" title="Click to move the camera. Right-click to send an order."></canvas>
 <div id="control"><span id="relayCount"></span><button id="mapToggle" aria-keyshortcuts="M" title="Toggle full map (M)">Map · M</button><span id="intel"></span></div>
+<nav id="tabs" aria-label="Command panel"><button aria-controls="catalogDrawer" aria-expanded="false" data-id="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13Zm5 0v-9h8v9M8 16h8"/></svg>Build</button><button aria-controls="catalogDrawer" aria-expanded="false" data-id="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-6 9 6M3 18l9-6 9 6"/></svg>Units</button><button aria-controls="catalogDrawer" aria-expanded="false" data-id="tech"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v7L4 20q-1 1 1 1h14q2 0 1-1l-6-10V3M7 15h10"/></svg>Research</button></nav>
+</div>
 <section id="operations" hidden aria-label="Operations">
 <div id="opTabs"><button data-tool="orders">Orders</button><button data-tool="plans">Plans</button><button data-tool="layouts">Layouts</button><button data-tool="doctrine">Doctrine</button></div>
 <div id="toolBody"></div>
-<div class="duo"><button id="closeOps">Return to production</button><button id="toolMore" hidden>More ↓</button></div>
+<div class="duo"><button id="closeOps">Close orders</button><button id="toolMore" hidden>More ↓</button></div>
 </section>
-<nav id="tabs" aria-label="Command panel"><button data-id="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13Zm5 0v-9h8v9M8 16h8"/></svg>Build</button><button data-id="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-6 9 6M3 18l9-6 9 6"/></svg>Units</button><button data-id="tech"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v7L4 20q-1 1 1 1h14q2 0 1-1l-6-10V3M7 15h10"/></svg>Research</button></nav>
+<section id="catalogDrawer" aria-labelledby="catalogHeading" hidden>
+<div id="catalogTitle"><h3 id="catalogHeading"></h3><button id="closeCatalog" aria-label="Close catalog" title="Close catalog (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <nav id="producers" aria-label="Filter by production building" hidden></nav>
-<div id="catalog" role="group" aria-label="Available orders"></div><div id="tip"></div>
+<div id="catalog" role="group" aria-labelledby="catalogHeading"></div>
+<div id="tip"></div>
+</section>
+<div id="commandTray">
+<button id="queueStatus" hidden title="Select the next production building in the queue"><b></b><span></span><small></small></button>
 <section id="warAssets" aria-label="War assets">
 <div><b>War assets</b><button id="warp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg>Warp<small></small></button></div>
 <button id="strike"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12 16 2h5l-8 12M6 11c-3 1-4 2-4 4 0 3 5 5 10 5s10-2 10-5q0-3-4-4M7 16l4-2 5 2M4 5h4M6 3v4"/></svg><span>Orbital strike<small></small></span></button>
 <button id="citadel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l9-4 9 4v6q0 6-9 10-9-4-9-10zM7 9l5-2 5 2v4q0 2-5 5-5-3-5-5zM12 7v11"/></svg><span>Citadel shield<small></small></span></button>
 </section>
+</div>
 </aside>
 <div id="liveObjective" hidden><b id="liveTitle"></b><span id="progress"></span></div>
 <div id="fieldStatus" hidden></div>
@@ -206,7 +215,7 @@
 <h3>Controls</h3>
 <div class="row"><b>Left click / drag</b> Select one or many</div>
 <div class="row"><b>Shift / double click</b> Toggle / select same type</div>
-<div class="row"><b>Right click</b> Move, attack or repair</div>
+<div class="row"><b>Right click</b> Move, attack, repair or heal</div>
 <div class="row"><b data-combo="attack"></b> Advance, then click a destination</div>
 <div class="row"><b data-combo="halt"></b> Stop and hold position</div>
 <div class="row"><b data-combo="army home"></b> Select army / center base</div>
@@ -218,12 +227,14 @@
 <div class="row"><b>1–9</b> Select a strike group · Tap twice to center</div>
 <div class="row"><b>Space / Esc</b> Pause / cancel</div>
 <p>Click the minimap to jump, or right-click a relay diamond to send troops to its center. Middle drag pans the camera. Open Orders to see your strike groups. Click a group to select it and center the camera.</p>
+<p><b>Build.</b> Filter buildings by Economy, Production, Support or Defense. Choose a structure to close the menu, then click the battlefield to place it. Esc closes the menu or cancels placement.</p>
 <p>To set a rally point, select a production building and right-click the ground. Right-click a queued card to cancel it and recover unspent credits.</p>
 <p><b>First person.</b> Select a single infantry unit, vehicle or aircraft and choose Pilot. Look with the mouse or arrow keys. Use WASD to move relative to your view. Tracked vehicles turn into a new direction. Aircraft hold their flight height. Hold the right mouse button to zoom.</p>
-<p>Center the reticle on a visible enemy in range. Hold the left mouse button or Space to fire. Engineers repair damaged friendly vehicles and structures instead. Support systems stay automatic. Press Esc or your Pilot key to return to the command view.</p>
+<p>Hold the left mouse button or Space to use your equipment. Aim at an enemy to fire, a damaged allied vehicle or building to repair as an Engineer, or wounded allied infantry to heal as a Medic. Press Esc or your Pilot key to return to the command view.</p>
 </section>
 <section>
 <h3>Battlefield</h3>
+<p><b>Medics.</b> Train one at the Barracks and include them in squad orders. They stay back and automatically heal wounded allied infantry, including your partner's troops. Right-click a wounded soldier to prioritize them. Hold position keeps the Medic in place while healing.</p>
 <p><b>Unit cards.</b> Hover over a visible unit or building to inspect it. You can also hover or Tab to a production option, the selected portrait or its name. Enemy cards show observed health and base stats.</p>
 <p><b>Map Studio.</b> Pick a region, change its seed or paint terrain before a skirmish. In the match, choose a layer above the minimap and hover over the field to inspect it.</p>
 <p>In skirmish, destroy the enemy command center and defend yours. Campaigns have individual objectives.</p>

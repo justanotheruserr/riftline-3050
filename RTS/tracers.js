@@ -24,6 +24,7 @@ window.createTracers=function(c){
   I3:['95e3ff',.78,.183],
   I4:['eff9ff',.92,.245],
   I5:['90ffb1',.84,.532],
+  I6:['49ffb4',.76,.64],
   block:['7cdfff',1.23,.373],
   drones:['5bffdc',.97,.616],
   B4:['ffd38c',1.13,.462,2,.155,4.4,.46],
@@ -48,7 +49,7 @@ window.createTracers=function(c){
   const role=kind==='block'?'block':kind==='repair'&&code==='05F'?'drones':code
   const [rgb,size,life,count=1,gap=0,arc=0,rise=.30]=patterns[role]||patterns.I1
   const [cast,pace,stretch,girth]=finishes[faction]||[rgb,1,1,1]
-  const mix=kind==='repair'||kind==='block'?.16:faction==='AX'?.68:.38
+  const mix=kind==='heal'?.05:kind==='repair'||kind==='block'?.16:faction==='AX'?.68:.38
   return {role,faction,tint:tintMix(rgb,cast,mix),size,life:life*pace,count,gap:gap*pace,arc:arc*pace,rise,stretch,girth}
  }
  const flares=new Map()
@@ -295,6 +296,29 @@ window.createTracers=function(c){
   c.save()
   c.shadowBlur=0;c.globalAlpha=1;c.globalCompositeOperation='lighter'
   c.lineCap='round';c.lineJoin='round'
+  if(kind==='heal'){
+   const reduced=f.other.reduced,power=sin(PI*t)**.55
+   const radius=min(10,max(4,scale*.19))
+   if(!reduced){
+    tongue(p,dest,color,width*.65,power*.34)
+    glow(p,color,radius*1.8,power*.85)
+    for(const offset of [0,.13,.26]){
+     const phase=clamp(t*1.5-offset)
+     glow(point(phase),color,radius*(1.5-offset*2),sin(PI*phase)*power)
+    }
+   }
+   glow(dest,color,radius*2.7,power*.82)
+   c.globalCompositeOperation='source-over'
+   c.globalAlpha=power
+   c.translate(dest.x,dest.y-(reduced?0:t*radius*.8))
+   c.beginPath()
+   c.moveTo(-radius,0);c.lineTo(radius,0)
+   c.moveTo(0,-radius);c.lineTo(0,radius)
+   c.lineCap='butt'
+   c.lineWidth=radius*.68+2;c.strokeStyle='#123e34';c.stroke()
+   c.lineWidth=radius*.68;c.strokeStyle=color;c.stroke()
+   c.restore();return
+  }
   if(kind==='repair'||kind==='block'){
    const guard=kind==='block',power=sin(PI*t)**.62
    const bend=min(scale*1.25,distance*.13)

@@ -32,10 +32,22 @@
   }
   marks=new T.CanvasTexture(canvas)
   marks.colorSpace=T.SRGBColorSpace;marks.anisotropy=4
-  return new T.MeshStandardMaterial({map:marks,vertexColors:true,roughness:.65,metalness:.35})
+  const mat=new T.MeshStandardMaterial({map:marks,vertexColors:true,roughness:.65,metalness:.35})
+  mat.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute vec3 finishGrade; varying vec3 grade;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\ngrade=finishGrade;')
+   shader.fragmentShader='varying vec3 grade;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+    roughnessFactor=grade.x;
+    metalnessFactor=grade.y;
+    totalEmissiveRadiance+=diffuseColor.rgb*grade.z;
+    #include <normal_fragment_maps>
+   `)
+  }
+  mat.customProgramCacheKey=()=>'riftline-site-2'
+  return mat
  }
 
- function glazing(mat){
+ function glazing(mat,number){
   mat.color.setHex(0x2b4148)
   mat.roughness=.17
   mat.metalness=.47
@@ -52,9 +64,10 @@
     vec2 across=abs(wallN.x)>abs(wallN.z)?vec2(0.,1.):vec2(1.,0.);
     vec2 pane=vec2(dot(facadePos.xz,across),facadePos.y)*vec2(2.18,2.65);
     vec2 footprint=fwidth(pane);
-    float resolved=1.-smoothstep(.16,.66,max(footprint.x,footprint.y));
+    float curved=${number===5?'1.':number===2?'1.-smoothstep(1.76,1.96,length(facadePos.xz))':'0.'};
+    float resolved=(1.-smoothstep(.16,.66,max(footprint.x,footprint.y)))*(1.-curved);
     vec2 bay=floor(pane);
-    float room=fract(dot(bay,vec2(.75488,.56984)));
+    float room=fract(dot(bay,vec2(.75488,.56984))+.176*sign(wallN.x+wallN.z));
     vec2 inner=fract(pane)-.5;
     vec3 screenRight=normalize((viewMatrix*vec4(across.x,0.,across.y,0.)).xyz);
     vec3 screenUp=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
@@ -62,23 +75,38 @@
     float mullion=smoothstep(.401,.49,abs(inner.x));
     float inside=1.-smoothstep(.33,.52,max(abs(wall.x),abs(wall.y)));
     float band=(1.-smoothstep(.005,.062,abs(wall.y-.265)))*(1.-smoothstep(.21,.37,abs(wall.x)));
-    float lit=smoothstep(.22,.71,room);
-    vec3 light=mix(vec3(.29,.5,.61),vec3(.87,.58,.29),step(.716,room));
+    float lit=smoothstep(.25,.75,room);
+    vec3 light=mix(vec3(.30,.58,.79),vec3(1.,.61,.26),step(.725,room));
     float blinds=smoothstep(.21,.78,fract(pane.y*6.))*(1.-smoothstep(.04,.14,footprint.y));
-    float backlight=(.024+.27*lit)*mix(.43,inside*(.41+band*2.1)+.21*blinds,resolved);
-    totalEmissiveRadiance+=light*backlight*(1.-mullion*resolved)*(1.-abs(wallN.y));
-    diffuseColor.rgb*=mix(.69,1.35,room)*(1.-mullion*.76*resolved);
+    float shade=smoothstep(room-.77,room-.73,wall.y)*step(.4,room);
+    float backlight=(.018+.53*lit)*mix(.35,inside*(.31+band*3.7)+.17*blinds*shade,resolved);
+    float paneFace=(1.-mullion*resolved)*(1.-abs(wallN.y));
+    vec3 reflected=inverseTransformDirection(reflect(-incident,normal),viewMatrix);
+    float skyline=smoothstep(-.21,.31,reflected.y+.07*room);
+    vec3 sky=mix(vec3(.011,.017,.018),vec3(.27,.41,.52),skyline);
+    float fresnel=pow(1.-min(projection,1.),2.);
+    vec3 offices=(light*backlight+sky*(.08+.48*fresnel))*paneFace;
+    float horizon=smoothstep(-.052,.04,reflected.y);
+    float tint=.89+.11*cos(atan(facadePos.z,max(.0001,abs(facadePos.x)))*12.);
+    vec3 dome=sky*(.07+.22*horizon+.68*fresnel)*tint+vec3(.004,.014,.021)*projection;
+    totalEmissiveRadiance+=mix(offices,dome,curved);
+    diffuseColor.rgb*=mix(.69,1.35,mix(room,.43,curved))*(1.-mullion*.76*resolved);
    `)
   }
-  mat.customProgramCacheKey=()=>'riftline-glazing-1'
+  mat.customProgramCacheKey=()=>'riftline-glazing-2-'+(number===2||number===5?number:0)
  }
 
- function facade(mat,apron){
+ function facade(mat,apron,lights){
+  if(mat.name==='body')mat.color.multiplyScalar(1.16)
+  if(mat.name==='shade')mat.color.multiplyScalar(1.19)
+  if(mat.name==='safety')mat.color.multiplyScalar(1.26)
+  if(mat.name==='white')mat.color.multiplyScalar(1.42)
   const compile=mat.onBeforeCompile
   const previous=mat.customProgramCacheKey()
   mat.onBeforeCompile=function(shader,renderer){
    compile.call(this,shader,renderer)
-   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+   shader.uniforms.siteLamp={value:lights}
+   shader.fragmentShader='uniform vec4 siteLamp;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
     float rainLine=texture2D(surfaceField,vec2(finishPos.x+finishPos.z,finishPos.y*.076)*.93).b-.5;
     float risingDamp=1.-smoothstep(.13,.91,groundHeight+patina*.5+mottled*.41);
     float sediment=clamp(ao*.52+rainLine*.91+.26*patina,0.,.39)*(1.-abs(faceN.y));
@@ -87,6 +115,21 @@
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.156,.065,.023),oxidized*.21);
     diffuseColor.rgb=mix(diffuseColor.rgb,chalk*.44,risingDamp*.18)*(1.-sediment*.62-risingDamp*.27);
     roughnessFactor=clamp(roughnessFactor+risingDamp*.25+sediment*.46,.31,1.);
+    float cap=smoothstep(.81,.985,faceN.y);
+    float salt=smoothstep(.14,.46,patina+rainLine*.35+wear*.29);
+    float exposedEdge=smoothstep(.45,.87,wear-.5*ao+.25*grain);
+    vec3 bare=mix(vec3(.176,.156,.125),vec3(.56,.54,.49),cap);
+    diffuseColor.rgb=mix(diffuseColor.rgb,bare,.44*exposedEdge);
+    diffuseColor.rgb+=vec3(.052,.046,.032)*salt*cap*(1.-ao);
+    float puddles=cap*smoothstep(.09,.34,-patina+grain*.42+ao*.1);
+    roughnessFactor=mix(roughnessFactor,.28,.55*puddles+.42*exposedEdge);
+    metalnessFactor=mix(metalnessFactor,.88,.78*exposedEdge);
+    vec3 deltaLamp=siteLamp.xyz-vec3(abs(finishPos.x),groundHeight,abs(finishPos.z));
+    float falloff=dot(deltaLamp,deltaLamp);
+    float spill=clamp(dot(deltaLamp,faceN*vec3(sign(finishPos.x),1.,sign(finishPos.z)))*
+      inversesqrt(.008+falloff),.0,1.);
+    spill*=siteLamp.w*(1.-smoothstep(.2,1.57,falloff))/(.13+falloff);
+    totalEmissiveRadiance+=vec3(1.,.51,.173)*spill*(.026+diffuseColor.rgb);
     ${apron?`
      vec2 ramp=finishPos.xz;
      float radius=length(vec2(abs(ramp.x)-3.4,ramp.y));
@@ -94,45 +137,71 @@
      float tyre=abs(abs(ramp.y-.115*sin(.77*ramp.x))-.62);
      float rubber=1.-smoothstep(.05,.19,tyre+mottled*.131);
      float track=rubber*(.57+.32*sin(ramp.x*1.82)+.14*grain);
-     float pitch=clamp(scorch*.48+track*.31,0.,.72)*(1.-smoothstep(.195,.25,groundHeight));
-     diffuseColor.rgb*=1.-pitch;
-     roughnessFactor=mix(roughnessFactor,.87,pitch);`:''}
+     float deck=cap*(1.-smoothstep(.195,.25,groundHeight));
+     float ring=smoothstep(1.21,1.44,radius)*(1.-smoothstep(2.1,2.27,radius));
+     float gritLines=texture2D(surfaceField,vec2(radius*.68,ramp.y*.027)).g;
+     float arcs=smoothstep(.36,.84,gritLines+patina*.5)*ring;
+     float pitch=clamp(scorch*.57+track*.42+arcs*.61,0.,.83)*deck;
+     float fading=smoothstep(.09,.52,wear*.14+scratches+.41*grain+.57*patina);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.074,.071,.065),deck*fading*.56);
+     diffuseColor.rgb*=(1.-pitch)*(1.+deck*.27);
+     float guidePaint=smoothstep(.22,.48,diffuse.r)*smoothstep(.176,.181,groundHeight)*deck;
+     diffuseColor.rgb+=guidePaint*diffuse*(.47-.28*pitch-.26*fading);
+     roughnessFactor=mix(roughnessFactor,.91,deck*.65+pitch*.39);
+     metalnessFactor*=1.-.87*deck;`:''}
     #include <normal_fragment_maps>
    `)
   }
-  mat.customProgramCacheKey=()=>previous+'-patina-'+Number(apron)
+  mat.customProgramCacheKey=()=>previous+'-patina-2-'+Number(apron)
  }
 
  window.detailStructures=function(T,obj,id,mergeGeometries){
   const number=Number(id.slice(1))
   if(!/^B(?:[1-9]|1[0-3])$/.test(id))return
+  const lampSites=[
+   null,[3.05,2.35,2.59,.56],[2.55,1.31,.385,.79],[2.31,1.47,.415,.72],
+   [1.34,.99,.39,.62],[1.34,.99,.39,.62],[2.04,1.41,.39,.74],
+   [2.68,1.18,.34,.99],[6.59,2.79,.17,1.18],[1.495,1.529,2.096,.445],
+   [2.64,2.18,.303,.87],[2.70,2.65,.303,.87],[2.11,1.35,.33,.96],[1.84,2.14,.39,.84]
+  ]
+  const [lampX,lampY,lampBase,lampHeight]=lampSites[number]
+  const lights=new T.Vector4(lampX,lampBase+lampHeight,lampY,number===8?.88:.49)
   const visited=new Set()
   obj.traverse(node=>{
    if(!node.isMesh||visited.has(node.material))return
    const mat=node.material
    visited.add(mat)
-   if(mat.name==='glass')glazing(mat)
-   else if(/^(metal|body|concrete|aggregate|iron|shade|light|dark|tread)$/.test(mat.name))facade(mat,number===8)
+   if(mat.name==='glass')glazing(mat,number)
+   else if(/^(metal|body|concrete|aggregate|iron|shade|light|dark|tread|white|safety|accent)$/.test(mat.name))facade(mat,number===8,lights)
   })
   fittings??=serviceMaterial(T)
   const {cos,sin,PI}=Math,sides=[-1,1],pieces=[]
   const charcoal=0x242a29,rubber=0x131817,iron=0x475051,bright=0x9eaaac,amber=0xe0a043,
-   brass=0x945735,concrete=0x868376,white=0xedeada
+   brass=0x945735,concrete=0x868376,white=0xedeada,bulb=0xffc076,blueGlass=0x48768d,guide=0x88d9ff
+  const grades=new Map([
+   [charcoal,[.59,.43,0]],[rubber,[.89,.06,0]],[iron,[.41,.72,0]],[bright,[.29,.81,0]],
+   [amber,[.57,.18,0]],[brass,[.47,.63,0]],[concrete,[.84,.05,0]],[blueGlass,[.18,.64,.16]],
+   [bulb,[.22,.21,3.25]],[guide,[.22,.09,1.79]]
+  ])
   const up=new T.Vector3(0,1,0)
   const point=(x,y,h)=>new T.Vector3(x,h,-y)
   function add(geometry,paint,label=-1){
    const {position,normal,uv}=geometry.attributes
    const colors=new Float32Array(position.count*3)
+   const finishGrade=new Float32Array(position.count*3)
+   const grade=grades.get(paint)||[.64,.26,0]
    const pigment=new T.Color(paint)
    for(let j=0;j<position.count;j++){
     const factor=.79+.21*normal.getY(j)
     colors[j*3]=pigment.r*factor
     colors[j*3+1]=pigment.g*factor
     colors[j*3+2]=pigment.b*factor
+    finishGrade.set(grade,j*3)
     if(label<0)uv.setXY(j,.885+.1*uv.getX(j),.04+.16*uv.getY(j))
     else uv.setXY(j,(label%4+.025+uv.getX(j)*.95)/4,1-(Math.floor(label/4)+.04+(1-uv.getY(j))*.92)/4)
    }
    geometry.setAttribute('color',new T.BufferAttribute(colors,3))
+   geometry.setAttribute('finishGrade',new T.BufferAttribute(finishGrade,3))
    pieces.push(geometry)
   }
   function block(x,y,h,w,d,t,paint,angle=0){
@@ -195,7 +264,64 @@
    for(const rise of [.14,.309])tube([x-width*.5*cos(angle),y-width*.5*sin(angle),h+rise],
     [x+width*.5*cos(angle),y+width*.5*sin(angle),h+rise],.018,rise>.18?amber:iron)
   }
+  function worklight(x,y,angle){
+   const head=lampBase+lampHeight
+   const along=(distance,h)=>[x+cos(angle)*distance,y+sin(angle)*distance,h]
+   block(x,y,lampBase+.046,.15,.15,.131,iron,angle)
+   tube([x,y,lampBase+.093],[x,y,head],.032,bright)
+   tube([x,y,lampBase+.096],[x,y,lampBase+.20],.048,amber)
+   block(...along(.025,head),.135,.298,.14,charcoal,angle)
+   block(...along(.087,head-.025),.05,.247,.093,bulb,angle)
+   block(...along(.063,head+.078),.221,.324,.029,bright,angle)
+   for(const shift of [-.071,0,.071])block(x-sin(angle)*shift,y+cos(angle)*shift,head+.103,.119,.034,.023,iron,angle)
+  }
+  function roofGlass(x,y,h,width,depth,bays){
+   block(x,y,h+.037,width+.074,depth+.074,.107,charcoal)
+   block(x,y,h+.109,width+.044,depth+.042,.054,iron)
+   const pitch=depth/bays
+   for(let bay=0;bay<bays;bay++){
+    const mid=y+pitch*(bay+.5)-depth*.5
+    add(new T.BoxGeometry(width,.062,pitch-.028).rotateZ(.084).translate(x,h+.171,-mid),blueGlass)
+    block(x,mid-pitch*.5,h+.186,width+.027,.027,.103,bright)
+   }
+   block(x,y+depth*.5,h+.186,width+.027,.027,.103,bright)
+   for(const sign of sides)block(x+width*.5*sign,y,h+.176+sign*width*.042,.038,depth,.108,iron)
+  }
+  function pipeRack(x,y,h,depth){
+   block(x,y,h+.031,.238,depth,.067,charcoal)
+   for(const sign of sides){
+    const xs=x+sign*.062
+    conduit([[xs,y-depth*.5,h],[xs,y-depth*.5+.073,h+.141],[xs,y+depth*.5-.073,h+.141],
+     [xs,y+depth*.5,h]],.046,sign>0?brass:bright)
+   }
+   for(const step of [-.38,0,.38])block(x,y+depth*step,h+.166,.259,.051,.072,iron)
+  }
+  function truss(x,y,h,depth,span,bays){
+   for(const sign of sides)block(x,y,h+span*sign*.5,.066,depth+.045,.052,amber)
+   const step=depth/bays
+   for(let j=0;j<bays;j++){
+    const edge=y-depth*.5+j*step
+    const lift=(j%2?1:-1)*span*.5
+    tube([x,edge,h+lift],[x,edge+step,h-lift],.027,concrete)
+   }
+  }
+  for(const sign of sides)for(const edge of sides)worklight(sign*lampX,edge*lampY,Math.atan2(-edge,-sign))
   if(number===1){
+   roofGlass(-1.751,0,3.851,.601,1.87,5)
+   pipeRack(-2.165,0,3.855,1.87)
+   for(const sign of sides){
+    const side=sign*3.73
+    block(.159,side,1.825,3.37,.368,.096,iron)
+    block(.159,sign*3.929,1.803,3.37,.063,.072,bright)
+    for(let j=-2;j<=2;j++){
+     const x=.159+j*.64
+     block(x,side,1.686,.063,.382,.263,charcoal)
+     block(x+.19,sign*3.941,1.763,.281,.028,.042,j===0?guide:amber)
+    }
+    block(.20,sign*1.398,6.001,1.703,.093,.054,bright)
+    block(.20,sign*1.421,5.964,1.623,.101,.049,charcoal)
+    for(let j=0;j<3;j++)block(-.423+j*.634,sign*1.478,5.964,.243,.021,.038,bulb)
+   }
    door(-3.806,0,1.48,1.22,0)
    tube([.096,.39,6.251],[.096,.39,7.414],.036,iron)
    for(let i=0;i<4;i++){
@@ -244,6 +370,8 @@
     conduit(curve,.021,bright)
    }
   }else if(number===3){
+   for(const sign of sides)truss(.36+sign*.284,0,3.205,3.759,.331,10)
+   for(const y of [-1.767,-.931,.914,1.767])block(.36,y,3.183,.634,.068,.379,iron)
    for(const sign of sides){
     for(let j=-1;j<=1;j++){
      const y=j*1.105
@@ -257,8 +385,10 @@
      block(1.421*sign,y,top,.391,.497,.048,iron)
      for(let k=0;k<3;k++)block(1.421*sign,y+(k-1)*.139,top+.027,.308,.066,.012,k===1?amber:bright)
     }
-    post(sign*2.348,-1.817,.42)
-    post(sign*2.348,1.817,.42)
+    post(sign*2.123,-1.704,.42)
+    post(sign*2.123,1.704,.42)
+    block(.315,sign*1.984,3.514,.743,.093,.064,iron)
+    for(let j=0;j<3;j++)block(-.014+.294*j,sign*1.984,3.556,.052,.078,.087,bright)
    }
    for(let i=0;i<3;i++){
     const x=-1.676+.338*i
@@ -273,7 +403,18 @@
     const nx=cos(angle),ny=sin(angle)
     const radial=(r,s,h)=>[nx*r-ny*s,ny*r+nx*s,h]
     block(...radial(1.345,0,1.118),.2,.724,.088,charcoal,angle)
-    placard(number-1,...radial(1.337,0,1.165),.573,.166,angle-PI/2,true)
+    placard(number-1,...radial(1.337,0,1.165),.573,.166,angle+PI/2,true)
+    block(...radial(1.654,0,.482),.315,.784,.06,iron,angle)
+    for(let k=-4;k<=4;k++){
+     block(...radial(1.65,k*.082,.526),.293,.044,.043,k%3===0?concrete:charcoal,angle)
+    }
+    for(const side of sides){
+     block(...radial(1.769,side*.298,.556),.061,.161,.064,amber,angle)
+     block(...radial(1.48,side*.316,.774),.092,.051,.457,bright,angle)
+     tube(radial(1.43,side*.325,1.042),radial(1.68,side*.325,.542),.025,iron)
+    }
+    block(...radial(1.461,0,1.064),.088,.702,.077,iron,angle)
+    block(...radial(1.515,0,1.052),.024,.319,.046,number===4?bulb:guide,angle)
     for(const sign of sides){
      conduit([radial(1.399,sign*.458,.635),radial(1.347,sign*.458,.808),
       radial(1.331,sign*.458,1.083),radial(1.258,sign*.458,1.161),radial(1.036,sign*.418,1.21)],.032,number===4?brass:bright)
@@ -282,6 +423,11 @@
     }
    }
   }else if(number===6){
+   block(1.123,-1.714,.792,.489,.407,.831,iron)
+   block(1.123,-1.929,.817,.351,.059,.522,concrete)
+   for(let j=0;j<3;j++)block(1.123,-1.966,.705+j*.11,.309,.047,.041,brass)
+   housing(1.123,-1.714,1.196,.505)
+   conduit([[1.389,-1.784,.597],[1.481,-1.737,.597],[1.481,-1.571,.877],[1.364,-1.551,1.24]],.037,brass)
    door(-2.201,0,.956,.832,5)
    for(const sign of sides){
     post(-2.184,sign*.927,.388)
@@ -323,6 +469,31 @@
    }
   }else if(number===8){
    for(const sign of sides){
+    for(let j=0;j<8;j++){
+     const angle=j*PI/4
+     const x=sign*3.4+cos(angle)*2.401,y=sin(angle)*2.401
+     block(x,y,.202,.141,.22,.028,iron,angle)
+     block(x,y,.221,.081,.157,.025,guide,angle)
+    }
+    for(const edge of sides){
+     const x=sign*6.832,y=edge*1.018
+     block(x,y,.235,.198,1.866,.108,charcoal)
+     for(let j=-2;j<=2;j++){
+      const stationY=y+.371*j
+      block(x,stationY,.297,.165,.247,.033,j%2?amber:concrete)
+      block(x,stationY,.327,.079,.068,.058,j%2?bulb:guide)
+     }
+    }
+    const cx=sign*3.427
+    block(cx,3.464,.238,1.36,.507,.141,rubber)
+    block(cx,3.464,.493,1.22,.464,.428,concrete)
+    block(cx,3.464,.716,1.269,.516,.072,iron)
+    for(const side of sides){
+     block(cx+side*.297,3.207,.497,.531,.047,.318,charcoal)
+     for(let j=-1;j<=1;j++)block(cx+side*.297,3.171,.493+j*.086,.471,.039,.032,bright)
+    }
+    block(cx,3.464,.773,.879,.371,.062,amber)
+    for(let j=-2;j<=2;j++)block(cx+.166*j,3.464,.811,.068,.364,.021,charcoal,.29)
     for(const edge of sides){
      const x=sign*5.849,y=edge*2.531
      block(x,y,.187,1.201,.533,.021,charcoal)
@@ -340,7 +511,12 @@
    for(const sign of sides)guard(sign*6.571,3.304,.169,.54,0)
   }else if(number===9){
    for(const sign of sides){
+    roofGlass(-.15,sign*1.239,2.161,.417,.953,3)
     door(-2.342,sign*1.058,1.224,.729,sign>0?9:10)
+    block(-2.087,sign*1.058,.143,.536,1.357,.263,iron)
+    block(-2.095,sign*1.058,.286,.582,1.409,.062,concrete)
+    for(let j=-2;j<=2;j++)block(-2.365,sign*1.058+.216*j,.197,.036,.122,.062,amber,.116)
+    block(-2.399,sign*1.058,.061,.128,1.271,.103,charcoal)
     const y=sign*1.84
     block(-1.728,y,.573,.503,.242,.541,iron)
     block(-1.728,y,.856,.517,.259,.038,concrete)
@@ -352,8 +528,23 @@
    }
   }else if(number===10||number===11){
    const high=number===11
+   if(!high){
+    roofGlass(-1.97,0,3.02,.226,2.231,7)
+    pipeRack(2.725,0,2.774,1.876)
+   }else{
+    truss(-1.669,0,4.652,2.688,.334,8)
+    truss(2.059,0,4.652,2.688,.334,8)
+   }
    for(const sign of sides){
     const y=sign*(high?2.461:2.134)
+    const outer=y+sign*.739
+    block(.089,outer,1.964,4.248,.119,.113,iron)
+    block(.089,outer+.059*sign,1.944,4.273,.026,.053,bright)
+    for(let j=0;j<3;j++){
+     const col=-1.32+1.387*j
+     block(col,outer,1.906,.751,.122,.039,charcoal)
+     block(col,outer+.059*sign,1.889,.428,.032,.041,bulb)
+    }
     post(-2.821,sign*1.867,.301,.074)
     housing(.034,y,2.511,.689)
     for(let k=0;k<2;k++){
@@ -361,7 +552,7 @@
      conduit([[x,y,2.347],[x,y,2.573],[x+.148,y,2.697],[-.148,y,2.697]],.033,k?iron:brass)
     }
     block(-2.533,y,2.06,.083,.794,.316,iron)
-    placard(high?11:10,-2.578,y,2.06,.718,.276)
+    placard(high?12:11,-2.578,y,2.06,.718,.276)
     const band=high?1.93:1.226
     const x=high?2.702:2.77
     stack(x,sign*band,high?2.2:2.373,high?2.018:1.091,.137)

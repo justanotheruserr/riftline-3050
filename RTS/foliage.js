@@ -9,10 +9,11 @@ window.makeGroundCover=function(T,field){
   const context=source.getContext('2d',{willReadFrequently:true})
   context.drawImage(canvas,0,0,width/2,height/2)
   const mask=context.getImageData(0,0,width/2,height/2).data
-  let habitats
+  let habitats,waterMask
   if(field.traffic){
     context.drawImage(field.traffic,0,0,width/2,height/2)
     const road=context.getImageData(0,0,width/2,height/2).data
+    waterMask=road
     if(!field.atlas)habitats=road
     for(let i=0;i<road.length;i+=4){
       mask[i+3]=field.atlas?max(road[i],road[i+1],road[i+2]):max(road[i],road[i+2]>126?255:0)
@@ -308,12 +309,14 @@ window.makeGroundCover=function(T,field){
   const young=makeBatch(sapling,500,true,true,false,true,field.crowns.material.map)
   young.name='Saplings'
   plants.push(young)
-  const ledges=makeBatch(boulder(),1900,true,false,false,true,stoneSurface())
+  const rushes=makeBatch(tufts,2600,true,true,false,true)
+  rushes.name='Bank sedges'
+  const ledges=makeBatch(boulder(),2400,true,false,false,true,stoneSurface())
   ledges.name='Weathered stone'
   field.detailStone?.(ledges.material)
-  const shadePatch=makeBatch(contactPlane,12300,true,false,true,true)
+  const shadePatch=makeBatch(contactPlane,15400,true,false,true,true)
   shadePatch.material.addEventListener('dispose',()=>occupancy.dispose())
-  const broad=[...plants,ledges,shadePatch]
+  const broad=[...plants,ledges,rushes,shadePatch]
   const batches=[meadow,lawn,gravel,...broad]
   const moss=new T.Color(dry?0x907649:frost?0x857b60:0x627541)
   const straw=new T.Color(dry?0xad905f:frost?0xb1a890:0xa0925d)
@@ -395,6 +398,34 @@ window.makeGroundCover=function(T,field){
   const youngTips=new T.Color(0xf4ffe7)
   const blossom=new T.Color(0x9c9955)
   const palette=()=>foliage[floor(roll()*foliage.length)]
+  const rushRoot=new T.Color(dry?0x746225:0x607433),rushTip=new T.Color(0xc7ad5d)
+  const indexAt=(u,v)=>4*(floor(u*pixels*.5+width*.25)+floor(v*pixels*.5+height*.25)*(width/2))
+  function waterline(x,z,active){
+    const moisture=atlas?1:2,index=indexAt(x,z)
+    const saturation=waterMask[index+moisture]
+    if(saturation<68||saturation>210||waterMask[index]>102)return
+    const angle=roll()*6.283
+    const gravelBar=frost||roll()+nois(x*.22,z*.194)*.53<.41
+    const count=gravelBar?5:9
+    const size=.55+.66*roll(),bleaching=roll()*.52
+    for(let n=0;n<count;n++){
+      const across=(roll()-.5)*.94,along=(roll()-.5)*2.48
+      const u=x+along*cos(angle)-across*sin(angle),v=z+across*cos(angle)+along*sin(angle)
+      const at=indexAt(u,v),water=waterMask[at+moisture]
+      if(water<69||water>(gravelBar?208:169)||waterMask[at]>96||Math.abs(u)>=halfX||Math.abs(v)>=halfZ)continue
+      if(atlas&&(waterMask[at+2]>20||atlas.kind(u,v)==='bridge'))continue
+      if(active.some(p=>(u-p.x)**2+(v-p.z)**2<p.limit))continue
+      if(gravelBar){
+        const w=(.068+.315*roll()**2)*size
+        tint.copy(rock).lerp(brightRock,roll()*.91).multiplyScalar(.86+.51*roll())
+        place(ledges,u,v,w,w*(.3+.54*roll()),w*(.5+.4*roll()),tint,true)
+      }else{
+        const h=(.26+.51*roll())*size*(1.-.49*Math.abs(along))
+        tint.copy(rushRoot).lerp(rushTip,bleaching+.21*roll()).multiplyScalar(.72+.65*roll())
+        place(rushes,u,v,h*.52,h,h*.62,tint,true)
+      }
+    }
+  }
   function grow(x,z,active,backdrop){
     const damp=.61*nois(x*.136,z*.136)+.39*nois(x*.38+18,z*.48)
     const index=4*(floor(x*pixels*.5+width*.25)+floor(z*pixels*.5+height*.25)*(width/2))
@@ -520,6 +551,10 @@ window.makeGroundCover=function(T,field){
         const right=a*1.2+b>0
         const backdrop=lobby&&dist>(right?35:14)&&dist<113&&a-b>4?(right?1.6:2.08):0
         grow(4*i+(roll()-.5)*4,4*j+(roll()-.5)*4,nearby,backdrop)
+      }
+      if(waterMask&&(!frost||atlas)&&Math.abs(a)<=min(14,2*span)){
+        seed=(groupSeed^0x70b2a49d)>>>0
+        for(let n=0;n<6;n++)waterline(4*i+((n%3)-1.5+roll())*1.33,4*j+(floor(n/3)-1+roll())*2,nearby)
       }
       if(dist>60||!medium)continue
       for(let layer=0;layer<3;layer++){

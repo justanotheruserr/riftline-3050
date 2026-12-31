@@ -11,8 +11,8 @@ root = Path(__file__).resolve().parents[1]
 
 def build(destination):
     models = sorted((root / "GLB").glob("*.glb"), key=lambda path: path.name)
-    if len(models) != 113:
-        raise ValueError(f"Expected 113 models in GLB. Found {len(models)}.")
+    if len(models) != 118:
+        raise ValueError(f"Expected 118 models in GLB. Found {len(models)}.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = tempfile.NamedTemporaryFile(dir=destination.parent, delete=False)
     try:

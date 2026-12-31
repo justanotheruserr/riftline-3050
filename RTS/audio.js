@@ -23,7 +23,7 @@ function soundEngine(){
   '05A':['scout',1.16],'05B':['engine',1.05],'05C':['scout',1.02],'05D':['engine',.85],'05F':['scout',.89],
   '06':['carrier',1.02],'07':['fan',1.14],'08':['rotor',1.02],'09':['flight',1.16],'10':['jet',.95],'11':['turbine',.78]
  }
- const kit={I1:['strap',1.04],I2:['buckle',.82],I3:['cloth',.97],I4:['strap',1.22],I5:['buckle',1.12]}
+ const kit={I1:['strap',1.04],I2:['buckle',.82],I3:['cloth',.97],I4:['strap',1.22],I5:['buckle',1.12],I6:['cloth',1.15]}
  const actions={
   warpCharge:[54,1.8,.55,['spool',.52,1.69,0,0]],
   warpArrive:[66,2,.74,['tear',.59,1],['shockwave',.34,1.22,.065]],
@@ -33,6 +33,7 @@ function soundEngine(){
   citadelHit:[34,.86,.35,['deflect',.32,1.04],['spark',.1,.83,.03]],
   citadelDown:[58,1.4,.59,['collapseField',.42,1],['shards',.2,.85,.24]],
   jam:[24,.61,.32,['jammer',.22,1.11]],
+  heal:[16,.42,.14,['airlock',.092,1.4],['glints',.065,1.18,.07]],
   dash:[17,.5,.12,['dash',.18,1.23],['strap',.08,1.08]],
   construct:[29,.64,.3,['footing',.32,.91],['rig',.18,1.07,.42]],
   built:[26,.55,.2,['jack',.21,.91],['latch',.12,1.04,.47]],

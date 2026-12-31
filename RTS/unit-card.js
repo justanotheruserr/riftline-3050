@@ -57,6 +57,10 @@ function createUnitCard({inspect,thumbnail,enabled}){
    metric(banks>1?'Damage / bank':'Damage',number(damage))
    metric('Interval',number(interval)+'s')
   }
+  if(data.healing){
+   metric('Healing',number(data.healing)+' HP')
+   metric('Interval',number(data.healInterval)+'s')
+  }
   if(range)metric(data.supportRange?'Fire range':damage?'Range':'Reach',number(range))
   if(data.supportRange)metric('Support',number(data.supportRange))
   if(speed)metric('Speed',number(speed))

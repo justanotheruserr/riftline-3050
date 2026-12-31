@@ -18,15 +18,15 @@ function steer(sim,unit,values,ticks){
   }
 }
 const mobile=Object.values(defs).filter(def=>def.speed>0)
-assert.equal(mobile.length,20)
+assert.equal(mobile.length,21)
 for(const {code,banks,speed} of mobile){
   test(code+' moves and uses only its aimed action on the held trigger',()=>{
-    const engineer=code==='I5'
-    const sim=arena([[code,0,0,0],['B1',engineer?0:1,7,0]])
+    const action=code==='I6'?'heal':code==='I5'?'repair':'fire'
+    const support=action!=='fire'
+    const sim=arena([[code,0,0,0],[code==='I6'?'I1':'B1',support?0:1,7,0]])
     const [unit,target]=sim.units
-    if(engineer)target.hp-=60
+    if(support)target.hp-=60
     const hp=target.hp
-    const action=engineer?'repair':'fire'
     assert.equal(sim.canDirect(unit),'')
     assert.equal(sim.directTarget(unit,target),'')
     steer(sim,unit,{target:target.id},3)
@@ -36,7 +36,7 @@ for(const {code,banks,speed} of mobile){
     assert.equal(count(sim,action),0)
     steer(sim,unit,{target:target.id,fire:true},4)
     assert.equal(count(sim,action),banks||1)
-    assert.ok(engineer?target.hp>hp:target.hp<hp)
+    assert.ok(support?target.hp>hp:target.hp<hp)
     assert.ok(unit.xp>0)
     steer(sim,unit,{x:-1},10)
     assert.ok(unit.x<-.1&&unit.x>=-speed*.5-.01)

@@ -25,7 +25,7 @@ window.formationSlots=function(troops,x,z,defs,bounds=window.FIELD||{halfX:320,h
   const heading=Math.hypot(dx,dz)<.1?(troops[0].team?Math.PI:0):Math.atan2(dz,dx)
   const fx=Math.cos(heading),fz=Math.sin(heading)
   const ranks={'01':0,'02':0,'06':0,I1:1,I4:1,'05A':1,'07':0,'09':0,'08':1,'10':2,'11':3,
-    I2:2,'04':2,'03':3,I3:3,I5:5,'05F':4}
+    I2:2,'04':2,'03':3,I3:3,I5:5,I6:5,'05F':4}
   const members=troops.map((unit,index)=>({
     index,unit,rank:ranks[unit.code]??2,width:Math.max(2*unit.r,defs[unit.code].span||0)+.4,
     side:unit.z*fx-unit.x*fz,depth:unit.x*fx+unit.z*fz
@@ -36,7 +36,7 @@ window.formationSlots=function(troops,x,z,defs,bounds=window.FIELD||{halfX:320,h
     const count=layer.length
     if(!count)continue
     const width=Math.max(...layer.map(m=>m.width))
-    const escorts=layer.filter(m=>m.unit.code!=='I5').length
+    const escorts=layer.filter(m=>m.rank<5).length
     const trailing=escorts>0&&escorts<count
     const flexible=trailing||shape==='grid'||shape==='screen'||shape==='wedge'
     const lateral=(a,b)=>a.side-b.side||a.unit.id-b.unit.id
@@ -96,6 +96,8 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   define('I3','B9',215,6,.47,68,4.2,21,68,2.72,'Picks off infantry at range. Needs protection from assassins.')
   define('I4','B9',245,6,.46,119,7.4,3,62,1.04,'Dashes through fire to reach snipers. Avoid rifle squads.')
   define('I5','B9',160,4,.49,91,4.65,8,0,1,'Repairs allied vehicles, aircraft and buildings within 8.')
+  define('I6','B9',170,5,.47,85,4.65,8,0,.95,'Stays behind the squad and heals allied infantry automatically. Right-click a wounded soldier to treat them first.')
+  defs.I6.healing=12
   define('01','B11',580,11,1.6,650,4.7,17,69,1.83,'Breaks through vehicles. Vulnerable to rocketeers and air.')
   define('02','B10',325,7,1.31,329,6.33,14,35,1.39,'Hunts jeeps and APCs. Outmatched by heavy tanks.')
   define('03','B11',660,13,1.53,250,3.84,29,94,3.51,'Hits groups and structures at range. Needs a frontline escort.')
@@ -122,7 +124,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     [395,8,3,750,5,'Surveys a radius of 84 and boosts attack range by 8%.'],
     [1050,22,3.5,1100,13,'Charges an orbital strike every '+window.orbitalRules.cooldown+' powered seconds.'],
     [760,15,7.8,1700,9,'Builds aircraft. Set a rally point to deploy them.'],
-    [310,6,3,840,3,'Trains infantry and engineers.'],
+    [310,6,3,840,3,'Trains infantry, including engineers and medics.'],
     [510,10,4,1240,6,'Produces light tanks, jeeps and APCs.'],
     [825,15,4.5,1400,9,'Builds heavy tanks, artillery and launchers.'],
     [325,7,3,750,-26,'Generates 26 power for expansion.'],
@@ -144,7 +146,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   define('regeneration','B2',810,24,0,0,0,0,0,0,'Mobile units regenerate 3 HP per second.')
   define('fabrication','B2',830,25,0,0,0,0,0,0,'Buildings go up 25% faster.')
   define('coordination','B2',850,26,0,0,0,0,0,0,'Ground and air units capture relays 25% faster.')
-  define('fieldcare','B2',850,25,0,0,0,0,0,0,'Engineers, repair jeeps and workshops restore 30% more HP.')
+  define('fieldcare','B2',850,25,0,0,0,0,0,0,'Medics, engineers, repair jeeps and workshops restore 30% more HP.')
   define('reactors','B2',1000,28,0,0,0,0,0,0,'Each power reactor generates 8 extra power.')
   define('academy','B2',1100,32,0,0,0,0,0,0,'Mobile units earn 40% more experience.')
   define('resilience','B2',1150,34,0,0,0,0,0,0,'Powered buildings recover 4 HP/s after 10 seconds without taking damage.')
@@ -209,6 +211,10 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   const clamp=(n,a,b)=>max(a,min(n,b))
   const mobile=u=>!u.building&&u.hp>0
   const ready=u=>u.hp>0&&u.progress>=1
+  const rearSupport=u=>u.code==='I5'||u.code==='I6'
+  const infantry=u=>u.code[0]==='I'
+  const serviceable=(code,ally)=>ready(ally)&&(code==='I6'?infantry(ally):!infantry(ally)&&(!ally.building||code==='I5'))
+  const needsCare=(code,ally)=>serviceable(code,ally)&&ally.hp<ally.maxHp-(code==='I6'?0:.1)
   const owns=(team,code)=>units.some(u=>u.team===team&&u.code===code&&ready(u))
   function spend(player,cost){
     player.spent+=cost
@@ -697,10 +703,11 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   function targetError(unit,target){
     if(!target||target===unit||!visible(target,unit.team,false))return 'No target'
     const def=defs[unit.code]
-    if(unit.code==='I5'){
+    if(rearSupport(unit)){
       if(unit.jammed)return 'Jammed'
-      if(target.team!==unit.team||target.code[0]==='I'||!ready(target))return 'Aim at allied vehicles or buildings'
-      if(target.hp>=target.maxHp-.1)return 'Fully repaired'
+      const medic=unit.code==='I6'
+      if(target.team!==unit.team||!serviceable(unit.code,target))return medic?'Aim at allied infantry':'Aim at allied vehicles or buildings'
+      if(!needsCare(unit.code,target))return medic?'Fully healed':'Fully repaired'
       return dist(unit,target)<=def.range+target.r?'':'Out of range'
     }
     if(target.team===unit.team)return 'Friendly'
@@ -720,11 +727,19 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     return cos(bearing-input.heading)>=cos(Math.asin(target.r/distance)+PI/30)?target:null
   }
   function order(list,x,z,target=null,engage=false){
-    const troops=list.filter(u=>mobile(u)&&!u.warp&&u!==target)
+    let troops=list.filter(u=>mobile(u)&&!u.warp&&u!==target)
     if(!troops.length)return 'Select mobile units'
-    if(target&&troops.every(u=>u.code==='I5'&&target.team!==u.team))return 'Engineers cannot attack'
+    if(target&&troops.every(u=>rearSupport(u)&&target.team!==u.team)){
+      if(troops.every(u=>u.code==='I5'))return 'Engineers cannot attack'
+      return troops.every(u=>u.code==='I6')?'Medics cannot attack':'Engineers and medics cannot attack'
+    }
+    if(target&&target.team===troops[0].team){
+      troops=troops.filter(u=>!rearSupport(u)||(u.code==='I6'?needsCare(u.code,target):!infantry(target)))
+      if(!troops.length)return !infantry(target)?'Medics can only heal allied infantry':
+        target.hp>=target.maxHp?'Fully healed':'Select a medic to heal allied infantry'
+    }
     const slots=window.formationSlots(troops,x,z,defs,{halfX,halfZ})
-    const escorted=slots&&troops.some(u=>u.code!=='I5')
+    const escorted=slots&&troops.some(u=>!rearSupport(u))
     const departing=[]
     const id=slots?1+units.reduce((latest,u)=>max(latest,u.march?.id||0),0):0
     troops.forEach((u,i)=>{
@@ -732,12 +747,12 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       u.holdPosition=false
       u.engage=engage
       u.target=target
-      if(target&&target.team!==u.team&&u.code==='I5')u.target=null
+      if(target&&target.team!==u.team&&rearSupport(u))u.target=null
       const slot=slots?.[i]||{x,z}
       const p=u.target||slot
       u.goal={x:clamp(p.x,u.r-halfX,halfX-u.r),z:clamp(p.z,u.r-halfZ,halfZ-u.r)}
       if(slots)u.march={id,x:slot.x-x,z:slot.z-z,focus:!!u.target}
-      if(escorted&&u.code==='I5'&&!u.target)u.march.escort=target?.id||0
+      if(escorted&&rearSupport(u)&&!u.target)u.march.escort=target?.id||0
       departing.push(u)
     })
     if(departing.length>1)routeMarch(departing)
@@ -997,6 +1012,11 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       else hurt(unit,unit.hp+unit.shield+1,source,1)
     }
   }
+  function careAmount(code,player){
+    const base=code==='I6'?defs.I6.healing:code==='B13'?28:code==='I5'?(player.doctrines.includes('fortify')?27.3:21):15
+    return base*(player.tech.fieldcare?1.3:1)
+  }
+  const careInterval=unit=>(unit.code==='I6'?defs.I6.interval:.95)/(1+bonus(unit))
   function repairPriority(ally,strength){
     const missing=ally.maxHp-ally.hp
     const urgency=ally.pressure?.until>sim.time ? .34 : 0
@@ -1016,21 +1036,20 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
         emit('jam',u,u)
       }
     }
-    if(c==='I5'||c==='05F'||c==='B13'){
-      const allies=patient?[patient]:near(true,defs[c].supportRange??defs[c].range).filter(v=>v.hp<v.maxHp-.1&&ready(v)&&v.code[0]!=='I'&&(!v.building||c==='I5'))
+    if(rearSupport(u)||c==='05F'||c==='B13'){
+      const allies=patient?[patient]:near(true,defs[c].supportRange??defs[c].range).filter(v=>needsCare(c,v))
       if(!allies.length)return
-      const player=players[u.team]
-      const strength=c==='B13'?28:c==='I5'?(player.doctrines.includes('fortify')?27.3:21):15
-      const capacity=strength*(player.tech.fieldcare?1.3:1)
+      const capacity=careAmount(c,players[u.team])
       allies.sort((a,b)=>Number(b===u.target)-Number(a===u.target)||
         repairPriority(b,capacity)-repairPriority(a,capacity)||a.id-b.id)
-      for(const v of allies.slice(0,c==='I5'?1:c==='05F'?2:4)){
+      for(const v of allies.slice(0,rearSupport(u)?1:c==='05F'?2:4)){
         const restored=min(v.maxHp-v.hp,capacity)
         v.hp+=restored
+        if(c==='I6'&&!u.moving&&!u.direct)u.angle=atan2(v.z-u.z,v.x-u.x)
         earn(u,restored*.35)
-        emit('repair',u,v)
+        emit(c==='I6'?'heal':'repair',u,v)
       }
-      u.ability=.95/(1+bonus(u))
+      u.ability=careInterval(u)
     }
   }
   const classes={infantry:0,jeep:1,armor:2,air:3,building:4}
@@ -1151,7 +1170,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     if(!ready(v)||v.building&&(v.jammed||players[v.team].power<0))return 0
     const enemy=defs[v.code]
     let threat=(firingBeforeVolley.get(v)??recentlyFired(v))?6:0
-    if(!v.jammed&&['I5','05B','05C','05D','05F','B13'].includes(v.code))threat+=2.5
+    if(!v.jammed&&(rearSupport(v)||['05B','05C','05D','05F','B13'].includes(v.code)))threat+=2.5
     if(!enemy.damage)return threat
     const danger=damageFor(v,u)*(enemy.banks||1)/enemy.interval
     const withinReach=gap+v.r-u.r<=window.unitReach(enemy,players[v.team])
@@ -1207,6 +1226,20 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     return best
   }
   const compatible=(u,v)=>!v.air||matchup[u.code]?.[classes.air]>0
+  function exposedApproach(medic,spot,step=Infinity){
+    const dx=spot.x-medic.x,dz=spot.z-medic.z
+    const length=dx*dx+dz*dz
+    if(!length)return false
+    const end=min(1,step/sqrt(length))
+    return scan(medic,52,1-medic.team,enemy=>{
+      const def=defs[enemy.code]
+      if(!def.damage||!ready(enemy)||enemy.building&&(enemy.jammed||players[enemy.team].power<0))return false
+      const x=enemy.x-medic.x,z=enemy.z-medic.z
+      const along=min(end,(x*dx+z*dz)/length)
+      return along>0&&(x-along*dx)**2+(z-along*dz)**2<(window.unitReach(def,players[enemy.team])+medic.r+1)**2&&
+        visible(enemy,medic.team,false)
+    })
+  }
   function returnFire(u,range,stepAside){
     if(!defs[u.code].damage||u.march)return false
     let source,point,nearest=Infinity,helping=false
@@ -1254,7 +1287,9 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
            dist(u,source)<=range+source.r&&visible(source,u.team,false))u.path=[]
       }
       if(action.ally&&(!ally||ally.hp<=0||dist(u,ally)<=action.reach||
-        (action.protect?!(ally.pressure?.until>sim.time):u.jammed||ally.hp>=ally.maxHp-.1)))u.path=[]
+        (action.protect?!(ally.pressure?.until>sim.time):u.jammed||!needsCare(u.code,ally))))u.path=[]
+      if(u.code==='I6'&&u.path.length&&(exposedApproach(u,u.path[0])||scan(u,range+1,u.team,unit=>
+        unit!==u&&needsCare(u.code,unit)&&dist(u,unit)<=range+unit.r)))u.path=[]
       if(u.path.length&&sim.time<action.until)return
       u.path=[];u.response=null;u.goal=null;u.nextDecision=retarget?0:sim.time+.48
     }
@@ -1265,13 +1300,14 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     const stepAside=(spot,label,ally=0,reach=0,leash=10)=>{
       if(outside(spot.x,spot.z,u.r)||nearSite&&dist(spot,nearSite)>6.1)return false
       if(dist(u.anchor,spot)>leash||dist(spot,u)<.7)return false
-      const obstacles=u.code==='I5'&&ally?blockers().concat(around(u,15,u.team).filter(unit=>
+      const obstacles=rearSupport(u)&&ally?blockers().concat(around(u,15,u.team).filter(unit=>
         unit!==u&&!unit.moving&&!unit.air&&!unit.building&&unit.code[0]!=='I')):blockers()
       const path=u.air?[spot]:window.findRoute(u,spot,u.r,obstacles,false,map.atlas,sim.environment)
       if(!path.length||dist(path[path.length-1],spot)>1.4)return false
       let length=0,prev=u
       for(const node of path){length+=dist(node,prev);prev=node}
       if(length>leash+2||nearSite&&path.some(node=>dist(node,nearSite)>6.1))return false
+      if(u.code==='I6'&&path.some(node=>exposedApproach(u,node)))return false
       u.goal=spot;u.path=path;u.revision=revision
       u.response={label,ally,reach,until:sim.time+length/defs[u.code].speed+1}
       return true
@@ -1280,7 +1316,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(alerted)returnFire(u,range,stepAside)
       return
     }
-    const service=u.code==='I5'||u.code==='05F'
+    const service=rearSupport(u)||u.code==='05F'
     const escort=(u.code==='05B'||u.code==='05D')&&!u.jammed&&(u.fieldTime||u.ability<1)
     const spacing=['I2','I3','03','04'].includes(u.code)
     const patients=[]
@@ -1293,8 +1329,8 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
         if(!canHit(unit))continue
         if(underFire&&unit.id===u.pressure.source)attacker=unit
         if(gap<nearest){nearest=gap;danger=unit}
-      }else if(service&&!u.jammed&&gap<19&&ready(unit)&&unit.hp<unit.maxHp-.1&&!unit.code.startsWith('I')&&(!unit.building||u.code==='I5')){
-        patients.push({unit,gap,priority:repairPriority(unit,u.code==='I5'?21:15)-gap*.012})
+      }else if(service&&!u.jammed&&gap<19&&needsCare(u.code,unit)){
+        patients.push({unit,gap,priority:repairPriority(unit,careAmount(u.code,players[u.team]))-gap*.012})
       }else if(unit.pressure?.until>sim.time){
         if(escort&&(u.code==='05B'||eligible(unit))&&gap+unit.r<wardGap){
           wardGap=gap+unit.r
@@ -1317,7 +1353,8 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       patients.sort((a,b)=>b.priority-a.priority||a.unit.id-b.unit.id)
       for(const {unit:patient} of patients){
         const reach=radius+patient.r,offset=(reach-1)/dist(u,patient)
-        if(stepAside({x:patient.x+(u.x-patient.x)*offset,z:patient.z+(u.z-patient.z)*offset},'Moving to repair',patient.id,reach,12))break
+        const label=u.code==='I6'?'Moving to heal':'Moving to repair'
+        if(stepAside({x:patient.x+(u.x-patient.x)*offset,z:patient.z+(u.z-patient.z)*offset},label,patient.id,reach,12))break
       }
       return
     }
@@ -1385,7 +1422,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     u.moving=!!(input.x||input.z)
     if(!def.turnRate)u.angle=input.heading
     if(u.code==='I4')updateDash(u,dt)
-    if(u.code==='I5'){
+    if(rearSupport(u)){
       if(focus)support(u,focus)
     }else{
       support(u)
@@ -1420,13 +1457,14 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     const range=window.unitReach(d,p)
     let focus=u.target
     if(focus&&focus.team!==u.team&&focus.hp>0&&!visible(focus,u.team))u.target=focus=null
-    const repaired=c==='I5'&&focus?.team===u.team&&focus.hp>=focus.maxHp-.1&&dist(u,focus)<=range+focus.r
+    const repaired=focus&&focus.team===u.team&&(c==='I6'?!needsCare(c,focus):
+      c==='I5'&&focus.hp>=focus.maxHp-.1&&dist(u,focus)<=range+focus.r)
     if(focus&&(focus.hp<=0||repaired)){stop([u]);u.holdPosition=false;focus=null}
     const canHit=v=>compatible(u,v)&&(!world||visible(v,u.team))
     initiative(u,range,canHit)
     if(focus&&!canHit(focus)&&focus.team!==u.team){u.target=focus=null}
     if(c==='I4'&&!u.march)focus=closeOnSniper(u,focus)
-    const hold=focus&&dist(u,focus)<=(focus.team===u.team?(c==='I5'?range:u.r+1):range-.12)+focus.r
+    const hold=focus&&dist(u,focus)<=(focus.team===u.team?(rearSupport(u)?range:u.r+1):range-.12)+focus.r
     if(focus&&!hold){
       u.repath-=dt
       if(u.repath<=0&&(!u.path.length||dist(focus,u.goal)>2)){
@@ -1435,6 +1473,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       }
     }
     u.moving=!hold&&u.path.length>0
+    if(c==='I6'&&u.moving&&u.march?.escort==null&&(focus||u.engage)&&exposedApproach(u,u.path[0],1))u.moving=false
     if(c==='I4')updateDash(u,dt)
     const passive=u.stance==='passive'
     if(!passive&&u.engage&&!u.hunt&&!u.response&&d.damage&&u.moving&&scan(u,range+8,1-u.team,v=>canHit(v)&&distanceSquared(u,v)<=(range+v.r)**2)){
@@ -1529,6 +1568,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     I3:['Infantry at range','Assassins, armor'],
     I4:['Snipers','Rifle squads, APCs'],
     I5:['Vehicle and building repairs','Unarmed, needs an escort'],
+    I6:['Heals wounded allied infantry','Unarmed, needs an escort'],
     '01':['Tanks, APCs, jeeps','Rocketeers, aircraft'],
     '02':['Jeeps, APCs','Heavy tanks, rocketeers'],
     '03':['Buildings, clustered units','Aircraft, fast flanking units'],
@@ -1579,6 +1619,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       rate=outputRate(player,{code:def.producer,faction:group,connected},def)
     }
     return {code,faction:group,strengths,weaknesses,hp:unit?.hp??maxHp,maxHp,shield:unit?.shield??maxShield,maxShield,
+      ...(def.healing?{healing:careAmount(code,player),healInterval:careInterval(model)}:{}),
       cost:def.cost,seconds:def.seconds/rate,damage:attackDamage(model,player),interval:def.damage?def.interval:0,
       range:window.unitReach(def,player),supportRange:def.supportRange,banks:def.damage?(def.banks||1):0,
       speed:live&&!live.building?movementEntry(live).speed:baseSpeed(model),
@@ -1647,15 +1688,18 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     }
     if(!u.path.length){u.march=null;u.moving=false;idleDrive(u)}
   }
-  function screenEngineer(u,speed,dt){
+  function screenSupport(u,speed,dt){
     const attack=u.march.escort
+    const medic=u.code==='I6'
     let lead=null,best=Infinity
     for(const ally of units){
-      if(ally.team!==u.team||ally.code==='I5'||ally.hp<=0||ally.march?.id!==u.march.id)continue
+      if(ally.team!==u.team||rearSupport(ally)||ally.hp<=0||ally.march?.id!==u.march.id)continue
       if(attack&&ally.target?.id!==attack)continue
-      const armor=['01','02','06'].includes(ally.code)
-      const need=ally.code[0]==='I'?0:repairPriority(ally,21)
-      const score=dist(u,ally)+(armor?0:ally.air?24:10)-need*9
+      const preferred=medic?infantry(ally):['01','02','06'].includes(ally.code)
+      const need=medic===infantry(ally)?repairPriority(ally,careAmount(u.code,players[u.team])):0
+      const gap=dist(u,ally)
+      const triage=medic&&need>0&&gap<19?16:0
+      const score=gap+(preferred?0:ally.air?24:10)-need*9-triage
       if(score<best){best=score;lead=ally}
     }
     if(!lead){
@@ -1668,14 +1712,15 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     const angle=atan2(destination.z-lead.z,destination.x-lead.x)
     const fx=cos(angle),fz=sin(angle),dx=lead.x-u.x,dz=lead.z-u.z
     const ahead=dx*fx+dz*fz,across=dx*fz-dz*fx
-    const clearance=lead.r+u.r+.75
+    const clearance=lead.r+u.r+(medic?1.45:.75)
     if(!holding&&(ahead>=clearance||!attack&&dist(u,u.goal)<4))return false
     u.march.waiting=true
     u.moving=false
-    if(ahead>=clearance&&dist(u,lead)<=defs.I5.range+lead.r-.35)return true
+    const standoff=medic&&holding?4.5:clearance
+    if(ahead>=standoff&&dist(u,lead)<=defs[u.code].range+lead.r-.35)return true
     const flank=Math.abs(across)>.1?Math.sign(across):u.id%2?1:-1
     const side=flank*(clearance+.5)
-    const rear=ahead<0&&Math.abs(across)<clearance?-ahead:clearance+1.5
+    const rear=ahead<0&&Math.abs(across)<clearance?-ahead:standoff+1.5
     const spot={x:lead.x-fx*rear-fz*side,z:lead.z-fz*rear+fx*side}
     const gap=dist(u,spot)
     if(gap<.05)return true
@@ -1692,7 +1737,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     for(const u of moves){
       if(u.hp<=0)continue
       if(!u.moving){
-        if(u.march?.escort!=null)screenEngineer(u,terrainSpeed(u),dt)
+        if(u.march?.escort!=null)screenSupport(u,terrainSpeed(u),dt)
         continue
       }
       if(u.direct){moveDirect(u,dt);continue}
@@ -1743,7 +1788,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       }
     }
     for(const entry of speedFactors){
-      if(entry.escortSpeed&&screenEngineer(entry.unit,entry.escortSpeed,dt))continue
+      if(entry.escortSpeed&&screenSupport(entry.unit,entry.escortSpeed,dt))continue
       advance(entry,dt)
     }
     moves.length=speedFactors.length=0
@@ -2044,6 +2089,8 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(troops&&need('I3',2))pool.unshift('I3')
       if(armorThreat&&need('I2',3))pool.unshift('I2')
       if(airThreat&&need('I2',2))pool.unshift('09','I2')
+      const foot=army.filter(unit=>infantry(unit)&&!rearSupport(unit)).length
+      if(need('I6',min(2,Math.floor(foot/3))))pool.unshift('I6')
       if(!has('I5')&&need('I5',1))pool.unshift('I5')
       if(!easy&&elapsed>168&&p.tech.heavy&&need('11',1)&&producer(1,'11')&&!incursion.length)pool.unshift('11')
       if(observed.includes('11')&&need('04',2))pool.unshift('04')
@@ -2075,7 +2122,14 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(unit.task==='relay'&&!unit.moving&&unit.path.length===0&&sim.time>unit.duty)unit.task=''
       if(unit.task==='wave'&&!unit.moving&&!unit.path.length&&!unit.target)unit.task=''
     }
-    const available=field.filter(u=>!u.recovery)
+    const available=field.filter(u=>!u.recovery&&u.code!=='I6')
+    function attachMedic(squad){
+      const patient=squad.find(infantry)
+      if(!patient)return
+      const medic=field.filter(u=>u.code==='I6'&&!u.task&&!u.recovery&&dist(u,patient)<36)
+        .sort((a,b)=>dist(a,patient)-dist(b,patient))[0]
+      if(medic)squad.push(medic)
+    }
     if(incursion.length){
       const threat=incursion.sort((a,b)=>dist(a,home)-dist(b,home))[0]
       const defenders=available.filter(v=>dist(v,home)<40&&(!threat.air||matchup[v.code]?.[classes.air]>0))
@@ -2099,6 +2153,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(site){
         const squad=available.filter(u=>!u.task).sort((a,b)=>dist(a,site)-dist(b,site)).slice(0,easy?2:hard?4:3)
         if(squad.length){
+          attachMedic(squad)
           order(squad,site.x,site.z,null,true)
           const duty=assignmentEnd(squad,28,10)
           for(const unit of squad){unit.task='relay';unit.duty=duty}
@@ -2111,6 +2166,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       const squad=available.filter(v=>!v.task||v.task==='relay'&&sim.time>v.duty)
         .sort((a,b)=>(style==='air'?-1:1)*(Number(a.air)-Number(b.air))).slice(0,min(size,max(0,available.length-reserveCount)))
       if(squad.length>=2){
+        attachMedic(squad)
         const asset=defending?seen.find(v=>operation.targets.includes(v.id)):null
         const strategic=(waveIndex%2||style==='opportunist')&&seen.find(v=>v.code==='B12'||v.code==='B3')
         const last=style==='opportunist'&&Object.values(brain.intel).find(v=>['B3','B12'].includes(v.code)&&Number.isFinite(v.x))

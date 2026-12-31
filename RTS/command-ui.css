@@ -1,6 +1,5 @@
 #hud :is(header,aside,footer){zoom:var(--interface,1)}
 #hud header,#hud footer{max-width:calc((100vw - var(--gutter)*2)/var(--interface,1) - var(--rail))}
-aside:has(#operations:not([hidden])) :is(#tabs,#catalog,#tip){display:none}
 #operations{min-height:0;display:flex;flex:1;flex-direction:column;gap:7px}
 #operations :is(button,select,input){font-size:13px;line-height:1.25;padding:8px 5px}
 #operations :is(button:disabled){cursor:default;color:var(--dim)}

@@ -1,6 +1,6 @@
 # Riftline 3050 for Windows
 
-Download the Windows x64 ZIP from the latest release. Extract the entire folder and open **Riftline 3050.exe**. Keep the Host and resources folders next to the executable. The portable release includes Electron and all 113 models. Skirmish and campaign work offline. Hardware acceleration and WebGL 2 are required.
+Download the Windows x64 ZIP from the latest release. Extract the entire folder and open **Riftline 3050.exe**. Keep the Host and resources folders next to the executable. The portable release includes Electron and the complete model library. Skirmish and campaign work offline. Hardware acceleration and WebGL 2 are required.
 
 - **F11** toggles full screen. Tap **Alt** to see the Game menu.
 - **Ctrl+Shift+H** opens the host manager from the offline game. You can also choose **Multiplayer → Open host manager** or launch **Host/RiftlineHost.exe**.

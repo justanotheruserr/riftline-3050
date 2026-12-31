@@ -49,7 +49,7 @@ window.terrainSurfaces=function(T,theme,ground,stone,grain,roads,width,height,pi
   shader.fragmentShader=`
    varying vec3 edgeData;
    varying vec2 pavement,grid;
-   uniform sampler2D soilColor,soilArm;
+   uniform sampler2D soilColor,soilArm,soilBump,gravelNoise;
    uniform vec2 climate;
    float tileSeed(vec2 cell){return fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));}
   `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -60,29 +60,49 @@ window.terrainSurfaces=function(T,theme,ground,stone,grain,roads,width,height,pi
    float grain=texture2D(soilArm,grid*.63).r-.5;
    float oil=texture2D(soilColor,grid*.092).r-.28;
    float grit=texture2D(soilColor,grid*.35).r;
-   float transition=outside+.37*breakup+.15*grain;
-   if(transition>1.56)discard;
+   float dust=texture2D(gravelNoise,grid*.096).r-.74;
+   vec2 aggregate=texture2D(soilBump,grid*.38).xy*2.-1.;
+   float transition=outside+.52*breakup+.23*grain+.45*dust;
    vec2 joint=grid*.66;
    vec2 inset=abs(fract(joint+.5)-.5);
    float distanceToSeam=min(inset.x,inset.y);
    float aa=clamp(fwidth(distanceToSeam),.003,.095);
    float seam=1.-smoothstep(.0,.008+aa,distanceToSeam);
    float relief=smoothstep(.006,.021,distanceToSeam)*(1.-smoothstep(.018,.034+aa,distanceToSeam));
-   float worn=clamp(.76+breakup*.78+grain*.41+oil,.02,1.33);
-   float panels=.8+.23*tileSeed(floor(joint));
-   vec3 cement=mix(vec3(.135,.128,.115),vec3(.154,.166,.177),climate.y);
-   cement*=panels*(1.-.69*seam+.22*relief)*(.93+oil*.52+breakup*.29+grain*.18);
+   float worn=clamp(.76+breakup*1.3+grain*1.9+oil+dust,.02,1.);
+   float panels=.81+.31*tileSeed(floor(joint));
+   vec3 cement=mix(vec3(.166,.163,.154),vec3(.184,.203,.226),climate.y);
+   float stain=smoothstep(.08,.32,.73*breakup-grit*.24+.17-oil+dust*.52);
+   cement*=panels*(1.-.65*seam+.21*relief)*(.98+oil*.87+breakup*.43+grain*.31+dust*.39);
+   cement*=1.-stain*.29;
    float line=abs(outside-.46);
    float stripe=(1.-smoothstep(.022,.046+aa,line))*clamp(1.-aa*4.,.0,1.);
    float corners=smoothstep(-.48,-.32,min(sides.x,sides.y)+.68);
    float guide=step(.61,fract((grid.x+grid.y)*.74));
-   cement=mix(cement,vec3(.49,.335,.113),stripe*max(guide,corners)*worn*.84);
+   cement=mix(cement,vec3(.55,.35,.092),stripe*max(guide,corners)*worn*.86);
+   float along=sides.x>sides.y?pavement.y:pavement.x;
+   float straight=1.-smoothstep(-.27,-.075,corner-max(sides.x,sides.y));
+   float sideWidth=fwidth(along);
+   float drainEdge=abs(outside-.16);
+   float drain=straight*(1.-smoothstep(.056,.085+aa,drainEdge))*
+     (1.-smoothstep(.4,.44+aa,abs(fract(along*.61+.5)-.5)))*(1.-smoothstep(.045,.126,sideWidth));
+   float vane=smoothstep(.14,.32,abs(fract(along*13.42)-.5))*(1.-smoothstep(.018,.046,sideWidth));
+   float rail=smoothstep(.04,.061,drainEdge);
+   cement=mix(cement,vec3(.024,.029,.03)+vec3(.108,.116,.12)*max(rail,vane),drain);
+   float curb=1.-smoothstep(.043,.068+aa,abs(outside-.667));
+   float bevel=1.-smoothstep(.009,.021+aa,abs(outside-.725));
+   cement*=1.+.26*curb-.52*bevel;
    vec3 sill=mix(vec3(.14,.105,.074),vec3(.28,.23,.18),climate.x);
    sill=mix(sill,vec3(.235,.237,.244),climate.y)*clamp(grit*2.85+grain*.83,.36,1.76);
-   float shoulder=smoothstep(.6,.82,transition);
-   vec3 slab=mix(cement,sill,shoulder)*(.64+.36*smoothstep(-.16,.54,outside));
-   diffuseColor=vec4(slab,(1.-smoothstep(.81,1.56,transition))*.97);
-  `).replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(.84+.12*grain+.37*oil+.08*shoulder,.46,.98);')
+   float shoulder=smoothstep(.665,.824,mix(transition,outside,.74));
+   vec3 slab=mix(cement,sill,shoulder)*(.48+.52*smoothstep(-.13,.53,outside));
+   if(transition>1.61)discard;
+   diffuseColor=vec4(slab,(1.-smoothstep(.86,1.61,transition))*.98);
+  `).replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(.84+.12*grain+.37*oil+.08*shoulder-.26*drain-.31*stain,.34,.98);')
+    .replace('#include <normal_fragment_maps>',`
+      vec3 chip=mat3(viewMatrix)*vec3(aggregate.x,0.,aggregate.y)*(.28+.43*shoulder);
+      normal=normalize(normal+chip-normal*dot(normal,chip));
+    `)
  }
  bind('field',theme)
  function forestFloor(){
@@ -246,14 +266,15 @@ window.terrainSurfaces=function(T,theme,ground,stone,grain,roads,width,height,pi
       float coarse=texture2D(gravelNoise,localBed*.018).g-.77;
       float fine=texture2D(gravelNoise,localBed*.15).g-.77;
       #ifdef ATLAS_MASK
-      float tide=paths.g+fold.b*.18+patchwork.g*.29+coarse*.39+fine*.18+silt.r*.08;
-      float wet=smoothstep(.386,.568,tide)*smoothstep(.02,.27,paths.g);
+      float tide=paths.g+fold.b*.21+patchwork.g*.31+coarse*.39+fine*.21+silt.r*.14;
+      float wet=smoothstep(.391,.538,tide)*smoothstep(.02,.27,paths.g);
+      float ford=0.;
       float canopy=(1.-smoothstep(.016,.086,chart.r))*smoothstep(.004,.049,chart.g-chart.r);
       #else
-      float tide=paths.b+patchwork.a*.129+coarse*.24+fine*.13+fold.r*.085+silt.g*.052;
-      float channel=grass*smoothstep(.04,.35,paths.b);
-      float wet=desert*smoothstep(-.033,.031,chart.g-chart.r)
-        +channel*smoothstep(.596,.677,tide)*(1.-.68*smoothstep(.16,.76,road));
+      float tide=paths.b+patchwork.a*.143+coarse*.31+fine*.21+fold.r*.13+silt.g*.086;
+      float channel=(grass+desert)*smoothstep(.16,.45,paths.b);
+      float ford=grass*smoothstep(.025,.79,road);
+      float wet=channel*smoothstep(.56,.647,tide);
       float canopy=smoothstep(.1,.74,paths.g+.42*fold.b+.31*patchwork.g)*smoothstep(0.,.16,paths.g);
       #endif
       vec2 stretch=localBed+basin.ba*1.88+fold.rg*.52+patchwork.ab*.078;
@@ -301,13 +322,14 @@ window.terrainSurfaces=function(T,theme,ground,stone,grain,roads,width,height,pi
       meadow=mix(vec3(tone),meadow,.41-grass*.31);
       meadow*=1.+(arm.r-.54-desert*.31)*.81;
       #ifdef USE_TURF
-        vec2 turfUV=stretch*.321;
+        vec2 turfUV=stretch*.252;
         vec3 bladeColor=texture2D(turfColor,turfUV).rgb;
         vec2 thatch=texture2D(turfArm,turfUV).rg;
         vec2 stalks=unbias(texture2D(turfBump,turfUV).rg);
         float fibers=clamp(luminanceOf(bladeColor)/.126,.43,1.73);
-        meadow=mix(vec3(1.),meadow,.75)*mix(1.,fibers,.73)*(.49+thatch.r*.61);
-        bumps=.68*bumps+.69*stalks;
+        float mats=smoothstep(-.26,.31,fold.r+.73*patchwork.g+silt.a*.37);
+        meadow=mix(vec3(1.),meadow,.68)*mix(1.,fibers,.58+.37*mats)*(.43+thatch.r*.75);
+        bumps=.84*bumps+(.61+.46*mats)*stalks;
         arm.g=mix(arm.g,thatch.g,.55);
       #endif
       vec3 mud=dirt/vec3(.313,.182,.093);
@@ -330,27 +352,33 @@ window.terrainSurfaces=function(T,theme,ground,stone,grain,roads,width,height,pi
       land=mix(land,vec3(.111,.092,.059)*clamp(mud,.31,1.82),.78*shallows);
       land*=1.-.27*shallows-.29*rut+.15*ridge;
       #endif
-      float dry=basin.r+.66*fold.g+.39*patchwork.b+soilBreak*.5;
+      vec2 sweep=vec2(.87,.493);
+      vec2 crossWind=vec2(dot(localBed,sweep),dot(localBed,vec2(-sweep.y,sweep.x)));
+      vec2 swale=crossWind*vec2(.021,.129)+basin.bg*.92+fold.ga*.23;
+      vec4 driftField=scatter(swale+patchwork.br*.041);
+      vec4 furze=scatter(swale*3.98+patchwork.br*.36+silt.ag*.083);
+      float dry=basin.r*.64+.41*fold.g+.27*patchwork.b+soilBreak*.55+driftField.r*.79+furze.g*.29;
       float pasture=grass*(1.-blend);
       float grassland=smoothstep(-.27,.48,dry);
-      vec3 age=mix(vec3(.59,.83,.69),vec3(1.21,1.04,.77),grassland);
+      vec3 age=mix(vec3(.57,.84,.61),vec3(1.13,1.01,.61),grassland);
       land*=mix(vec3(1.),age,pasture);
       float hay=smoothstep(.23,.55,dry)*pasture;
-      land=mix(land,vec3(.19,.142,.059)*clamp(meadow,.32,1.94),.48*hay);
-      float exposed=smoothstep(.35,.6,fold.a+.58*patchwork.g+silt.b*.33+soilBreak);
-      land=mix(land,vec3(.12,.087,.054)*mud,pasture*exposed*.64);
-      float localLight=basin.g*.28+fold.r*.235+patchwork.r*.17+coarse*.38+fine*.24;
+      land=mix(land,vec3(.237,.178,.067)*clamp(meadow,.32,1.94),.68*hay);
+      float exposed=smoothstep(.34,.56,driftField.a*.78+furze.a*.45+fold.a*.43+.55*patchwork.g+silt.b*.41+soilBreak);
+      land=mix(land,vec3(.133,.093,.053)*mud,pasture*exposed*.84);
+      float localLight=basin.g*.19+fold.r*.16+patchwork.r*.14+coarse*.28+fine*.21+driftField.g*.33+furze.b*.17;
       land*=clamp(1.+localLight*(1.-.57*snow),.54,1.43);
       #ifndef ATLAS_MASK
       vec3 litter=mix(vec3(.042,.051,.018),vec3(.124,.084,.041),smoothstep(-.34,.38,fold.r+patchwork.g*.51));
       vec3 duff=mix(mud,meadow,smoothstep(-.14,.43,patchwork.b+fold.a*.6+silt.a*.4));
       land=mix(land,litter*clamp(duff,.31,1.85),canopy*(.81*grass+.23*snow)*(1.-lane));
-      float bank=smoothstep(.26,.59,tide)*channel;
+      float bank=smoothstep(.21,.54,tide)*channel;
       vec3 shingle=mix(vec3(.087,.073,.051),vec3(.195,.172,.119),smoothstep(-.36,.22,silt.a+patchwork.a));
+      shingle=mix(shingle,vec3(.32,.215,.115),desert*.75);
       land=mix(land,shingle*clamp(mud,.33,1.88),bank*(1.-lane*.51));
       float verge=grass*(1.-bank)*smoothstep(.04,.28,paths.b);
       land*=mix(vec3(1.),vec3(.52,.78,.68),verge);
-      land*=1.-.42*smoothstep(.49,.64,tide)*channel;
+      land*=1.-.43*smoothstep(.42,.61,tide)*channel;
       blend=max(blend,bank);
       #endif
       #ifdef USE_TURF
@@ -370,53 +398,72 @@ window.terrainSurfaces=function(T,theme,ground,stone,grain,roads,width,height,pi
       vec2 windAxis=vec2(.57,.822);
       float drift=dot(localBed,windAxis)+basin.a*4.+fold.g*1.13+patchwork.b*.095;
       float form=drift*(snow*4.6+desert*13.1);
-      float windward=(desert+snow)*(1.-blend)*smoothstep(-.3,.38,basin.b+fold.r*.72+patchwork.g*.34);
+      float windward=(desert+snow)*(1.-blend)*smoothstep(-.41,.25,basin.b+fold.r*.72+patchwork.g*.34);
       windward*=1.-smoothstep(.045,.205,footprintSize);
       float fluting=sin(form)+.33*sin(2.*form+.8);
-      land*=1.+windward*fluting*(.044*desert+.019*snow);
-      land=mix(land,vec3(.51,.54,.58)*(.91+fine*.32+patchwork.b*.14),.44*windward*snow);
+      float lee=smoothstep(-.09,.34,driftField.b+.36*furze.b+.22*fold.g+.16*silt.b);
+      float driftCover=(1.-blend)*lee*(1.-wet);
+      float crust=driftCover*snow;
+      land=mix(land,vec3(.48,.292,.143)*(.98+fine*.33+patchwork.b*.17+coarse*.29),desert*driftCover*.64);
+      land=mix(land,vec3(.583,.644,.719)*(.97+fine*.21+patchwork.b*.1),.67*crust);
+      land*=1.+windward*fluting*(.074*desert+.028*snow);
       vec2 slope=mix(bumps*(grass*1.14+desert*.71+snow*.84),grit*.83,blend);
-      slope+=windAxis*windward*(cos(form)+.62*cos(2.*form+.8))*(.094*desert+.056*snow);
+      slope*=1.-.52*driftCover*(snow+desert);
+      slope+=windAxis*windward*(cos(form)+.62*cos(2.*form+.8))*(.14*desert+.084*snow);
       #ifdef ROAD_FIELD
       vec2 axisX=dFdx(localBed),axisY=dFdy(localBed);
       float area=axisX.x*axisY.y-axisY.x*axisX.y;
-      float raised=.011*ridge-.039*rut;
+      float raised=.016*ridge-.044*rut;
+      raised+=.054*driftField.g+.032*furze.b+.024*patchwork.r+.008*silt.b+
+              (.105*desert+.073*snow)*smoothstep(-.2,.36,driftField.b+fold.g*.19);
       vec2 delta=vec2(dFdx(raised),dFdy(raised));
       vec2 furrow=vec2(dot(delta,vec2(axisY.y,-axisX.y)),dot(delta,vec2(-axisY.x,axisX.x)));
       slope-=clamp(furrow*sign(area)/max(.000001,abs(area)),-.28,.28);
       #endif
-      groundRoughness=clamp(mix(arm.g,stones.g,blend)-.19*rut,.42,.98);
+      float compacted=clamp(lane*.38+rut*.76,0.,1.);
+      float dampSoil=compacted*smoothstep(-.13,.32,driftField.a+patchwork.g*.55+silt.g*.32);
+      groundRoughness=clamp(mix(arm.g,stones.g,blend)-.19*rut-.35*dampSoil*(1.-desert),.33,.98);
+      land*=1.-dampSoil*(.23*grass+.13*snow+.088*desert);
       surfaceSlope=slope;
       diffuseColor.rgb=max(vec3(.002),land);
       if(wet>.001){
-        vec2 pool=localBed+fold.rg*.36+basin.ab*.71;
-        vec2 waveA=scatter(pool*vec2(.9,5.7)+vec2(.14,.81)*waveTime).rg;
-        vec2 waveB=scatter(rotateDetail(pool)*vec2(2.8,11.6)-vec2(.61,1.03)*waveTime).rg;
-        vec2 waveC=scatter(pool*vec2(4.8,19.)+vec2(.35,1.74)*waveTime).ba;
-        vec2 ripples=waveA*.61+waveB*(1.-smoothstep(.045,.24,footprintSize))+
-                     waveC*.52*(1.-smoothstep(.023,.096,footprintSize));
-        vec2 flow=ripples*vec2(.083,.147);
+        #ifdef ATLAS_MASK
+        float depth=smoothstep(.445,1.06,tide);
+        vec3 deepColor=mix(vec3(.009,.043,.043),chart*vec3(.42,.73,.83),.5);
+        #else
+        float depth=smoothstep(.575,1.035,tide)*(1.-ford*.89);
+        vec3 deepColor=mix(vec3(.008,.046,.047),vec3(.012,.093,.078),desert);
+        #endif
+        vec2 pool=localBed+fold.rg*.55+basin.ab*1.34;
+        float current=waveTime*(.43+.69*ford-.24*desert);
+        vec2 waveA=scatter(pool*vec2(.73,3.74)+vec2(.14,.91)*current).rg;
+        vec2 waveB=scatter(rotateDetail(pool)*vec2(2.8,10.6)+vec2(-.61,1.38)*current+waveA*.81).rg;
+        vec2 waveC=scatter(pool*vec2(4.8,19.)+vec2(.35,2.31)*current+waveB*.72).ba;
+        float smallWaves=1.-smoothstep(.034,.19,footprintSize);
+        vec2 ripples=waveA*.71+waveB*(.35+.65*smallWaves)+waveC*.71*(1.-smoothstep(.023,.096,footprintSize));
+        vec2 flow=ripples*vec2(.11,.18)*(.93+.41*ford);
         vec3 skyNormal=mat3(viewMatrix)*normalize(vec3(flow.x,1.,-flow.y));
         vec3 viewDir=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
         float facing=clamp(dot(skyNormal,viewDir),0.,1.);
-        float fresnel=.03+.79*pow(1.-facing,3.);
-        #ifdef ATLAS_MASK
-        float depth=smoothstep(.44,.99,tide);
-        vec3 poolColor=mix(vec3(.095,.139,.097)*clamp(mud,.51,1.44),chart*vec3(.63,.86,.87),depth);
-        #else
-        float depth=grass*smoothstep(.62,.98,tide)*(1.-lane*.75)+desert;
-        vec3 poolColor=mix(vec3(.117,.143,.091)*clamp(mud,.5,1.53),vec3(.012,.060,.058),depth);
-        poolColor=mix(poolColor,chart,desert*.43);
-        #endif
-        vec3 skyColor=mix(vec3(.33,.43,.53),vec3(.72,.82,.87),smoothstep(.35,.98,1.-facing));
-        float glint=smoothstep(.46,.82,waveB.x-.61*waveC.y+.53*waveA.g)*(1.-smoothstep(.045,.14,footprintSize));
-        poolColor*=1.+fold.g*.31+patchwork.b*.14+coarse*.25+waveA.x*.17;
-        float eddy=1.-smoothstep(.02,.32,abs(depth-.42));
-        poolColor+=vec3(.021,.036,.032)*eddy*smoothstep(-.25,.41,waveA.g+waveB.r);
-        poolColor=mix(poolColor,skyColor,fresnel)+glint*vec3(.044,.054,.056);
+        float fresnel=.027+.81*pow(1.-facing,3.6);
+        vec3 bedColor=mix(vec3(.136,.108,.063),vec3(.223,.164,.093),desert)*clamp(mud,.39,1.61);
+        bedColor=mix(bedColor,land*1.38,ford*.86);
+        vec3 transmittance=exp(-depth*vec3(4.6,2.4,2.1));
+        vec3 poolColor=mix(deepColor,bedColor,transmittance);
+        poolColor*=1.+fold.g*.46+patchwork.b*.22+coarse*.24+waveA.x*.31+waveB.r*.22*smallWaves;
+        poolColor+=vec3(.002,.033,.029)*4.*depth*(1.-depth);
+        vec2 reflected=pool*.091+ripples*.32-waveTime*vec2(.023,.006);
+        float cloud=smoothstep(-.04,.41,scatter(reflected).r+.41*scatter(reflected*2.73).g);
+        vec3 skyColor=mix(vec3(.165,.32,.47),vec3(.73,.82,.87),cloud);
+        poolColor=mix(poolColor,skyColor,fresnel);
+        float shoal=1.-smoothstep(.015,.37,depth);
+        float lace=abs(waveA.g+.38*waveB.r+.21*waveC.y);
+        float foam=(1.-smoothstep(.016,.083,lace))*smoothstep(.18,.47,waveB.g+waveC.r*.58+silt.b*.41);
+        float glint=smoothstep(.55,.88,waveB.x-.64*waveC.y+.57*waveA.g);
+        poolColor+=vec3(.31,.39,.36)*(foam*shoal*(.55+.45*ford)+glint*.21)*smallWaves;
         diffuseColor.rgb=mix(diffuseColor.rgb,poolColor,wet);
-        surfaceSlope=mix(slope,flow,wet);
-        groundRoughness=mix(groundRoughness,.34-.085*depth+.053*waveA.y,wet);
+        surfaceSlope=mix(slope,flow+grit*shoal*.16,wet);
+        groundRoughness=mix(groundRoughness,.32-.105*depth+.05*waveA.y,wet);
       }
       #ifdef ATLAS_MASK
       if(paths.b>.05){

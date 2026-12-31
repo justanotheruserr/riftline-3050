@@ -11,7 +11,7 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Version 1.0.4** keeps multiplayer protocol 8 from 1.0.3. For both players to see the new terrain and cleared paths through forests, finish your match, update both clients and restart the host from the new release. Create a new room and share a fresh invite. If a browser tab still shows the previous version, reload it before joining.
+**Version 1.0.5 requires multiplayer protocol 9** so both players see the same Medic orders and healing. Finish your current match, update both players to v1.0.5 and restart the host with the new release. Create a new room and share a fresh invite. Reload any browser tabs still running the previous version before joining.
 
 ## Co-op
 

@@ -45,6 +45,14 @@ window.drawVitals=function(c,u,q,scale,sel,col){
    for(let i=1;i<cells;i++)c.fillRect(x+i*pitch-1,y+height+1,1,track)
   }
  }
+ if(u.code==='I6'&&!u.team&&(!compact||sel)){
+  const left=x+width+3,top=y+floor(height/2)-4
+  c.fillStyle='#072e26'
+  c.fillRect(left-1,top-1,11,11)
+  c.fillStyle='#72ffbd'
+  c.fillRect(left+3,top,3,9)
+  c.fillRect(left,top+3,9,3)
+ }
  if(u.rank>0&&!u.team&&(!compact||sel)){
   const left=x-9,baseline=y+Math.floor(height/2)+2*(u.rank-1)
   c.lineJoin='round'

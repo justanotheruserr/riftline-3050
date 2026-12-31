@@ -282,9 +282,30 @@ header span:before{font-size:11px;color:#b5c9cf}
 #pause svg{stroke-width:4;width:16px;color:var(--lime)}
 #forces{color:var(--cyan)}
 #hud aside{
- background:linear-gradient(165deg,#132a32,#0e1d24 39%,#09141a);
- border-color:#4e626c;padding-inline:11px;
+ pointer-events:none;padding:7px;gap:6px;background:transparent;border:0;box-shadow:none;
 }
+#hud aside>div,#hud aside>section{
+ pointer-events:auto;display:flex;flex-direction:column;gap:7px;min-width:0;
+ background:linear-gradient(155deg,#152d36fa,#0a171efc 82%);border:1px solid #53717d;
+ border-radius:6px;padding:8px;box-shadow:0 4px 15px #03121b55;
+}
+#commandDock,#commandTray{flex:none}
+#commandDock #sectorRow{margin:0}
+#commandTray{margin-top:auto}
+#hud #catalogDrawer,#hud #operations{flex:1;min-height:0}
+#catalogTitle{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#catalogHeading{display:flex;align-items:center;gap:9px;flex:1;margin:0;color:#eff7fa;font:600 13px var(--mono);letter-spacing:1px;text-transform:uppercase}
+#catalogHeading:after{content:'';height:1px;flex:1;background:#395765}
+#closeCatalog{padding:3px 6px;background:#203742;border-color:#46616a}
+#closeCatalog:hover{background:#305260;border-color:#86d4e3}
+#queueStatus{
+ display:flex;align-items:center;gap:8px;position:relative;overflow:hidden;font-size:12px;padding:6px 8px 8px;
+ color:white;background:#152e3a;border-color:#375662;line-height:1.3;
+}
+#queueStatus:hover{background:#254550;border-color:#75b3c1}
+#queueStatus span{flex:1;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
+#queueStatus b,#queueStatus small{color:var(--cyan);font:600 11px var(--mono);letter-spacing:0}
+#queueStatus:after{content:'';position:absolute;bottom:0;left:0;width:var(--progress);height:2px;background:var(--cyan)}
 #mini{width:min(100%,36vh);outline-color:#637e89}
 #warAssets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:none;gap:5px}
 #warAssets>div{display:flex;align-items:center;gap:6px;grid-column:1/-1}
@@ -310,11 +331,14 @@ header span:before{font-size:11px;color:#b5c9cf}
 #tabs button{font-size:13px;gap:5px}
 #tabs button:last-child{flex:1.24}
 #producers{gap:3px}
-#producers button{padding:5px 1px;font-size:12px;background-color:#182c34;border-color:#304a55}
+#producers button{padding:6px 1px;font-size:12px;background-color:#182c34;border-color:#304a55}
+#producers [data-category=production],#producers [data-producer=B10]{flex:1.22}
 #producers button:hover{background-color:#254154;color:var(--cyan);border-color:#6593a4}
 #producers button.active{background-color:#233d2d;color:var(--lime);border-color:#98c56f}
-aside:has(#operations:not([hidden])) #producers{display:none}
 #catalog{gap:6px}
+#catalog:not([data-tab=tech]){grid-template-columns:repeat(2,minmax(0,1fr))}
+#catalog:not([data-tab=tech]) h4{display:flex;align-items:center;gap:8px;color:var(--cyan);font-size:11px;letter-spacing:.7px}
+#catalog:not([data-tab=tech]) h4:after{content:'';height:1px;background:#36505a;flex:1}
 #catalog button{
  align-items:center;text-align:center;overflow-wrap:normal;border-color:#3b535e;
  background:radial-gradient(110% 94% at 50% -10%,#40596395,transparent),#13252e;
@@ -346,9 +370,12 @@ aside:has(#operations:not([hidden])) #producers{display:none}
 }
 #catalog[data-tab=tech] h4{
  grid-column:auto;font:600 12px 'Segoe UI',Arial,sans-serif;text-align:center;color:#c6d8df;
- letter-spacing:0;text-transform:none;margin:0;
+ letter-spacing:0;text-transform:none;margin:0;position:sticky;top:0;z-index:1;
+ padding:4px 0 5px;background:#162f39;border-bottom:2px solid #62c6d3;
 }
-#catalog button.tech{position:relative;justify-content:space-evenly;min-height:0;padding:4px 2px 5px;font-size:12px;line-height:1.14}
+#catalog[data-tab=tech] h4:nth-child(2){border-color:#f2bb74}
+#catalog[data-tab=tech] h4:nth-child(3){border-color:#b1d977}
+#catalog button.tech{position:relative;justify-content:space-evenly;min-height:0;padding:4px 2px 5px;font-size:12px;line-height:1.14;scroll-margin-top:30px}
 #catalog button.tech b{
  display:flex;gap:6px;align-items:center;justify-content:center;margin:0;
  font:600 11px var(--mono);color:var(--cyan);
@@ -365,6 +392,13 @@ aside:has(#operations:not([hidden])) #producers{display:none}
 #tip b{color:var(--cyan)}
 #tip strong{display:inline-block;margin-top:2px;color:#ffcc8a;font-weight:600}
 #tip strong.done{color:var(--lime)}
+#catalog:not([data-tab=tech])+#tip{
+ height:25px;padding:4px 1px 0;text-align:center;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#a3bdc6;background:none;
+}
+#catalog:not([data-tab=tech])+#tip strong{display:inline;margin:0}
+#catalog:not([data-tab=tech])+#tip:not(:has(strong)):before{content:'↓';margin-right:7px;color:var(--cyan)}
+#catalog[data-tab=tech]+#tip{max-height:89px}
 #hud footer{padding:9px 9px 9px 14px;gap:13px}
 #selectedModel{
  display:block;width:85px;height:52px;object-fit:contain;flex:none;
@@ -387,14 +421,21 @@ aside:has(#operations:not([hidden])) #producers{display:none}
 #fieldStatus{bottom:calc(100px * var(--interface,1))}
 #mapKey{bottom:calc(132px * var(--interface,1))}
 #mode{bottom:calc(106px * var(--interface,1))}
-@media(min-width:1050px){
- #catalog:not([data-tab=tech]){grid-template-columns:repeat(3,minmax(0,1fr))}
- #catalog:not([data-tab=tech]) button{font-size:12px;padding:4px 3px 6px}
- #catalog[data-tab=build]{grid-template-rows:repeat(4,minmax(73px,1fr))}
- #catalog[data-tab=build] button img{height:clamp(29px,4.9vh,55px);margin-bottom:2px;min-height:24px}
- #catalog[data-tab=build] button{justify-content:space-evenly}
- #catalog[data-tab=build] button span{margin:0}
- #catalog[data-tab=train] button img{height:clamp(40px,6vh,65px)}
+@media(min-width:1011px){
+ #catalog:not([data-tab=tech]) button{
+  display:grid;grid-template-columns:39% minmax(0,1fr);grid-template-rows:auto auto;
+  gap:2px 4px;align-content:center;align-items:center;justify-items:start;text-align:left;
+  padding:5px;min-height:clamp(58px,7vh,74px);font-size:12px;line-height:1.19;
+ }
+ #catalog:not([data-tab=tech]) button img{grid-row:1/3;height:45px;margin:0}
+ #catalog:not([data-tab=tech]) button span{padding:0;margin:0;font-size:11px}
+ #catalog:not([data-tab=tech]) button.lock:before{left:4px;top:4px;width:10px;height:10px}
+ #catalog:not([data-tab=tech]) button em{left:2px;right:auto;font-size:10px}
+}
+@media(min-width:711px) and (max-width:1010px){
+ #producers{display:grid;grid-template-columns:repeat(2,1fr)}
+ #catalog:not([data-tab=tech]) button{font-size:12px;padding:3px}
+ #catalog:not([data-tab=tech]) button img{height:38px}
 }
 @media(max-height:850px){
  #tip{font-size:12px;line-height:1.26;height:78px;padding:6px}
@@ -449,8 +490,12 @@ aside:has(#operations:not([hidden])) #producers{display:none}
 }
 @media(max-width:710px){
  #hud aside{padding-inline:6px}
- #catalog[data-tab=tech] h4{display:none}
- #catalog[data-tab=tech]{grid-template-rows:repeat(5,minmax(93px,auto))}
+ #catalog[data-tab=tech] h4{font-size:9px;overflow-wrap:anywhere}
+ #catalog[data-tab=tech]{grid-template-rows:max-content repeat(5,minmax(93px,auto))}
+ #catalog:not([data-tab=tech]){grid-template-columns:minmax(0,1fr)}
+ #hud aside>div,#hud aside>section{padding:4px}
+ #queueStatus{gap:4px;padding-inline:3px}
+ #catalogHeading{font-size:11px}
  #warAssets svg{display:none}
  #warAssets b{font-size:10px;letter-spacing:0}
  #warAssets #warp{padding:2px 3px}
@@ -461,6 +506,28 @@ aside:has(#operations:not([hidden])) #producers{display:none}
  #tabs button{font-size:11px}
  #pause svg{display:none}
  #mode,#fieldStatus{bottom:177px}
+}
+@media(max-height:750px){
+ #hud aside{padding:4px;gap:4px}
+ #hud aside>div,#hud aside>section{padding:6px;gap:5px}
+ #commandDock #mini{width:min(100%,30vh)}
+ #tabs button{padding:6px 1px}
+ #tip{height:60px}
+ #producers button{padding-block:4px}
+}
+@media(max-height:625px){
+ #commandDock #mini{width:min(100%,24vh)}
+ #hud aside>div,#hud aside>section{padding:4px;gap:4px}
+ #warAssets button{padding-block:4px}
+ #tip{height:49px;font-size:11px;padding:4px}
+ #queueStatus{padding-block:3px 5px}
+ #catalog:not([data-tab=tech]) button{min-height:49px}
+}
+@media(max-height:520px){
+ #commandDock #sectorRow:not(:has(select:not([hidden]))),#catalogDrawer:not(:has(.tech)) #tip{display:none}
+ #commandDock #mini{width:min(100%,20vh)}
+ #hud aside{overflow:auto}
+ #hud #catalogDrawer,#hud #operations{min-height:175px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .reduce-motion *{transition:none!important}

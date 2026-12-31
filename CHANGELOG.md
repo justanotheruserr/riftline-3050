@@ -1,3 +1,13 @@
+# Riftline 3050 · 1.0.5
+December 31, 2026
+
+- Build starts closed and hides when you choose a structure or return to the field. Filter buildings by Economy, Production, Support or Defense. The minimap, active queue and war assets remain accessible. Click the queue to select its production building.
+- Sky dreadnoughts now accelerate through a portal during Warp Drive. A blue outline traces the ship before the solid hull emerges at the destination. Charge, recovery and cooldown times stay the same.
+- All five factions can train a Medic at the Barracks for 170 credits. Medics stay behind the squad and prioritize wounded allied infantry, including a co-op partner’s soldiers. Right-click a wounded soldier to prioritize treatment or use the scanner in Pilot mode.
+- Medics gain experience from healing. Field service increases their healing by 30%. Engineers still handle vehicle repairs.
+- Shallow crossings have gravel and reeds. Trees have more detailed branches and foliage, buildings have new rooftop and landing pad details, and units have updated glass, fabric and shadows.
+- Multiplayer requires protocol 9. Update both players and restart the host with v1.0.5 before creating a new room.
+
 # Riftline 3050 · 1.0.4
 December 31, 2026
 
