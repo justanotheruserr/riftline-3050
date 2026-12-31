@@ -153,7 +153,7 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:5,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:6,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}
@@ -363,9 +363,12 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   if(op==='cancel')return queued(room,code,team,producer)?sim.cancel(code,team,producer):'Nothing queued'
   if(op==='build')return sim.build(code,x,z,team,commander)
   if(op==='strike')return sim.strike(x,z,team)
+  if(op==='citadel')return sim.citadel(x,z,team)
   if(op==='doctrine')return sim.chooseDoctrine(code,team)
   if(op==='orders')return sim.orders(cmd,team,commander)
   const units=sim.units.filter(u=>u.team===team&&cmd.ids.includes(u.id))
+  if(op==='warp')return sim.warp(units,x,z,team)
+  if(op==='direct')return sim.direct(units[0],cmd.input,team,commander,room.solo)
   if(op==='stop')return sim.stop(units)
   if(op==='rally'){
    for(const u of units)if(u.building)u.rally={x,z}
@@ -390,6 +393,15 @@ function setupNetwork({launch,log,options,paused=()=>false}){
    }
    if(active!==room||room.view.winner!=null)return 'Match closed'
    if(cmd.ids&&(!cmd.ids.length||cmd.ids.length>128))return 'Select units'
+   if(cmd.op==='direct'){
+    const last=room.pending.at(-1)
+    const preserveTap=last?.input?.fire&&last.input.target&&cmd.input&&
+     (!cmd.input.fire||cmd.input.target!==last.input.target)
+    if(last?.op==='direct'&&last.ids[0]===cmd.ids[0]&&!preserveTap){
+     room.pending[room.pending.length-1]=cmd
+     return ''
+    }
+   }
    if(room.pending.length>=64)return 'Waiting for connection'
    const serialized=JSON.stringify(cmd)
    if(serialized.length>21500)return 'Order too large'
@@ -403,13 +415,18 @@ function setupNetwork({launch,log,options,paused=()=>false}){
   }
   const ids=group=>group.filter(u=>!u.team&&u.hp>0).map(u=>u.id)
   const native=u=>sim.units.find(v=>v.id===u.id)
+  const ships=group=>group.filter(unit=>!unit.team&&unit.code==='11').map(native)
   const view=room.view={
    defs:sim.defs,research:sim.research,events:[],stats:sim.statsByTeam[team],players:[sim.players[team],sim.players[1-team]],
    statsByTeam:[sim.statsByTeam[team],sim.statsByTeam[1-team]],history:sim.history,localTeam:team,netStatus:room.netStatus,
    difficulty,commander,rules:{...sim.rules,atlas:room.rules.atlas,mode:room.rules.mode,
     allies:room.rules.allies,factions:[room.sides[room.seat],room.rules.factions[1-team]]},
-   visible:(u,viewer=0)=>{const unit=native(u);return !!unit&&sim.visible(unit,team^viewer)},
+   visible:(u,viewer=0,includeObjectives=true)=>{const unit=native(u);return !!unit&&sim.visible(unit,team^viewer,includeObjectives)},
    sight:u=>{const unit=native(u);return unit?sim.sight(unit):0},
+   unitInfo(code,faction,u=null){
+    const unit=u&&native(u)
+    return u&&!unit?null:sim.unitInfo(code,faction||room.sides[room.seat],unit,team)
+   },
    cover:sim.cover,
    exitPoint:u=>sim.exitPoint(native(u)),
    contacts:(viewer=0)=>sim.contacts(team^viewer),
@@ -430,12 +447,26 @@ function setupNetwork({launch,log,options,paused=()=>false}){
    cancel:(code,owner=commander)=>queued(room,code,team,owner)?queue({op:'cancel',code,...room.coop?{commander:owner}:{}}):'Nothing queued',
    build:(code,x,z)=>sim.checkBuild(code,x,z,team,commander)||queue({op:'build',code,x,z}),
    strike:(x,z)=>queue({op:'strike',x,z}),
+   canCitadel:(x,z)=>sim.canCitadel(x,z,team),
+   citadel:(x,z)=>sim.canCitadel(x,z,team)||queue({op:'citadel',x,z}),
+   canWarp:(group,x,z)=>sim.canWarp(ships(group),x,z,team),
+   warpPoints:(group,x,z)=>sim.warpPoints(ships(group),x,z,team),
+   canDirect:unit=>sim.canDirect(unit&&native(unit),team,commander,room.solo),
+   directTarget:(unit,target)=>sim.directTarget(unit&&native(unit),target&&native(target),team,commander,room.solo),
+   direct(unit,input){
+    const error=view.canDirect(unit)
+    if(error)return error
+    const controls=input===null?null:sim.directInput(input)
+    if(input!==null&&!controls)return 'Invalid pilot controls'
+    return queue({op:'direct',ids:[unit.id],input:controls})
+   },
+   warp:(group,x,z)=>sim.canWarp(ships(group),x,z,team)||queue({op:'warp',ids:ids(group.filter(unit=>unit.code==='11')),x,z}),
    order:(group,x,z,target,advance=false)=>group.some(u=>!u.building)?queue({op:'order',ids:ids(group),target:target?.id||0,x,z,advance}):'Select mobile units',
    stop:group=>queue({op:'stop',ids:ids(group)}),
    rally:(group,{x,z})=>queue({op:'rally',ids:ids(group),x,z})
   }
   function copy(u){
-   if(!u?.id)return u?.code==='B7'?{...u,team:own(u)}:u
+   if(!u?.id)return u?.code==='B7'||u?.code==='citadel'?{...u,team:own(u)}:u
    if(!models.has(u.id))models.set(u.id,{})
    return Object.assign(models.get(u.id),u,{team:own(u)})
   }

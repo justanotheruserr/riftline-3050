@@ -29,7 +29,7 @@ test('a dreadnought beats one fighter, loses to two, and ties its mirror',()=>{
   }
 })
 
-test('an orbital strike destroys a light tank but leaves a heavy tank and repairable tower',()=>{
+test('one strike destroys light and heavy tanks but leaves a repairable tower',()=>{
   const sim=fresh()
   const [light,heavy,tower,engineer]=seed(sim,[
     ['02',1,5,0],['01',1,-5,0],['B4',1,0,0],['I5',1,0,14],
@@ -38,9 +38,9 @@ test('an orbital strike destroys a light tank but leaves a heavy tank and repair
   sim.stop([light,heavy,engineer])
   sim.step(43)
   assert.equal(sim.strike(0,0),'')
-  sim.step(1.4)
+  sim.step(orbitalRules.warning)
   assert.equal(light.hp,0)
-  assert.equal(heavy.hp,heavy.maxHp-350)
+  assert.equal(heavy.hp,0)
   assert.equal(tower.hp,tower.maxHp-480)
   assert.ok(tower.hp>180)
   sim.order([engineer],tower.x,tower.z,tower)
@@ -49,6 +49,59 @@ test('an orbital strike destroys a light tank but leaves a heavy tank and repair
   sim.step(26)
   close(tower.hp,tower.maxHp)
   assert.ok(engineer.xp>=100)
+})
+
+test('one strike defeats Ace shields, armor and cover while sparing allies and counting losses once',()=>{
+  const sim=createMatch({relays:[],obstacles:[{kind:'rock',x:9.2,z:0,r:1}]},'pvp')
+  const [ship,tank,generator,ally]=seed(sim,[
+    ['11',1,0,0],['01',1,6,0],['05D',1,12,0],['I1',0,-3,0],
+    ['B1',0,-65,0],['B1',1,65,0],['B7',0,-54,0]
+  ],true)
+  sim.stop([ship,tank,generator,ally])
+  for(const unit of [ship,tank,generator,ally])unit.stance='passive'
+  for(const unit of [ship,tank])Object.assign(unit,{xp:500,rank:3})
+  Object.assign(sim.players[1].tech,{armor:true,composite:true})
+  sim.step(22)
+  assert.equal(sim.strike(0,0),'')
+  sim.step(orbitalRules.warning-1)
+  Object.assign(generator,{fieldTime:supportRules.duration,fieldReserve:{}})
+  sim.step(.95)
+  assert.equal(ship.hp,ship.maxHp)
+  assert.equal(ship.shield,ship.maxShield)
+  assert.equal(tank.shield,supportRules.shieldHP)
+  assert.ok(sim.cover(tank)>0)
+  const damage=ship.hp+ship.shield+tank.hp+tank.shield
+  sim.step(.05)
+  assert.equal(ship.hp+ship.shield+tank.hp+tank.shield,0)
+  assert.equal(ally.hp,ally.maxHp)
+  assert.equal(generator.hp,generator.maxHp)
+  assert.equal(sim.players[1].airUsed,0)
+  sim.step(1)
+  assert.equal(sim.statsByTeam[1].lost,2)
+  assert.equal(sim.statsByTeam[0].byCode.B7.kills,2)
+  assert.equal(sim.statsByTeam[0].byCode.B7.damage,damage)
+  assert.equal(sim.events.filter(event=>event.type==='explode').length,2)
+})
+
+test('infantry can react after 2.5 seconds and leave the strike zone before impact',()=>{
+  const sim=fresh()
+  const [runner,inside,outside]=seed(sim,[
+    ['I2',0,0,0],['I1',0,0,-10.45],['I1',0,0,10.47],
+    ['B1',0,-65,0],['B1',1,65,0],['B7',1,48,0]
+  ],true)
+  sim.stop([runner,inside,outside])
+  sim.step(22)
+  assert.equal(sim.strike(0,0,1),'')
+  for(let tick=0;tick<50;tick++)sim.step(.05)
+  assert.equal(runner.hp,runner.maxHp)
+  assert.equal(sim.order([runner],24,0),'')
+  for(let tick=50;tick<119;tick++)sim.step(.05)
+  assert.ok(runner.x>10+runner.r)
+  assert.equal(inside.hp,inside.maxHp)
+  sim.step(.05)
+  assert.equal(inside.hp,0)
+  assert.equal(runner.hp,runner.maxHp)
+  assert.equal(outside.hp,outside.maxHp)
 })
 
 test('early defenses require power and outrange their intended opponents',()=>{

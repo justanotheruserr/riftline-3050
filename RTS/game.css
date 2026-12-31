@@ -47,9 +47,9 @@ p{color:#cfdbdf;line-height:1.48;margin:12px 0 18px}
 #theater button.active:before{content:'';position:absolute;right:6px;top:6px;width:7px;height:7px;background:var(--lime);transform:rotate(45deg);box-shadow:0 0 0 1px #0005}
 #theater button:hover{filter:brightness(1.14)}
 #levels button{padding:9px 3px}
-.primary,#strike{background:var(--lime);color:#101c11;border-color:transparent;font-weight:750;padding:13px 20px;box-shadow:0 2px 14px #c6f86310}
+.primary{background:var(--lime);color:#101c11;border-color:transparent;font-weight:750;padding:13px 20px;box-shadow:0 2px 14px #c6f86310}
 .primary{width:100%;margin:23px 0 9px;font-size:17px}
-.primary:hover,#strike:hover{background:#e5ffa7;color:#101c11}
+.primary:hover{background:#e5ffa7;color:#101c11}
 .support>*{display:flex;gap:8px;align-items:center;justify-content:center;background:#10202abf;color:#d5e1e4;font-size:13px}
 .support svg{color:var(--dim)}
 .caption{position:absolute;bottom:7%;right:5%;text-align:right;text-shadow:0 2px 8px #000;letter-spacing:2px;border-right:3px solid var(--lime);padding-right:15px}
@@ -112,7 +112,6 @@ aside .tag:before{content:'';width:6px;height:6px;transform:rotate(45deg);backgr
 #tip{border-top:1px solid var(--edge);padding-top:7px;color:#c1d0d5;font-size:13px;height:clamp(84px,10.5vh,108px);overflow:auto;scrollbar-width:thin;flex:none;line-height:1.36}
 #tip b{color:white}
 #tip strong{color:#ffbc81}
-#strike{padding:11px 4px;flex:none}
 footer{bottom:var(--gutter);padding-left:14px}
 #selection{color:#c1d1d6;font-size:12px;width:clamp(185px,16vw,255px);line-height:1.45;min-width:0}
 #selection b{display:block;color:white;font-size:14px;line-height:1.25}

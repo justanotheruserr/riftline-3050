@@ -19,7 +19,7 @@ window.createOptics=function(T,renderer){
  const uniforms={
   skyNoise:{value:weather},unproject:{value:new T.Matrix4()},drift:{value:new T.Vector3()},
   source:{value:frame.texture},depth:{value:frame.depthTexture},pixel:{value:new T.Vector2()},
-  projection:{value:new T.Vector4()},lobby:{value:false},
+  projection:{value:new T.Vector4()},lobby:{value:false},pilot:{value:false},
   distant:{value:soft.textures[0]},highlights:{value:soft.textures[1]}
  }
  const vertexShader=`varying vec2 screen;
@@ -27,7 +27,7 @@ window.createOptics=function(T,renderer){
  const filters=`
   uniform sampler2D source, depth;
   uniform vec4 projection;
-  uniform bool lobby;
+  uniform bool lobby,pilot;
   float eyeDepth(float d){
     return lobby?projection.x*projection.y/mix(projection.y,projection.x,d):mix(projection.x,projection.y,d);
   }
@@ -126,7 +126,7 @@ window.createOptics=function(T,renderer){
    vec2 uv=(surface.xz+vec2(-1.31,.77)*surface.y-drift.xy)*.027;
    float clouds=.58*cover(uv)+.27*cover(mat2(1.7,1.1,-1.1,1.7)*uv)+.15*cover(uv*4.75);
    float shadow=smoothstep(.43,.78,clouds)*drift.z*(1.-haze);
-   if(lobby&&z>13.){
+   if(lobby&&!pilot&&z>13.){
     float defocus=smoothstep(13.,38.,z);
     vec4 blur=texture2D(distant,softUV)*4.;
     vec2 shift=vec2(defocus*3.,0.);
@@ -165,6 +165,7 @@ window.createOptics=function(T,renderer){
   soft.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2))
   uniforms.pixel.value.set(1/size.x,1/size.y)
   uniforms.lobby.value=!!view.isPerspectiveCamera
+  uniforms.pilot.value=!!view.userData.pilot
   view.updateMatrixWorld()
   uniforms.unproject.value.multiplyMatrices(view.matrixWorld,view.projectionMatrixInverse)
   uniforms.drift.value.set(time*1.4,-time*.51,theme==='desert'?.32:theme==='snow'?.72:1)

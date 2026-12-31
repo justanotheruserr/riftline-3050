@@ -4,6 +4,7 @@
 <body>
 <link rel="stylesheet" href="RTS/net.css">
 <link rel="stylesheet" href="RTS/interface.css">
+<link rel="stylesheet" href="RTS/first-person.css">
 <main id="field"><canvas id="world"></canvas><canvas id="fx"></canvas></main>
 <section id="lobby">
 <div class="intro">
@@ -158,20 +159,34 @@
 <nav id="tabs" aria-label="Command panel"><button data-id="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13Zm5 0v-9h8v9M8 16h8"/></svg>Build</button><button data-id="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-6 9 6M3 18l9-6 9 6"/></svg>Units</button><button data-id="tech"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v7L4 20q-1 1 1 1h14q2 0 1-1l-6-10V3M7 15h10"/></svg>Research</button></nav>
 <nav id="producers" aria-label="Filter by production building" hidden></nav>
 <div id="catalog" role="group" aria-label="Available orders"></div><div id="tip"></div>
-<button id="strike" hidden>Orbital strike</button>
+<section id="warAssets" aria-label="War assets">
+<div><b>War assets</b><button id="warp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg>Warp<small></small></button></div>
+<button id="strike"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12 16 2h5l-8 12M6 11c-3 1-4 2-4 4 0 3 5 5 10 5s10-2 10-5q0-3-4-4M7 16l4-2 5 2M4 5h4M6 3v4"/></svg><span>Orbital strike<small></small></span></button>
+<button id="citadel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l9-4 9 4v6q0 6-9 10-9-4-9-10zM7 9l5-2 5 2v4q0 2-5 5-5-3-5-5zM12 7v11"/></svg><span>Citadel shield<small></small></span></button>
+</section>
 </aside>
 <div id="liveObjective" hidden><b id="liveTitle"></b><span id="progress"></span></div>
 <div id="fieldStatus" hidden></div>
 <div id="mapKey" hidden></div><div id="groundIntel" hidden></div>
 <div id="log" role="log"></div><div id="mode" role="status" hidden></div>
 <footer><img id="selectedModel" alt="" hidden><div id="selection"></div><div id="actions">
+<button id="pilot" hidden title="Take first-person control of this unit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5h5m10 0h5v4m0 6v4h-5M7 19H2v-4"/><circle cx="12" cy="12" r="4"/></svg>Pilot <small>V</small></button>
 <button id="army" title="Select all mobile units" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3H3Zm12 0h6V3h-6ZM3 21h6v-6H3Zm12 0h6v-6h-6Z"/></svg>Army <small>F</small></button>
 <button id="attack" title="Advance and engage along the way" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m8-14 7 7-7 7"/></svg>Advance <small>Q</small></button>
 <button id="halt" title="Stop and hold position" aria-keyshortcuts="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>Stop <small>X</small></button>
 <button id="home" title="Center camera on your base" aria-keyshortcuts="H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 10-9 10 9M5 10v11h5v-7h4v7h5V10"/></svg>Base <small>H</small></button>
 <button id="ops" aria-expanded="false" aria-controls="operations" aria-keyshortcuts="O" title="Formations, plans, layouts and doctrine"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="6" r="3"/><path d="M9 17h7a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7"/></svg>Orders <small>O</small></button>
 </div></footer>
+<div id="unitCard" role="tooltip" hidden></div>
 </div>
+<section id="pilotHud" hidden aria-label="First-person controls">
+<div id="pilotCallsign"><small id="pilotClass"></small><b id="pilotName"></b></div>
+<button id="leavePilot">Return to RTS <kbd>Esc</kbd></button>
+<strong id="pilotWarning" role="alert" hidden></strong>
+<div id="pilotAim"><svg viewBox="-40 -40 80 80" aria-hidden="true"><path d="M-29 0h16M13 0h16M0 -26v10M0 16v10"/><circle r="2" fill="currentColor"/><circle id="pilotCycle" r="33" pathLength="1" transform="rotate(-90)" /></svg><span id="pilotTarget"></span></div>
+<div id="pilotVitals"><b id="pilotHealth"></b><div><i id="pilotLife"></i></div><div id="pilotGuard" hidden><i id="pilotShield"></i></div><span id="pilotCondition"></span></div>
+<div id="pilotKeys"><b id="pilotAction"></b><div>WASD move · <span id="pilotLook"></span> · Hold right to zoom</div><div>Left click or Space to <span id="pilotVerb"></span> · <span id="pilotExitKey"></span> to exit</div></div>
+</section>
 <dialog id="panel" aria-labelledby="heading">
 <div class="tag">RIFTLINE &nbsp; / &nbsp; 3050</div>
 <h2 id="heading">Field manual</h2>
@@ -198,22 +213,27 @@
 <div class="row"><b data-combo="ops mapToggle"></b> Operations / full map</div>
 <div class="row"><b>Shift + right click</b> Add a waypoint</div>
 <div class="row"><b>WASD / wheel</b> Pan / zoom at cursor</div>
-<div class="row"><b>Ctrl + 1–9 / 1–9</b> Save / recall group</div>
+<div class="row"><b data-combo="pilot"></b> Pilot one selected mobile unit</div>
+<div class="row"><b>Shift + 1–9 / Ctrl + 1–9</b> Save or replace a strike group</div>
+<div class="row"><b>1–9</b> Select a strike group · Tap twice to center</div>
 <div class="row"><b>Space / Esc</b> Pause / cancel</div>
-<p>Click the minimap to jump, or right-click a relay diamond to send troops to its center. Middle drag pans the camera. Press a control group key twice to center it.</p>
+<p>Click the minimap to jump, or right-click a relay diamond to send troops to its center. Middle drag pans the camera. Open Orders to see your strike groups. Click a group to select it and center the camera.</p>
 <p>To set a rally point, select a production building and right-click the ground. Right-click a queued card to cancel it and recover unspent credits.</p>
+<p><b>First person.</b> Select a single infantry unit, vehicle or aircraft and choose Pilot. Look with the mouse or arrow keys. Use WASD to move relative to your view. Tracked vehicles turn into a new direction. Aircraft hold their flight height. Hold the right mouse button to zoom.</p>
+<p>Center the reticle on a visible enemy in range. Hold the left mouse button or Space to fire. Engineers repair damaged friendly vehicles and structures instead. Support systems stay automatic. Press Esc or your Pilot key to return to the command view.</p>
 </section>
 <section>
 <h3>Battlefield</h3>
+<p><b>Unit cards.</b> Hover over a visible unit or building to inspect it. You can also hover or Tab to a production option, the selected portrait or its name. Enemy cards show observed health and base stats.</p>
 <p><b>Map Studio.</b> Pick a region, change its seed or paint terrain before a skirmish. In the match, choose a layer above the minimap and hover over the field to inspect it.</p>
 <p>In skirmish, destroy the enemy command center and defend yours. Campaigns have individual objectives.</p>
 <p><b>Income.</b> Send ground units or aircraft to a relay and hold it until the ring fills. Contested relays stop paying. Base rates are 7 credits per second per relay and 6 per depot.</p>
 <p><b>Promotions.</b> Earn XP in battle to reach Veteran at 100, Elite at 250 and Ace at 500. Each rank improves damage, support and survivability. Select a unit to track its progress.</p>
 <p><b>Orders.</b> Auto grid places units by role. A group moves at the pace of its slowest member. Right-click to move and return fire, even while retreating. Passive holds fire unless you give a target. Advance pauses the group to fight. Plans can coordinate several routes. Direct orders override a plan.</p>
-<p><b>Intel.</b> Radar reveals a local area. Dashed amber marks show the last reported position of a lost contact for up to 12 seconds.</p>
+<p><b>Intel.</b> Radar reveals a local area. Dashed amber marks show the last position of a mobile unit for up to 12 seconds. Amber building outlines remain until you scout the site again. The enemy HQ objective always marks its location.</p>
 <p><b>Doctrine.</b> Open Orders to choose a lasting specialization for your force. Each stage locks in one choice.</p>
 <p><b>Defense.</b> Rocket towers cover 38 units and laser towers cover 36. Radar and optics extend their reach. Keep enough power available for both.</p>
-<p><b>Research.</b> Build a lab to unlock four tiers of upgrades. Follow each column from top to bottom. Hover over a project for its benefits and prerequisites.</p>
+<p><b>Research.</b> Build a lab to unlock five tiers of upgrades. Follow each column from top to bottom. Scroll down for Warp Drive, Deep Scan and Citadel Lattice. Hover over a project for its benefits and prerequisites.</p>
 <p><b>Aircraft.</b> Airstrips produce aircraft. Once deployed, aircraft stay airborne, even if the airstrip is lost. They can hold relays and fight without returning to base.</p>
 </section>
 </div>
@@ -264,4 +284,7 @@ for(const group of document.querySelectorAll('nav')){
 <script src="RTS/campaign.js"></script><script src="RTS/campaign-links.js"></script><script src="RTS/finish.js"></script>
 <script src="RTS/construction.js"></script><script src="RTS/tracers.js"></script><script src="RTS/vapor.js"></script>
 <script src="RTS/plumes.js"></script><script src="RTS/orbit.js"></script><script src="RTS/optics.js"></script>
-<script src="RTS/running-gear.js"></script><script src="RTS/vitals.js"></script><script src="RTS/command-ui.js"></script><script src="RTS/review.js"></script><script src="RTS/game.js"></script></body></html>
+<script src="RTS/first-person.js"></script>
+<script src="RTS/citadel.js"></script>
+<script src="RTS/warp.js"></script>
+<script src="RTS/running-gear.js"></script><script src="RTS/vitals.js"></script><script src="RTS/command-ui.js"></script><script src="RTS/review.js"></script><script src="RTS/unit-card.js"></script><script src="RTS/game.js"></script></body></html>

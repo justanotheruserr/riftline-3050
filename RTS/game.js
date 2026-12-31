@@ -21,6 +21,8 @@ async function boot(){
  const sun=new T.DirectionalLight(0xffecc6,2.38),sky=new T.HemisphereLight(0xd4e7ff,0xb4afa1,1.12)
  const moonlight=new T.Color(0x98bcff)
  const soil=new T.Color(),finish=createSurfaceFinish(T,soil)
+ const citadels=createCitadel(T,scene,c,elevation,finish,footprint)
+ const warps=createWarp(T,scene)
  scene.add(sun,sky,sun.target)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-50,right:50,bottom:-50,top:50,near:1,far:205})
@@ -132,7 +134,7 @@ async function boot(){
  const quality=()=>$('graphics').value
  const reduced=()=>$('motion').checked
  const ui=createCommandUI({
-  sim:()=>sim,selected:()=>selected,groups:()=>groups,choose,title,log,
+  sim:()=>sim,selected:()=>selected,groups:()=>groups,selectedGroup:()=>selectedGroup,choose,title,log,
   mode:()=>mode,setMode:value=>{mode=value;drag=null},pos:(...args)=>pos(...args),ground,
   jump:point=>{if(priorCamera){zoom=priorCamera[2];resetOverview()}focusX=point.x;focusZ=point.z;center()},
   applySettings(id){
@@ -405,6 +407,8 @@ async function boot(){
  }
  async function preview(){
   const version=++epoch
+  citadels.reset()
+  warps.reset()
   trails.reset()
   orbit.reset()
   vapor.reset();volley.length=0
@@ -707,7 +711,52 @@ async function boot(){
   entry.site.dispose()
   entry.site=null
  }
+ const remembered=new Map(),reconMaterials=new WeakMap()
+ const reconTint=new T.Color(0x879aa6)
+ function reconMaterial(source){
+  if(!reconMaterials.has(source)){
+   const material=source.clone()
+   material.color?.lerp(reconTint,.55)
+   material.emissive?.set(0)
+   reconMaterials.set(source,material)
+  }
+  return reconMaterials.get(source)
+ }
+ async function rememberModel(contact){
+  const entry={code:contact.code}
+  remembered.set(contact.id,entry)
+  const {obj,size,base}=await model(contact.code)
+  if(remembered.get(contact.id)!==entry)return
+  const body=obj.clone()
+  body.position.y=-base
+  body.traverse(node=>{
+   if(!node.isMesh)return
+   node.castShadow=false
+   node.material=Array.isArray(node.material)?node.material.map(reconMaterial):reconMaterial(node.material)
+  })
+  const root=entry.root=new T.Group().add(body)
+  entry.length=size.x;entry.width=size.z
+  root.position.set(contact.x,foundation(contact,entry),contact.z)
+  scene.add(root)
+ }
+ function updateRemembered(contacts){
+  const active=new Set()
+  for(const contact of contacts){
+   if(!contact.building||contact.progress<1)continue
+   active.add(contact.id)
+   const point=pos(contact),pad=scale*(sim.defs[contact.code].r+6)
+   const show=scale>=5&&point.x>-pad&&point.x<width-rail+pad&&point.y>-pad&&point.y<height+pad
+   const entry=remembered.get(contact.id)
+   if(entry?.root)entry.root.visible=show
+   if(show&&!entry)rememberModel(contact)
+  }
+  for(const [id,entry] of remembered)if(!active.has(id)){
+   if(entry.root)scene.remove(entry.root)
+   remembered.delete(id)
+  }
+ }
  function clearModels(){
+  updateRemembered([])
   for(const entry of parts.values()){
    removeRig(entry)
    entry.apron?.geometry.dispose()
@@ -813,7 +862,7 @@ async function boot(){
  const trails=trailBatch()
  const scanAngle=u=>tau*((u.scanTime||0)%6)/6
  function sight(u){return sim.sight?.(u)??window.unitSight(u,sim.defs[u.code],sim.players[u.team])}
- function visible(u){return !u.team||u.code==='B1'||(sim.visible?.(u)??sim.units.some(v=>!v.team&&hypot(v.x-u.x,v.z-u.z)<sight(v)+u.r))}
+ function visible(u){return !u.team||sim.visible(u,0,false)}
  function updateBodies(dt){
   for(const [u,e] of parts)if(u.hp<=0&&!(e.until>sim.time)){
    removeRig(e)
@@ -834,8 +883,13 @@ async function boot(){
     if(e.drive||!sim.defs[u.code].turnRate)trails.press(u,e)
    }
    const pad=scale*e.radius+16
-   e.root.visible=e.seen&&p.x>-pad&&p.x<width-rail+pad&&p.y>-pad&&p.y<height+pad+e.height*tilt*scale
+   e.root.visible=e.seen&&(pilot.active?hypot(u.x-pilot.unit.x,u.z-pilot.unit.z)<82+e.radius:
+    p.x>-pad&&p.x<width-rail+pad&&p.y>-pad&&p.y<height+pad+e.height*tilt*scale)
    if(e.site&&u.progress>=1)removeRig(e)
+   if(e.site&&!e.buildSound){
+    e.buildSound=true
+    if(e.seen&&u.progress<.2)sound.event('construct',u)
+   }
    if(e.dish){
     e.dish.rotation.y=u.building?scanAngle(u):sim.time*1.2%tau
     if(e.signal){
@@ -853,10 +907,19 @@ async function boot(){
     e.distance=u.moving&&!u.pivoting?distance:0
     const ratio=e.distance/max(.0001,dt*sim.defs[u.code].speed)
     e.pace=clamp(ratio,0,2.1)
-    if(e.seen&&e.pace>.15&&sim.time>=(e.nextSound||0)){
+    if(!u.air&&!u.code.startsWith('I')&&factionOf(u)!=='AX'){
+     if(e.seen&&u.pivoting&&sim.time>=(e.nextTurn||0)){
+      e.nextTurn=sim.time+1.15
+      sound.event('turn',u)
+     }
+     if(e.seen&&e.rolling&&!u.moving)sound.event('brake',u)
+     e.rolling=u.moving&&(e.rolling||e.pace>.4)
+    }
+    const cockpit=pilot.unit===u&&!u.code.startsWith('I')
+    if(e.seen&&(e.pace>.15||cockpit)&&sim.time>=(e.nextSound||0)){
      const interval=u.code.startsWith('I')?.28:.21
      e.nextSound=sim.time+clamp(interval/e.pace,.15,.47)+random()*.034
-     sound.event('move',u,{pace:e.pace,wet:e.wet,alien:factionOf(u)==='AX'})
+     sound.event('move',u,{pace:e.pace,wet:e.wet,alien:factionOf(u)==='AX',cockpit})
     }
    }
    if(e.root.visible){
@@ -988,7 +1051,7 @@ async function boot(){
     if(u.hp<u.maxHp*.34&&u.progress===1&&u.r>.8&&random()<dt*5)spawnFx('smoke',u,1.7,'#34302c',1,u.alt+e.height*.66)
     if(u.progress<1&&random()<dt*7)spawnFx('dust',u,1,'#e2d6bd',u.r*.5)
    }
-   if((u.moving&&!u.air&&u.r>=1.25)||(u.building&&u.progress<1))fell(u,u.r)
+   if(e.seen&&((u.moving&&!u.air&&u.r>=1.25)||(u.building&&u.progress<1)))fell(u,u.r)
   }
  }
  function fell(p,r){
@@ -998,7 +1061,7 @@ async function boot(){
    spawnFx('dust',tree,.9,'#ba9a64',1.2)
   }
  }
- function log(msg,bad=false,location){
+ function log(msg,bad=false,location,cue=bad?'cancel':'confirm'){
   const d=document.createElement('div')
   d.textContent=msg;if(bad)d.style.borderColor='#ff7550'
   if(Number.isFinite(location?.x)&&Number.isFinite(location.z)){
@@ -1007,9 +1070,12 @@ async function boot(){
    jump.textContent='Locate';jump.onclick=()=>ui.jump(point)
    d.append(jump)
   }
-  $('log').append(d);if($('log').children.length>4)$('log').firstChild.remove()
+  $('log').append(d);trimLog()
   setTimeout(()=>d.remove(),3800)
-  bad?sound.tone(320,165,.16):sound.tone(580,760)
+  if(cue)sound.cue(cue)
+ }
+ function trimLog(){
+  if($('log').children.length>4)$('log').querySelector('div')?.remove()
  }
  const projects=[
   'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10M7 5l10 6',
@@ -1023,7 +1089,10 @@ async function boot(){
   'M3 7h18v13H3zM8 7V4h8v3m-4 4v5m-2.5-2.5h5',
   'M14 2 4 14h7l-1 8 10-13h-7z',
   'M3 10l9-6 9 6m-18 5 9-6 9 6m-18 5 9-6 9 6',
-  'M3 6h5v5H3zm13 0h5v5h-5zM3 15h5v5H3zm13 0h5v5h-5zM8 8h8M8 17h8M5 11v4m14-4v4'
+  'M3 6h5v5H3zm13 0h5v5h-5zM3 15h5v5H3zm13 0h5v5h-5zM8 8h8M8 17h8M5 11v4m14-4v4',
+  'M2 4l8 8-8 8m8-16 8 8-8 8m8-16q8 8 0 16',
+  'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9',
+  'M3 6l9-4 9 4v6q0 6-9 10-9-4-9-10zM3 6l9 5 9-5m-9 5v11M4 15l8-4 8 4'
  ]
  function list(ids,group){
   const cat=$('catalog')
@@ -1036,7 +1105,7 @@ async function boot(){
    }else{
     b.className='tech'
     const index=sim.research.indexOf(code)
-    b.innerHTML='<b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+projects[index]+'"/></svg>'+['I','II','III','IV'][Math.floor(index/3)]+'</b>'
+    b.innerHTML='<b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+projects[index]+'"/></svg>'+['I','II','III','IV','V'][Math.floor(index/3)]+'</b>'
    }
    const label=r&&!r.kit&&!code.startsWith('B')&&!code.startsWith('I')?r.role:title(code)
    const name=document.createElement('div')
@@ -1048,13 +1117,13 @@ async function boot(){
    b.oncontextmenu=event=>{
     event.preventDefault()
     const err=sim.cancel(code,productionSeat(code))
-    if(!err){log(title(code,producerFaction(code))+' canceled');hud()}
+    if(!err){log(title(code,producerFaction(code))+' canceled',false,null,'cancel');hud()}
    }
    b.onclick=()=>{
     const err=sim.canBuy(code,productionSeat(code))
     if(err)return log(err,true)
-    if(!d.producer){mode=mode===code?'':code;sound.tone()}
-    else{mode='';const error=sim.buy(code,productionSeat(code));log(error||title(code,producerFaction(code))+' queued',!!error)}
+    if(!d.producer){mode=mode===code?'':code;sound.cue('select')}
+    else{mode='';const error=sim.buy(code,productionSeat(code));log(error||title(code,producerFaction(code))+' queued',!!error,null,error?'cancel':'queue')}
     hud()
    }
    cat.append(b)
@@ -1109,13 +1178,16 @@ async function boot(){
   const k=hover||(selected.length===1?selected[0].code:null),d=sim.defs[k]
   const owner=hover?producerFaction(k):selected[0]
   const r=k&&roster[key(k,owner)],err=hover?sim.canBuy(k,productionSeat(k)):''
-  const reach=d?.damage?(k==='05B'||k==='05D'?' · Fire range ':' · Range ')+Number(window.unitReach(d,sim.players[0]).toFixed(1)):''
+  const preview=d?.r?sim.unitInfo(k,factionOf(owner),hover?null:selected[0]):null
+  const seconds=preview?Number(preview.seconds.toFixed(2)):d?.seconds
+  const power=d?.power?-d.power+(k==='B12'&&sim.players[0].tech.reactors?8:0):0
+  const reach=d?.damage?(k==='05B'||k==='05D'?' · Fire range ':' · Range ')+Number((preview?.range??window.unitReach(d,sim.players[0])).toFixed(2)):''
   const objective=sim.mission?.objective||(sim.rules?.victory==='control'?'Hold a majority of relays for 90 seconds or destroy enemy HQ.':'Destroy enemy HQ. Send ground units or aircraft to relays for income.')
   const complete=sim.players[0].tech[k]
   const details=complete?'Researched':err==='Already researched or queued'?'Queued · Right-click to cancel':err
   const lab=sim.units.some(unit=>!unit.team&&unit.code==='B2'&&unit.progress===1)
   const research='<b>Research</b> · '+sim.research.filter(code=>sim.players[0].tech[code]).length+' / '+sim.research.length+' complete<br>'+(lab?'Advance down each column. Hover to inspect upgrades.':'<strong>Build a research lab to begin.</strong> Unlock upgrades from top to bottom.')
-  const tip=tab==='tech'&&!hover?research:d?'<b>'+((r&&!r.kit&&r.role!=='Infantry'&&r.role!=='Structure')?r.role:title(k,owner))+'</b> · '+d.seconds+'s '+(d.power?' · '+(-d.power)+' power':'')+reach+'<br>'+d.desc+(details?'<br><strong class="'+(complete?'done':'')+'">'+details+'</strong>':''):tab==='train'?'<b>Production</b> · Click a category to filter. Click it again to show all units. Right-click a queued unit to cancel.':'<b>Objective</b> · '+objective
+  const tip=tab==='tech'&&!hover?research:d?'<b>'+((r&&!r.kit&&r.role!=='Infantry'&&r.role!=='Structure')?r.role:title(k,owner))+'</b>'+(seconds?' · '+seconds+'s':'')+(power?' · '+power+' power':'')+reach+'<br>'+d.desc+(details?'<br><strong class="'+(complete?'done':'')+'">'+details+'</strong>':''):tab==='train'?'<b>Production</b> · Click a category to filter. Click it again to show all units. Right-click a queued unit to cancel.':'<b>Objective</b> · '+objective
   if(tip!==lastTip){$('tip').innerHTML=tip;lastTip=tip}
  }
  let lastTip=''
@@ -1205,7 +1277,57 @@ async function boot(){
   }
   const state=panel.querySelector('.unitState')
   if(state.textContent!==status)state.textContent=status
-  if(panel.title!==hint)panel.title=hint
+  cards.selection(one?unit:null)
+  if(one){
+   panel.removeAttribute('title')
+   panel.setAttribute('aria-description',hint)
+   portrait.alt=name
+  }else{
+   panel.removeAttribute('aria-description')
+   if(panel.title!==hint)panel.title=hint
+  }
+ }
+ const assets={
+  orbital:{button:$('strike'),name:'Orbital strike',color:'#ffbf6b',radius:window.orbitalRules.radius,use:point=>sim.strike(point.x,point.z)},
+  citadel:{button:$('citadel'),name:'Citadel shield',color:'#6fe4ff',radius:window.citadelRules.radius,use:point=>sim.citadel(point.x,point.z)},
+  warp:{button:$('warp'),name:'Warp',color:'#ceb0ff',radius:5,use:point=>sim.warp(selected,point.x,point.z)}
+ }
+ const mapHint=$('mini').title
+ function assetStatus(key,status,reason,help){
+  const {button}=assets[key]
+  if(mode===key&&reason)mode=''
+  const active=mode===key,label=button.querySelector('small'),text=active?'Targeting':status
+  const hint=(reason?reason+'. ':'')+help+' Left-click the battlefield or minimap. Right-click or press Esc to cancel.'
+  if(button.disabled!==!!reason)button.disabled=!!reason
+  if(button.getAttribute('aria-pressed')!==String(active))button.setAttribute('aria-pressed',active)
+  if(label.textContent!==text)label.textContent=text
+  if(button.title!==hint)button.title=hint
+ }
+ function updateAssets(p,units){
+  const uplink=units.find(u=>u.code==='B7'&&u.progress>=1&&u.hp>0)
+  const cooldown=Math.ceil(p.cooldowns.orbital)
+  const lock=!uplink?'Build an orbital uplink':uplink.jammed?'Uplink jammed':p.power<0?'Restore grid power':cooldown?'Charging for '+cooldown+'s':''
+  assetStatus('orbital',!uplink?'Needs uplink':uplink.jammed?'Jammed':p.power<0?'Low power':cooldown?cooldown+'s':'Ready',lock,
+   'Destroys enemy units inside the ring after '+window.orbitalRules.warning+'s. Damages structures.')
+  const rules=window.citadelRules,cost=rules.cost.toLocaleString('en-US'),dome=p.citadel
+  const charging=Math.ceil(p.cooldowns.citadel),reason=sim.canCitadel(0,0)
+  let status=charging?charging+'s':reason?'Need '+cost:'Ready · '+cost
+  if(dome)status=dome.arrives>sim.time?'Inbound '+Math.ceil(dome.arrives-sim.time)+'s':'Active '+Math.ceil(dome.expires-sim.time)+'s'
+  assetStatus('citadel',status,reason,'Spend '+cost+' credits to protect an area for '+rules.duration+'s after a '+rules.descent+'s descent.')
+  const ships=selected.filter(u=>!u.team&&u.code==='11'&&u.hp>0)
+  if(assets.warp.button.hidden!==!ships.length)assets.warp.button.hidden=!ships.length
+  if(ships.length){
+   const onlineShips=ships.filter(u=>!u.jammed)
+   const available=onlineShips.filter(u=>!u.warp&&sim.time+1e-8>=(u.warpReadyAt||0))
+   const delay=Math.ceil(min(...onlineShips.map(u=>u.warpReadyAt||0))-sim.time)
+   const issue=sim.canWarp(selected,0,0)
+   const label=!p.tech.warp?'Tier V':available.length?available.length+' ready':!onlineShips.length?'Jammed':ships.some(u=>u.warp)?'In transit':delay+'s'
+   assetStatus('warp',label,issue,'Jump ready Sky Dreadnoughts to any map location. Each ship recharges in '+window.warpRules.cooldown+'s.')
+  }else if(mode==='warp')mode=''
+  const target=assets[mode]
+  const hint=target?'Left-click to target '+target.name+'. Right-click to cancel.':mapHint
+  if($('mini').title!==hint)$('mini').title=hint
+  $('mini').style.cursor=target?'crosshair':''
  }
  function hud(){
   if(sim.mission)$('progress').textContent=sim.objective
@@ -1245,7 +1367,7 @@ async function boot(){
      const item=roster[modelId]
      b.querySelector('div').textContent=item&&!item.kit&&!k.startsWith('I')?item.role:title(k,online.sides[owner])
     }
-    b.title=online.sides[owner]+(owner===online.seat?' · Your production':' · Allied production')
+    b.setAttribute('aria-label',b.querySelector('div').textContent+' · '+online.sides[owner]+(owner===online.seat?' · Your production':' · Allied production'))
    }
    b.classList.toggle('lock',!!err&&!p.tech[k]&&!q.length);b.classList.toggle('active',!!p.tech[k]||mode===k)
    b.classList.toggle('queued',!!q.length)
@@ -1260,8 +1382,8 @@ async function boot(){
     b.style.setProperty('--progress',progress)
    }
   }
-  $('strike').hidden=!units.some(u=>u.code==='B7'&&u.progress===1)
-  $('strike').textContent='Orbital strike  ·  '+(p.cooldowns.orbital?Math.ceil(p.cooldowns.orbital)+'s':'Ready')
+  updateAssets(p,units)
+  pilot.configure(selected)
   info()
  }
  function spawnFx(kind,p,life,color,r=1,y=0,other=null,delay=0){
@@ -1299,9 +1421,10 @@ async function boot(){
    sound.event('intercept',dest,{delay})
   }
  }
- function fireFrame({a,b,kind,profile,y,heavy,small,index,bank=0,guardId}){
+ function fireFrame({a,b,kind,profile,y,heavy,small,index,bank=0,guardId,citadelHit}){
   const entry=parts.get(a),capital=a.code==='11'
-  if((index||bank)&&(!entry?.root||a.hp<=0||(!capital&&b.hp<=0)))return
+  if(a.team&&!entry?.seen)return
+  if((index||bank)&&(!entry?.root||a.hp<=0||(!capital&&!citadelHit&&b.hp<=0)))return
   if(entry?.turret){
    aimAt(entry,a,b)
    entry.aim={target:b,until:clock+1.25}
@@ -1329,16 +1452,17 @@ async function boot(){
   }
   const origin=port?.getWorldPosition(vec())||vec(a.x,groundY(a)+(a.alt||0)+(entry?.height||1)*.65,a.z)
   const {size,life,tint:color,arc,rise}=profile
-  const jitter=index?min(.28,b.r*.38):0
+  const jitter=index&&!citadelHit?min(.28,b.r*.38):0
   const dest={x:b.x+jitter*sin(index*4.2),z:b.z+jitter*cos(index*4.2),y,heavy,small,profile,alien:profile.faction==='AX'}
-  if(guardId!=null)stopTracer(sim.units.find(unit=>unit.id===guardId),origin,b,dest,life,index)
+  if(citadelHit)Object.assign(dest,{x:citadelHit.x,z:citadelHit.z,y:1.42})
+  else if(guardId!=null)stopTracer(sim.units.find(unit=>unit.id===guardId),origin,b,dest,life,index)
   dest.lift=min(arc,hypot(dest.x-origin.x,dest.z-origin.z)*rise)*tilt
   spawnFx(kind,origin,life,color,size,origin.y-groundY(origin),dest)
-  vapor.emit(kind,origin,{...dest,y:y+groundY(dest)},life,size,climate)
+  vapor.emit(kind,origin,{...dest,y:dest.y+groundY(dest)},life,size,climate)
   if(entry&&!a.building&&!capital)entry.kick={start:clock,size:heavy?.32:a.air?.038:small?.046:.083,duration:heavy?.41:small?.105:.25}
   orbit.flash(origin,origin.y,color,heavy?43:small?5:11,heavy?7:small?2.8:4,small?.068:.14)
   if(index){
-   spawnFx('sparks',dest,.21,'#ffe39d',.38,y,null,life*.6)
+   spawnFx('sparks',dest,.21,citadelHit?'#97efff':'#ffe39d',.38,dest.y,null,life*.6)
   }
  }
  function dispatchSound(type,source,target,delay,bank,absorbed){
@@ -1360,21 +1484,57 @@ async function boot(){
    sound.event(type,target,{code:identified?source.code:'unknown',alien:identified&&factionOf(source)==='AX',delay:identified?delay:0,absorbed})
   }
  }
+ function citadelEffect(type,source,point){
+  sound.event(type,point)
+  if(reduced()||type==='citadelDrop')return
+  const tint=source.team?'#ff8966':'#7deaff'
+  if(type==='citadelHit'){
+   citadels.hit(source.team,point,sim.time)
+   spawnFx('sparks',point,.33,tint,.88,1.42,null,.07)
+   orbit.flash(point,groundY(point)+1.42,tint,22,4,.21,.07)
+  }else if(type==='citadelReady'){
+   orbit.flash(point,groundY(point)+3,tint,238,15,.76)
+   spawnFx('field',point,.83,tint,window.citadelRules.radius)
+   for(let i=0;i<12;i++){
+    const angle=i*tau/12,radius=1.6+random()*1.65
+    const edge={x:point.x+radius*cos(angle),z:point.z+radius*sin(angle)}
+    spawnFx('dust',edge,.84+random()*.48,climate==='snow'?'#e4f1ff':'#d6bc96',1.15,.12)
+   }
+  }else if(type==='citadelDown'){
+   spawnFx('sparks',point,.56,tint,1.45,2.5)
+   orbit.flash(point,groundY(point)+2.5,tint,64,7,.36)
+  }
+ }
  function processEvents(){
   for(let i=volley.length-1;i>=0;i--)if(volley[i].at<=clock)fireFrame(volley.splice(i,1)[0])
-  for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0} of sim.events.splice(0)){
+  for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0,citadelHit} of sim.events.splice(0)){
+   pilot.event(type,a,b)
+   if(type==='jam'||type==='dash'){
+    if(visible(a))sound.event(type,a)
+    continue
+   }
+   if(type.startsWith('warp')){
+    if(visible(a)){
+     sound.event(type,b)
+     if(!reduced()&&type!=='warpReady')orbit.flash(b,groundY(b)+a.alt,0x7cdcff,type==='warpCharge'?115:248,13,.49)
+    }
+    continue
+   }
+   if(type.startsWith('citadel')){citadelEffect(type,a,b);continue}
    if(type==='intercept')continue
    if(type==='notice'){
-    if(a.owner!==undefined)sound.cue(a.owner<0?'neutral':a.owner?'lost':'capture')
-    log(text.startsWith('Ready · ')?title(text.slice(8),a)+' ready':text,text.includes('Enemy'),a);continue
+    const ready=text.startsWith('Ready · '),bad=text.includes('Enemy')
+    const cue=a.owner!==undefined?(a.owner<0?'neutral':a.owner?'lost':'capture'):
+     ready?'ready':text==='Construction complete'?'built':text.endsWith(' complete')||text.endsWith(' adopted')?'research':bad?'cancel':'confirm'
+    if(cue==='built'||ready)sound.event(cue,a)
+    log(ready?title(text.slice(8),a)+' ready':text,bad,a,cue);continue
    }
    if(type==='promotion'){
     if(!a.team&&a.hp>0){
      const entry=parts.get(a)
      if(entry)entry.promotion={at:clock,name:text}
      if(clock>=(alerts.promotion||0)){
-      sound.cue('promote')
-      log(title(a.code,a)+' promoted to '+text,false,a)
+      log(title(a.code,a)+' promoted to '+text,false,a,'promote')
       alerts.promotion=clock+.5
      }
     }
@@ -1390,20 +1550,20 @@ async function boot(){
     alerts.base=sim.time+11;log(title(b.code)+' under attack!',true,b)
    }
    if(type==='charge'){
-    sound.tone(115,1450,1.23,.072)
-    log('Orbital strike incoming',true,b)
+    sound.cue(a.team?'cancel':'confirm')
     continue
    }
-   if(type!=='orbital'&&((!volume&&!atSource)||b.team===1&&!visible(b)&&a.team)){
+   if(b.team&&b.building&&!parts.get(b)?.seen)continue
+   if(type!=='orbital'&&((!volume&&!atSource&&!(pilot.active&&parts.get(b)?.root?.visible))||b.team===1&&!visible(b)&&a.team)){
     if(type==='explode')fell(b,b.r+1)
     continue
    }
    if(type==='orbital'){
-    spawnFx('orbital',b,3.85,'#c6f8ff',10)
+    spawnFx('orbital',b,3.85,'#c6f8ff',window.orbitalRules.radius)
     orbit.mark(b,8.9,102)
     orbit.flash(b,groundY(b)+6,0x72ddff,1380,35,1.18)
     orbit.flash(b,groundY(b)+3,0xff8738,480,27,1.52,.31)
-    fell(b,10)
+    fell(b,window.orbitalRules.radius)
    }else if(type==='shield'){
     if(!reduced())spawnFx('field',a,.6,'#80dbff',window.supportRules.radius)
    }else if(type==='fire'||type==='repair'){
@@ -1417,7 +1577,7 @@ async function boot(){
      spawnFx(kind,tip||a,profile.life,profile.tint,profile.size,tip?tip.y-groundY(tip):((a.alt||0)+(e?.height||1)*.65),{x:b.x,z:b.z,y,profile})
     }else{
      const small=['I1','05A','06','07'].includes(code)
-     const event={a,b,kind,profile,y,heavy,small,index:0,bank,guardId}
+     const event={a,b,kind,profile,y,heavy,small,index:0,bank,guardId,citadelHit}
      if(bank)volley.push({...event,at:clock+bank*.108})
      else fireFrame(event)
      if(volley.length<120){
@@ -1447,10 +1607,50 @@ async function boot(){
  function ray(a,b,color,w){
   c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=color;c.lineWidth=w;c.stroke()
  }
+ function strikeNotice(incoming,site){
+  const notice=document.createElement('section')
+  notice.className='strikeWarning'
+  const timer=document.createElement('strong'),message=document.createElement('span'),jump=document.createElement('button')
+  timer.setAttribute('aria-live','off')
+  message.textContent=incoming?'Incoming orbital strike':'Allied orbital strike'
+  if(incoming){
+   const action=document.createElement('span')
+   action.textContent='Move outside the ring'
+   message.append(action)
+  }
+  jump.textContent='Locate'
+  jump.onclick=()=>{
+   ui.jump(site)
+   if(zoom<32||zoom>90){zoom=49;center()}
+  }
+  notice.append(timer,message,jump)
+  if(incoming)$('log').prepend(notice)
+  else $('log').insertBefore(notice,$('log').querySelector('div'))
+  trimLog()
+  return {notice,timer,jump}
+ }
+ function strikeColor(incoming){
+  return incoming?($('palette').checked?'#ffbf53':'#ff805d'):'#82f2ff'
+ }
  function drawCharge(){
-  for(const player of sim.players)if(player.descent){
-   const site=player.descent
-   orbit.draw(pos(site),10*scale,Math.min(-.0001,sim.time-site.arrives),shrink)
+  for(const [team,player] of sim.players.entries()){
+   const site=player.descent,key='strike'+team
+   if(!site){
+    if(alerts[key]){alerts[key].notice.remove();delete alerts[key]}
+    continue
+   }
+   const {notice,timer,jump}=alerts[key]??=strikeNotice(team,site)
+   const left=max(0,site.arrives-sim.time),point=pos(site),color=strikeColor(team)
+   const value=(Math.ceil(left*10)/10).toFixed(1)+'s'
+   if(timer.textContent!==value){
+    timer.textContent=value
+    notice.style.setProperty('--remaining',clamp(left/window.orbitalRules.warning,0,1))
+   }
+   notice.style.setProperty('--strike-color',color)
+   const outside=point.x<0||point.x>width-rail||point.y<0||point.y>height
+   jump.classList.toggle('offscreen',outside)
+   if(outside)jump.style.setProperty('--bearing',Math.atan2(point.y-height/2,point.x-cx())+'rad')
+   if(!pilot.active)orbit.warning(site,pos,scale,shrink,left,color,team,reduced())
   }
  }
  function particles(dt){
@@ -1468,6 +1668,9 @@ async function boot(){
     f.t=0
    }
    const t=min(1,f.t/f.life),p=pos(f,f.y),r=f.r*scale,k=f.kind
+   if(pilot.active&&k!=='burst'){
+    pilot.effect(f,t);f.t+=dt;continue
+   }
    if(k==='order'){
     c.globalAlpha=1-t;ring(p,r*(2-t),f.color);c.globalAlpha=1
    }else if(k==='field'){
@@ -1481,18 +1684,18 @@ async function boot(){
       fell(f,size+1)
      }
     }
-    if(k!=='orbital')plumes.draw(f,p,r,t)
+    if(pilot.active)pilot.effect(f,t)
+    else if(k!=='orbital')plumes.draw(f,p,r,t)
    }else if(f.other){
     tracers.draw(f,p,r,t,pos(f.other,f.other.y),scale)
    }
    f.t+=dt
   }
-  for(const f of fx)if(f.kind==='orbital'){
+  for(const f of fx)if(!pilot.active&&f.kind==='orbital'){
    const age=max(0,f.t-dt)
    plumes.draw(f,pos(f),f.r*scale*.63,age/f.life)
    orbit.draw(pos(f),f.r*scale,age,shrink)
   }
-  drawCharge()
   c.restore();fx=fx.filter(f=>f.t<f.life)
  }
  function weather(){
@@ -1531,7 +1734,38 @@ async function boot(){
  }
  const chart=document.createElement('canvas')
  chart.width=m.canvas.width;chart.height=m.canvas.height
- function minimap(rallies){
+ const memoryColor='#ffcf87'
+ function intelSquare(ctx,x,y,radius,objective=false){
+  const size=2*radius
+  ctx.save()
+  ctx.setLineDash([])
+  ctx.strokeStyle='#06151bcc';ctx.lineWidth=radius<4?3:4
+  ctx.strokeRect(x-radius,y-radius,size,size)
+  ctx.strokeStyle=objective?clr(1):memoryColor;ctx.lineWidth=2
+  ctx.strokeRect(x-radius,y-radius,size,size)
+  if(objective){
+   const center=min(3,radius*.32)
+   ctx.fillStyle=clr(1)
+   ctx.fillRect(x-center,y-center,center*2,center*2)
+  }
+  ctx.restore()
+ }
+ function aimCircle(ctx,x,y,radius,aspect,color,aim){
+  ctx.save()
+  ctx.beginPath();ctx.ellipse(x,y,radius,radius*aspect,0,0,tau)
+  ctx.fillStyle=color+'24';ctx.fill()
+  ctx.lineWidth=4;ctx.strokeStyle='#04131abf';ctx.stroke()
+  ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke()
+  if(aim){
+   ctx.translate(x,y)
+   ctx.beginPath()
+   for(let i=0;i<4;i++){ctx.moveTo(0,4);ctx.lineTo(0,13);ctx.rotate(PI/2)}
+   ctx.lineWidth=5;ctx.strokeStyle='#06131bc9';ctx.stroke()
+   ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke()
+  }
+  ctx.restore()
+ }
+ function minimap(rallies,contacts,objective,targets){
   const midX=mini.width/2,midZ=mini.height/2,ratio=midX/bounds.halfX
   m.drawImage(chart,0,0)
   atlasUI.minimap(m)
@@ -1555,8 +1789,13 @@ async function boot(){
    }
   }
   m.save();m.strokeStyle='#ffc97c';m.lineWidth=2;m.setLineDash([3,3])
-  for(const u of ui.contacts())m.strokeRect(midX+ratio*u.x-5,midZ+ratio*u.z-5,10,10)
+  for(const u of contacts){
+   const x=midX+ratio*u.x,y=midZ+ratio*u.z
+   if(u.building)intelSquare(m,Math.round(x),Math.round(y),Math.round(clamp(ratio*4,3,6)))
+   else m.strokeRect(x-5,y-5,10,10)
+  }
   m.restore()
+  if(objective)intelSquare(m,Math.round(midX+ratio*objective.x),Math.round(midZ+ratio*objective.z),Math.round(clamp(ratio*6,3,10)),true)
   for(const site of sim.relays){
    const {color,progress,active}=relayStatus(site)
    m.save();m.translate(midX+site.x*ratio,midZ+site.z*ratio)
@@ -1576,16 +1815,19 @@ async function boot(){
    m.fillRect(midX+ratio*u.x-r,midZ+ratio*u.z-r,2*r,2*r)
   }
   m.strokeStyle='#ffffffbf';m.lineWidth=2
-  for(const player of sim.players)if(player.descent){
-   const {x,z,arrives}=player.descent
-   m.beginPath();m.arc(midX+x*ratio,midZ+z*ratio,ratio*(10+9*max(0,arrives-sim.time)),0,tau)
-   m.strokeStyle='#ff8745';m.lineWidth=3;m.stroke()
-  }
-  m.strokeStyle='#ffffffbf';m.lineWidth=2
   const left=max(1,midX+(focusX-cx()/scale)*ratio),top=max(1,midZ+(focusZ-zoom/2/shrink)*ratio)
   const right=min(mini.width-1,midX+(focusX+cx()/scale)*ratio),bottom=min(mini.height-1,midZ+(focusZ+zoom/2/shrink)*ratio)
   m.strokeRect(left,top,right-left,bottom-top)
   drawRallies(m,rallies,p=>({x:midX+p.x*ratio,y:midZ+p.z*ratio}),true)
+  for(const [team,player] of sim.players.entries())if(player.citadel){
+   const {x,z}=player.citadel
+   aimCircle(m,midX+x*ratio,midZ+z*ratio,assets.citadel.radius*ratio,1,team?'#ff826d':assets.citadel.color,false)
+  }
+  for(const {x,z} of targets)aimCircle(m,midX+x*ratio,midZ+z*ratio,assets[mode].radius*ratio,1,assets[mode].color,true)
+  for(const [team,player] of sim.players.entries())if(player.descent){
+   const {x,z,arrives}=player.descent
+   orbit.marker(m,midX+x*ratio,midZ+z*ratio,window.orbitalRules.radius*ratio,arrives-sim.time,strikeColor(team))
+  }
  }
  const exits=new WeakMap()
  function rallyPoints(){
@@ -1684,8 +1926,8 @@ async function boot(){
   mask.clearRect(0,0,shade.width,shade.height)
   mask.fillStyle='#091b30a6';mask.fillRect(0,0,shade.width,shade.height)
   mask.globalCompositeOperation='destination-out'
-  for(const u of sim.units)if(!u.team||u.code==='B1'){
-   const r=u.team?12:sight(u)+3
+  for(const u of sim.units)if(!u.team){
+   const r=sight(u)+3
    const x=shade.width/2+u.x,y=shade.height/2+u.z,g=mask.createRadialGradient(x,y,.77*r,x,y,r)
    g.addColorStop(0,'#000');g.addColorStop(1,'#0000')
    mask.fillStyle=g;mask.fillRect(x-r,y-r,2*r,2*r)
@@ -1781,14 +2023,43 @@ async function boot(){
   c.restore()
  }
  function overlay(dt){
+  if(pilot.active){
+   pilot.draw(dt)
+   if(pilot.active){particles(dt);drawCharge();return}
+  }
+  const contacts=sim.contacts()
+  const objective=sim.units.find(unit=>unit.team&&unit.code==='B1'&&!parts.get(unit)?.seen)
+  updateRemembered(contacts)
   fog()
   if(bounds.atlas)atlasUI.overlay(c,sim,{width:width-rail,height,scale,shrink,mouse,inspect:!mode&&!drag})
   c.save();c.strokeStyle='#ffd08a';c.setLineDash([4,4]);c.lineWidth=2
-  for(const contact of ui.contacts()){
+  let hovered=null
+  for(const contact of contacts){
    const p=pos(contact)
+   if(contact.building){
+    const overview=scale<5
+    const radius=overview?clamp(scale*3,2.5,4):max(10,sim.defs[contact.code].r*scale)
+    if(p.x<-radius||p.x>width-rail+radius||p.y<-radius||p.y>height+radius)continue
+    if(overview)intelSquare(c,p.x,p.y,radius)
+    else{
+     c.save();c.translate(p.x,p.y);c.scale(1,shrink)
+     c.strokeStyle=memoryColor;c.lineWidth=2
+     c.setLineDash([radius*.32,radius*1.36,radius*.32,0])
+     c.strokeRect(-radius,-radius,radius*2,radius*2)
+     c.restore()
+     if(contact.progress<1)label(p,'SITE  '+Math.floor(contact.progress*100)+'%',memoryColor)
+    }
+    if(hypot(mouse.x-p.x,(mouse.y-p.y)/shrink)<max(8,radius))hovered=contact
+    continue
+   }
    if(p.x<0||p.x>width-rail||p.y<0||p.y>height)continue
    c.strokeRect(p.x-8,p.y-8,16,16)
    if(scale>5)label({x:p.x,y:p.y-15},'Last seen '+Math.floor(sim.time-contact.time)+'s','#ffd08a')
+  }
+  if(objective){
+   const p=pos(objective)
+   intelSquare(c,p.x,p.y,clamp(scale*5,5,9),true)
+   label({x:p.x,y:p.y-20},'ENEMY HQ',clr(1))
   }
   c.restore()
   if((mode==='B4'||mode==='B5')&&mouse.x<width-rail)showReach(ground(mouse.x,mouse.y),mode,true)
@@ -1841,25 +2112,44 @@ async function boot(){
   particles(dt);weather()
   const rallies=rallyPoints()
   drawRallies(c,rallies,pos)
-  if(!mode&&!drag&&mouse.x<width-rail){
-   const unit=pick(mouse)
+  drawCharge()
+  citadels.draw(sim,pos,scale,shrink,width-rail,height)
+  const inspecting=!mode&&!drag&&mouse.x<width-rail&&field.matches(':hover')
+  const unit=inspecting?pick(mouse):null
+  const expanded=cards.update(unit)
+  if(inspecting&&!expanded){
    if(unit)label({x:mouse.x,y:mouse.y-24},(unit.team?'Enemy · ':partner(unit)?'Ally '+factionOf(unit)+' · ':'')+title(unit.code,unit)+'  '+Math.ceil(unit.hp)+' HP',unitColor(unit))
+   else if(hovered)label({x:mouse.x,y:mouse.y-24},title(hovered.code,1)+' · Last seen '+time(sim.time-hovered.time)+' ago',memoryColor)
   }
   $('mode').hidden=!mode
   const prompt=ui.draw(c,ground(mouse.x,mouse.y),scale,shrink)
+  const asset=assets[mode]
+  let targets=[]
   if(ui.placing())$('mode').textContent=prompt
   else if(mode==='rally')$('mode').textContent='Rally · Click the battlefield or minimap · Esc cancels'
   else if(mode==='advance')$('mode').textContent='Advance and engage · Click a destination'
+  else if(asset){
+   const pt=mapAim||(field.matches(':hover')?ground(mouse.x,mouse.y):null)
+   const outside=pt&&(Math.abs(pt.x)>bounds.halfX||Math.abs(pt.z)>bounds.halfZ)
+   $('mode').textContent=asset.name+' · '+(outside?'Outside map':'Click battlefield or minimap')+' · Esc cancels'
+   if(pt&&!outside){
+    targets=mode==='warp'?sim.warpPoints(selected,pt.x,pt.z):[pt]
+    for(const target of targets){
+     const screen=pos(target)
+     aimCircle(c,screen.x,screen.y,asset.radius*scale,shrink,asset.color,true)
+    }
+   }
+  }
   else if(mode){
-   const pt=ground(mouse.x,mouse.y),orb=mode==='orbital',error=orb?'':sim.checkBuild(mode,pt.x,pt.z)
-   $('mode').textContent=(orb?'Target orbital strike':title(mode)+' · '+(error||'Click to build'))+'   /   Esc cancels'
-   if(mouse.x<width-rail)ring(mouse,(orb?10:sim.defs[mode].r)*scale,error?'#ff6242':orb?'#ffbd4a':'#b8ff73',true)
+   const pt=ground(mouse.x,mouse.y),error=sim.checkBuild(mode,pt.x,pt.z)
+   $('mode').textContent=title(mode)+' · '+(error||'Click to build')+'   /   Esc cancels'
+   if(mouse.x<width-rail)ring(mouse,sim.defs[mode].r*scale,error?'#ff6242':'#b8ff73',true)
   }
   if(drag?.button===0){
    const w=mouse.x-drag.x,h=mouse.y-drag.y
    c.fillStyle='#c4f97928';c.fillRect(drag.x,drag.y,w,h);c.strokeStyle='#d2ff80';c.strokeRect(drag.x,drag.y,w,h)
   }
-  minimap(rallies)
+  minimap(rallies,contacts,objective,targets)
  }
  function pick(point,team=null){
   let result=null,best=Infinity
@@ -1878,10 +2168,11 @@ async function boot(){
   }
   return result
  }
- function choose(list,add=false){
+ function choose(list,add=false,slot=''){
+  selectedGroup=slot
   selected=add?selected.filter(u=>!list.includes(u)).concat(list.filter(u=>!selected.includes(u))):list
   if(selected.some(u=>!u.building))selected=selected.filter(u=>!u.building)
-  if(selected.length)sound.tone(530,850,.09)
+  if(selected.length)sound.cue('select',selected[0])
   const u=selected[0]
   if(u?.building&&!ui.open()){
    if(u.code==='B2')show('tech')
@@ -1911,13 +2202,13 @@ async function boot(){
   log('Rally point set',false,target);hud()
  }
  function command(pt,target,append=false){
-  if(mode){mode='';return}
+  if(mode){mode='';hud();return}
   if(selected.some(canRally))return setRally(pt)
   if(target&&!target.team&&!selected.some(u=>u.code==='I5'))target=null
   const err=append?ui.append(pt,target):sim.order(selected,pt.x,pt.z,target)
   if(err)return log(err,true)
   spawnFx('order',target||pt,.57,target?.team?clr(1):'#e0ff89',1.3)
-  sound.cue(append?'queue':target?.team?'attack':'move')
+  sound.cue(append?'queue':target?.team?'attack':'move',selected[0])
  }
  function place(pt){
   if(mode==='rally')return setRally(pt)
@@ -1925,21 +2216,54 @@ async function boot(){
   if(mode==='advance'){
    const error=sim.order(selected,pt.x,pt.z,null,true)
    if(error)log(error,true)
-   else{sound.cue('attack');spawnFx('order',pt,.6,'#ffbf67',1.6)}
+   else{sound.cue('attack',selected[0]);spawnFx('order',pt,.6,'#ffbf67',1.6)}
    mode='';return
   }
-  const err=mode==='orbital'?sim.strike(pt.x,pt.z):sim.build(mode,pt.x,pt.z)
+  const err=assets[mode]?assets[mode].use(pt):sim.build(mode,pt.x,pt.z)
   if(err)return log(err,true)
-  mode='';sound.tone(320,900,.24);hud()
+  mode='';sound.cue('place');hud()
  }
  const field=$('field'),mini=$('mini')
+ const pilot=createFirstPerson({
+  T,scene,c,parts,groundY,sound,title,visible,reduced,log,plumes,sim:()=>sim,climate:()=>climate,
+  faction:factionOf,color:unitColor,selected:()=>selected,playing:()=>playing&&!paused&&sim.winner===null,
+  begin(){
+   mode='';drag=null;keys={};mapAim=null;mapPan=false;cards.hide()
+   updateRemembered([]);shadowExtent(34)
+  },
+  restore(){keys={};drag=null;selected=selected.filter(u=>u.hp>0);center();hud()}
+ })
+ const cards=createUnitCard({
+  thumbnail,
+  enabled:()=>playing&&!paused&&!pilot.active&&!drag&&!mode&&!ui.open()&&sim.winner===null,
+  inspect(code,unit){
+   if(!code||unit?.hp<=0)return null
+   const faction=unit?factionOf(unit):producerFaction(code)||factionOf()
+   const data=sim.unitInfo(code,faction,unit)
+   if(!data)return null
+   const model=key(code,faction),item=roster[model],enemy=!!unit?.team
+   const ally=unit?partner(unit):online?.coop&&productionSeat(code)!==online.seat
+   return {...data,model,enemy,faction,
+    relation:enemy?'Enemy':ally?'Ally':unit?'Friendly':code.startsWith('B')?'Build':'Production',
+    name:item.kit||item.name,role:item.kit?item.name+' · '+item.role:item.role,
+    power:-sim.defs[code].power+(code==='B12'&&!enemy&&sim.players[0].tech.reactors?8:0),
+    veterancy:!!unit&&!unit.building,progress:unit?.progress}
+  }
+ })
  const routeMode=()=>mode==='rally'||mode==='advance'||mode==='waypoint'
  field.oncontextmenu=mini.oncontextmenu=e=>e.preventDefault()
  field.onpointerdown=e=>{
   if(!playing||paused)return
   if(document.activeElement!==document.body)document.activeElement.blur()
   mouse={x:e.clientX,y:e.clientY}
-  if(e.button===2)return command(relayOrder(mouse),pick(mouse),e.shiftKey)
+  if(e.button===2){
+   const target=pick(mouse)||sim.units.find(u=>{
+    if(!u.team||u.code!=='B1')return false
+    const point=pos(u)
+    return hypot(point.x-mouse.x,point.y-mouse.y)<13
+   })
+   return command(relayOrder(mouse),target,e.shiftKey)
+  }
   if(mode&&e.button===0)return place(routeMode()?relayOrder(mouse):ground(mouse.x,mouse.y))
   drag={...mouse,button:e.button,focusX,focusZ}
   field.setPointerCapture(e.pointerId)
@@ -1972,17 +2296,26 @@ async function boot(){
   const after=ground(e.clientX,e.clientY)
   focusX+=before.x-after.x;focusZ+=before.z-after.z;center()
  }
+ let mapAim=null,mapPan=false
+ function mapPoint(e,b=mini.getBoundingClientRect()){
+  return {x:(2*(e.clientX-b.left)/b.width-1)*bounds.halfX,z:(2*(e.clientY-b.top)/b.height-1)*bounds.halfZ}
+ }
  function mapClick(e){
   if(!playing||paused)return
   const b=mini.getBoundingClientRect()
-  let x=(2*(e.clientX-b.left)/b.width-1)*bounds.halfX,z=(2*(e.clientY-b.top)/b.height-1)*bounds.halfZ
+  let {x,z}=mapPoint(e,b)
+  if(assets[mode]){
+   if(e.button===2){mode='';hud()}
+   else if(e.button===0)place({x,z})
+   return
+  }
   if(e.button===2||routeMode()){
    const site=sim.relays.find(s=>hypot((x-s.x)*b.width/(2*bounds.halfX),(z-s.z)*b.height/(2*bounds.halfZ))<10)
    if(site){x=site.x;z=site.z}
   }
   if(routeMode()&&e.button===0)place({x,z})
   else if(e.button===2){
-   const enemy=sim.units.find(u=>u.team&&parts.get(u)?.seen&&hypot(x-u.x,z-u.z)<u.r+1)
+   const enemy=sim.units.find(u=>u.team&&(u.code==='B1'||parts.get(u)?.seen)&&hypot(x-u.x,z-u.z)<u.r+1)
    command({x,z},enemy,e.shiftKey)
   }else{
    if(priorCamera){zoom=priorCamera[2];resetOverview()}
@@ -1990,19 +2323,27 @@ async function boot(){
    focusX=x;focusZ=z;center()
   }
  }
- mini.onpointerdown=mapClick;mini.onpointermove=e=>{if(e.buttons===1)mapClick(e)}
+ mini.onpointerdown=e=>{mapPan=e.button===0&&!assets[mode]&&!routeMode();mapClick(e)}
+ mini.onpointermove=e=>{mapAim=mapPoint(e);if(mapPan&&e.buttons===1)mapClick(e)}
+ mini.onpointerleave=()=>{mapAim=null;mapPan=false}
+ mini.onpointerup=mini.onpointercancel=()=>{mapPan=false}
  $('army').onclick=()=>choose(sim.units.filter(inMyArmy))
  $('attack').onclick=()=>{
-  if(selected.some(canRally)){mode=mode==='rally'?'':'rally';sound.tone();hud();return}
+  if(selected.some(canRally)){mode=mode==='rally'?'':'rally';sound.cue('select');hud();return}
   if(!selected.some(u=>!u.building))return log('Select mobile units',true)
-  mode='advance';sound.tone()
+  mode='advance';sound.cue('select')
  }
- $('halt').onclick=()=>{sim.stop(selected);mode='';sound.tone(640,320)}
+ $('halt').onclick=()=>{sim.stop(selected);mode='';sound.cue('cancel',selected[0])}
  $('home').onclick=home
- $('strike').onclick=()=>{if(sim.players[0].cooldowns.orbital)return log('Orbital strike charging',true);mode='orbital'}
+ for(const [key,asset] of Object.entries(assets))asset.button.onclick=()=>{
+  if(!playing||paused)return
+  drag=null;mode=mode===key?'':key
+  sound.cue(mode?'select':'cancel');hud()
+ }
  function pause(){
   if(paused)return
-  paused=true;keys={};drag=null
+  pilot.exit()
+  paused=true;keys={};drag=null;cards.hide()
   sound.pause(true)
   const end=playing&&sim.winner!==null
   const draw=end&&sim.winner===-1
@@ -2063,27 +2404,38 @@ async function boot(){
  }
  $('resume').onclick=resume;$('guide').onclick=$('pause').onclick=pause
  $('panel').oncancel=e=>{e.preventDefault();resume()}
- let lastGroup='',lastTap=0
+ let selectedGroup='',lastGroup='',lastTap=0
  onkeydown=e=>{
-  if(!playing)return
+  if(!playing||e.defaultPrevented)return
   if(e.target.closest?.('select,input,textarea,[contenteditable]')){keys={};return}
+  if(e.code==='Space'&&e.target.closest?.('#catalog button:focus-visible,#warAssets button:focus-visible,#pilot:focus-visible'))return
   if(e.code==='Space'&&e.target.closest?.('button:focus-visible')&&paused&&e.target.id!=='resume')return
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)paused?resume():pause();return}
   if(paused)return
   const k=e.key.toLowerCase()
-  if(e.metaKey||e.altKey||e.ctrlKey&&!/^[1-9]$/.test(k))return
+  const slot=/^Digit([1-9])$/.exec(e.code)?.[1]||(/^[1-9]$/.test(k)?k:'')
+  if(e.metaKey||e.altKey||e.ctrlKey&&!slot)return
+  if(slot){
+   e.preventDefault()
+   if(e.repeat)return
+   if(e.shiftKey||e.ctrlKey){
+    lastGroup='';lastTap=0
+    if(!selected.length&&e.shiftKey)return log('Select units to save a strike group',true)
+    groups[slot]=selected.slice()
+    selectedGroup=slot
+    log('Strike group '+slot+(selected.length?' saved':' cleared'))
+    hud()
+   }else if(groups[slot]){
+    const now=performance.now()
+    choose(groups[slot].filter(u=>u.hp>0),false,slot)
+    if(slot===lastGroup&&now-lastTap<380&&selected[0])ui.jump(selected[0])
+    lastTap=now;lastGroup=slot
+   }
+   return
+  }
   keys[k]=true
   if(e.repeat)return
-  if(k==='escape'){e.preventDefault();if(mode)mode='';else if(ui.open())ui.close();else if(selected.length)choose([]);else pause()}
-  if(/^[1-9]$/.test(k)){
-   e.preventDefault()
-   if(e.ctrlKey){groups[k]=selected.slice();log('Group '+k+' saved')}
-   else if(groups[k]){
-    choose(groups[k].filter(u=>u.hp>0))
-    if(k===lastGroup&&performance.now()-lastTap<380&&selected[0])ui.jump(selected[0])
-    lastTap=performance.now();lastGroup=k
-   }
-  }
+  if(k==='escape'){e.preventDefault();if(mode){mode='';hud()}else if(ui.open())ui.close();else if(selected.length)choose([]);else pause()}
   const action=ui.shortcut(k)
   if(action){e.preventDefault();$(action).click()}
  }
@@ -2091,7 +2443,10 @@ async function boot(){
  onblur=()=>{keys={};drag=null;if(playing&&!paused&&!online)pause()}
  onresize=()=>{resize();if(playing){if(priorCamera)zoom=maxZoom();center()}}
  function begin(saved=null,restartRules=null){
+  pilot.exit()
   ++epoch
+  citadels.reset()
+  warps.reset()
   $('panel').close()
   if(showcase)scene.remove(showcase)
   clearModels()
@@ -2107,7 +2462,7 @@ async function boot(){
   const rules=saved?(saved.state.rules||{...ui.rules(theme,true),classic:true}):restartRules||ui.rules(theme,mission)
   sim=online?network.connect(map,online):createMatch(map,difficulty,mission,rules)
   ui.reset()
-  lastGroup='';lastTap=0
+  selectedGroup='';lastGroup='';lastTap=0
   $('liveObjective').hidden=!sim.mission
   if(sim.mission)$('liveTitle').textContent=sim.mission.name+' / Act '+sim.mission.chapter
   if(saved){
@@ -2248,10 +2603,13 @@ async function boot(){
    sun.target.position.set(-bounds.baseX,0,bounds.baseZ)
    weather()
   }else{
-   const axis=(a,b)=>keys[a]||keys[b]?1:0
-   focusX+=(axis('d','arrowright')-axis('a','arrowleft'))*dt*zoom*.82
-   focusZ+=(axis('s','arrowdown')-axis('w','arrowup'))*dt*zoom*.82
-   center();sun.target.position.set(focusX,0,focusZ)
+   if(pilot.active)pilot.input(dt)
+   if(!pilot.active){
+    const axis=(a,b)=>keys[a]||keys[b]?1:0
+    focusX+=(axis('d','arrowright')-axis('a','arrowleft'))*dt*zoom*.82
+    focusZ+=(axis('s','arrowdown')-axis('w','arrowup'))*dt*zoom*.82
+    center()
+   }
    sim.step(dt)
    trails.update()
    selected=selected.filter(u=>u.hp>0)
@@ -2259,7 +2617,10 @@ async function boot(){
    if(sim.time>=nextHud){hud();nextHud=sim.time+.2}
   }
   // In the strategic view, render moving units as live markers over a slower terrain layer.
-  const strategic=playing&&scale<2&&quality()!=='high'
+  const strategic=playing&&!pilot.active&&scale<2&&quality()!=='high'
+  const view=pilot.active?pilot.camera:playing?cam:film
+  const viewX=pilot.unit?.x??focusX,viewZ=pilot.unit?.z??focusZ,span=pilot.active?27:zoom
+  if(playing)sun.target.position.set(viewX,0,viewZ)
   const mapView=strategic?[epoch,width,height,rail,focusX,focusZ,zoom,quality()].join('/'):''
   if(!strategic||mapView!==lastMapView||clock>=nextMapPaint){
    const lightOffset=playing?vec(-63,46,48).multiplyScalar(max(1,sun.shadow.camera.right/64)):vec(-56,42,-32)
@@ -2270,12 +2631,14 @@ async function boot(){
    }
    const wind=reduced()?0:clock
    map.breeze.value=wind
-   atmosphere.update(playing?cam:film,focusX,focusZ,zoom,wind,climate,bounds,playing&&sim.weather?.active,playing?sim.environment?.night||0:0,quality(),map.destructibles)
-   if(playing)map.vegetation?.(focusX,focusZ,zoom,sim.units,unit=>!!parts.get(unit)?.seen,clock)
+   atmosphere.update(view,viewX,viewZ,span,wind,climate,bounds,playing&&sim.weather?.active,playing?sim.environment?.night||0:0,quality(),map.destructibles)
+   if(playing)map.vegetation?.(viewX,viewZ,span,sim.units,unit=>!!parts.get(unit)?.seen,clock)
    else map.vegetation?.(-bounds.baseX,bounds.baseZ,15,[{x:-bounds.baseX,z:bounds.baseZ,r:2.9,building:true}])
    const hidden=[]
    if(strategic)for(const e of parts.values())if(e.root?.visible){hidden.push(e.root);e.root.visible=false}
-   photograph(scene,playing?cam:film,reduced()?0:clock,climate,quality())
+   const ownRoot=parts.get(pilot.unit)?.root
+   if(ownRoot)ownRoot.visible=false
+   photograph(scene,view,reduced()?0:clock,climate,quality())
    for(const root of hidden)root.visible=true
    nextMapPaint=clock+.125
   }
@@ -2283,7 +2646,7 @@ async function boot(){
   if(playing&&sim.winner!==null){
    if(!alerts.end){
     alerts.end=clock+1.35
-    sound.tone(sim.winner?420:320,sim.winner?76:1140,1.21,.31)
+    sound.cue(sim.winner?'defeat':'victory')
    }
    if(clock>=alerts.end)pause()
   }
@@ -2294,7 +2657,8 @@ async function boot(){
    const entry=parts.get(event.to)
    if(entry)entry.until=sim.time+.6*flightTime(event.from)
   }
-  updateBodies(dt);processEvents();orbit.update(dt);vapor.update(dt);overlay(dt)
+  citadels.update(sim,reduced())
+  updateBodies(dt);warps.update(sim,parts,reduced());processEvents();orbit.update(dt);vapor.update(dt);overlay(dt)
  }
  requestAnimationFrame(draw)
 }

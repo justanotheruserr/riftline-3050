@@ -27,7 +27,7 @@ with LAN.GameServer(('127.0.0.1',0),origin) as server:
                 if data is None:
                     conn.request(method,path)
                 else:
-                    conn.request('POST',path,json.dumps(dict(protocol=LAN.PROTOCOL,**data)),
+                    conn.request('POST',path,json.dumps({'protocol':LAN.PROTOCOL,**data}),
                                  {'Origin':source,'Content-Type':'application/json'})
                 response=conn.getresponse()
                 assert response.status==status,(path,response.status)
@@ -46,6 +46,7 @@ with LAN.GameServer(('127.0.0.1',0),origin) as server:
         request('/LAN.py',404)
         request('/vendor/offline.js',404)
         lobby=dict(action='create',side='CN',theme='grass',rules=dict(mode='coop',enemy='AX',difficulty='easy'))
+        assert 'Game version changed' in request('/lan',data={**lobby,'protocol':LAN.PROTOCOL-1})['error']
         request('/lan',403,lobby,source='https://other.example.test')
         request('/lan',403,lobby,source='http://127.0.0.1:'+str(server.server_port))
         assert 'error' in request('/lan',data={**lobby,'rules':dict(mode='bad')})

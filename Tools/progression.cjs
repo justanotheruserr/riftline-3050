@@ -110,10 +110,13 @@ test('Useful jamming, interception and barrier absorption reward their support u
   }
 })
 
-test('All twelve projects obey prerequisites and survive a two-player save with their history',()=>{
+test('All fifteen projects obey prerequisites and survive a two-player save with their history',()=>{
   const sim=fresh()
   seed(sim,[['B2',0,-250,75],['B2',1,250,-75]])
-  assert.equal(sim.research.length,12)
+  assert.equal(sim.research.length,15)
+  for(const [code,prerequisite] of [['warp','reactors'],['deepScan','academy'],['lattice','resilience']]){
+    assert.deepEqual(sim.defs[code].requires,[prerequisite])
+  }
   for(const player of sim.players)player.credits=50000
   for(const code of sim.research.slice(3))assert.match(sim.canBuy(code),/^Research /)
   for(const code of sim.research){
@@ -124,7 +127,7 @@ test('All twelve projects obey prerequisites and survive a two-player save with 
     sim.step(sim.defs[code].seconds+.2)
     for(const player of sim.players)assert.equal(player.tech[code],true)
   }
-  assert.equal(sim.history.tech.length,24)
+  assert.equal(sim.history.tech.length,30)
   const copy=fresh()
   copy.restore(saved(sim))
   assert.deepEqual(copy.history.tech,sim.history.tech)

@@ -1,6 +1,10 @@
 # Foundry balance lab
 
-All 20 mobile units gained 16.3% to 26.4% base HP. All 13 structures gained 21.0% to 31.0%. The command center rose from 2,900 to 3,800 HP, rocket defense from 570 to 745, and laser defense from 509 to 665. A basic fighter now survives two launcher volleys and falls on the third. A light tank still falls to one orbital strike on open ground.
+All 20 mobile units gained 16.3% to 26.4% base HP. All 13 structures gained 21.0% to 31.0%. The command center rose from 2,900 to 3,800 HP, rocket defense from 570 to 745, and laser defense from 509 to 665. A basic fighter survives two launcher volleys and falls on the third.
+
+An orbital strike now destroys every opposing mobile unit whose footprint intersects the 10-unit blast radius, even a fully shielded Ace dreadnought. The six-second warning allows time to move. In the escape test a rocketeer starts at the center, waits 2.5 seconds, then clears the blast on open ground. Buildings take 480 base damage, or 384 with Fortification. Friendly forces are unaffected.
+
+A Citadel costs 1,200 credits. It blocks regular fire for up to 45 seconds after a two-second descent. Its 6,000 HP increases to 9,000 for deployments ordered after Citadel Lattice. It blocks the entire final hit and passes subsequent hits through. Orbital strikes bypass the dome. Warp Drive gives a dreadnought an escape option, but the ship cannot fire during the 1.6-second charge or 0.9-second recovery. A ship under fire can be destroyed before it jumps.
 
 Older saves retain their health percentages, shield levels and construction progress. Loading a save from version 2 or earlier applies the new health limits once, including faction bonuses for both allied commanders. Classic matches use the base values.
 
@@ -56,8 +60,11 @@ The lab seeds mobile units through the public snapshot API on a flat, empty clas
 | `node Tools/check.cjs` | Run the simulation scripts in fresh processes, stopping on the first failure. |
 | `node Tools/counter-check.cjs` | Check 27 expected results at gaps 10, 22 and 40, two orders and three step sizes. All 486 passed. Also checks mirror duels, two towers and movement states. |
 | `node Tools/ship-test.cjs` | Air production, refunds, rally points, shields, save recovery and continued flight after airstrip loss. |
-| `node Tools/durability.cjs` | Check three launcher volleys, dreadnought matchups, tower repairs, power loss, defense range and health migration. |
-| `node Tools/targeting.cjs` | Check unit priorities, support for allies, return fire, shield accounting and repair orders. |
+| `node Tools/pilot-check.cjs` | Pilot all 20 mobile classes and check movement, aim, visibility, repairs, cooldowns, stance, co-op ownership and handoff to map orders. |
+| `node Tools/durability.cjs` | Check orbital evacuation and damage, three launcher volleys, dreadnought matchups, tower repairs, power loss, defense range and health migration. |
+| `node Tools/citadel.cjs` | Check shield accounting, overlap, projected barriers, splash, orbital bypass, powered radar sight, group jumps, recovery, saves and multiplayer seat mapping. |
+| `node Tools/unit-info.cjs` | Compare card values with actual recruits, faction bonuses, promotions, live health, shield capacity and enemy visibility. |
+| `node Tools/targeting.cjs` | Check unit priorities, support for allies, approaches to distant attackers, return fire during retreat, shield accounting and repair orders. |
 | `node Tools/progression.cjs` | Sustained flight for all aircraft classes, contested captures, combat and support XP, promotions, research requirements and both players’ technology history. |
 | `node --expose-gc Tools/relay-check.cjs` | Check relay spacing and approach clearance in the three classic environments with three and five sites. |
 | `node --expose-gc Tools/atlas-metrics-classic.cjs` | Compare four legacy field signatures for save compatibility. |

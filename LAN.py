@@ -25,8 +25,8 @@ ROOMS = {}
 LOCK = threading.Lock()
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 SIDES = {'US','RU','CN','JP','AX'}
-PROTOCOL = 5
-RELEASE = '1.0.0'
+PROTOCOL = 6
+RELEASE = '1.0.1'
 MAX_BODY = 24576
 MAX_PENDING = 524288
 GRACE = 24
@@ -133,19 +133,33 @@ def validate_operation(cmd, scale, sites):
 
 
 def validate(cmd, scale=7, sites=5):
-    if type(cmd) is not dict or cmd.get('op') not in ['buy','cancel','build','order','rally','stop','strike','orders','doctrine']:
+    if type(cmd) is not dict or cmd.get('op') not in ['buy','cancel','build','order','rally','stop','strike','citadel','warp','direct','orders','doctrine']:
         raise ValueError('Unknown order')
     if cmd['op'] == 'orders':
         return validate_operation(cmd, scale, sites)
+    if cmd['op'] == 'direct':
+        validate_ids(cmd.get('ids'))
+        if set(cmd) != {'op','ids','input'} or len(cmd['ids']) != 1:
+            raise ValueError('Invalid pilot')
+        controls = cmd['input']
+        if controls is None:
+            return
+        if (type(controls) is not dict or set(controls) != {'x','z','heading','pitch','target','fire'}
+                or not within(controls['x'],-1,1) or not within(controls['z'],-1,1)
+                or not within(controls['heading'],-3.142,3.142) or not within(controls['pitch'],-1.571,1.571)
+                or type(controls['fire']) is not bool or (controls['target'] is not None
+                and (type(controls['target']) is not int or not 1 <= controls['target'] <= 2147483647))):
+            raise ValueError('Invalid pilot input')
+        return
     if 'commander' in cmd and (cmd['op'] not in ('buy','cancel') or type(cmd['commander']) is not int or cmd['commander'] not in (0,1)):
         raise ValueError('Invalid commander')
     if cmd['op'] in ['buy','cancel','build','doctrine']:
         code = cmd.get('code')
         if not isinstance(code, str) or not code.replace('-', '').replace('_', '').isalnum() or len(code)>32:
             raise ValueError('Unknown unit')
-    if cmd['op'] in ['build','order','rally','strike']:
+    if cmd['op'] in ['build','order','rally','strike','citadel','warp']:
         validate_point(cmd, scale)
-    if cmd['op'] in ['order','rally','stop']:
+    if cmd['op'] in ['order','rally','stop','warp']:
         validate_ids(cmd.get('ids'))
 
 

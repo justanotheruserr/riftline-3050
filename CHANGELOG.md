@@ -1,3 +1,29 @@
+# Riftline 3050 · 1.0.1
+December 31, 2026
+
+## First-person control
+
+Select one of the 20 mobile unit classes and press **V** or click **Pilot**. Move with WASD, look with the mouse or arrows and hold the right mouse button to zoom. Aim at a visible enemy and use the left mouse button or Space. Engineers repair damaged allied vehicles and structures. Press V or Esc to return to command. Taking control cancels that unit's earlier orders. Aircraft keep their normal altitude. Co-op players can each pilot one unit from their own army.
+
+## Movement and intelligence
+
+- Mixed formations match their slowest member. Fixed crawling after turns and removed movement bonuses based on route length and map size.
+- Idle troops can respond to an attacker beyond their normal search area. Moving troops can return fire while keeping their route. Passive stance still takes priority.
+- Scouted structures stay on the map at their last known positions until you revisit them. Contacts for mobile units fade after 12 seconds.
+- Hover or focus a unit card for health, strengths, weaknesses, range and other stats. Shift plus 1 through 9 saves strike groups. Tap the number to recall one or double-tap to center the view.
+
+## War assets and research
+
+- Choose **Orbital strike** or **Citadel shield** from War Assets. Aim on the battlefield, overview or minimap, including unexplored ground.
+- Orbital strikes give a six-second warning and destroy enemy mobile units touching the blast, including shielded aircraft. Buildings take 480 damage before protection. Friendly units are safe.
+- Citadel costs 1,200 credits, takes two seconds to land and protects allies while they fire out. Its 6,000 HP barrier lasts up to 45 seconds. Orbital strikes bypass it.
+- Tier V adds **Warp Drive**, **Deep Scan** and **Citadel Lattice**. A Sky dreadnought can charge, jump to a new position and recover before firing. Each ship takes 45 seconds to recharge. Reduced motion skips the moving warp effect.
+
+## Audio and multiplayer
+
+- Added 74 original Sound clips. Unit actions, footsteps, engines, firing, repair, impacts, ability effects and command feedback use layered recordings. The listener follows the camera, including the direction you face in first person.
+- Multiplayer uses protocol 6. Update both games, restart the host and send a new room invite. See [Multiplayer](Multiplayer.md).
+
 # Riftline 3050 · 1.0.0
 December 31, 2026
 

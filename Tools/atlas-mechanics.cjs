@@ -146,7 +146,7 @@ console.log('Power, workshop, contested suspension, scaled income, depletion and
   const point=cells.road
   const vehicle=place(unit(sim,'02',1),point)
   assert.equal(sim.strike(point.x,point.z),'')
-  sim.step(1.3)
+  sim.step(orbitalRules.warning)
   assert.equal(vehicle.hp,0)
   const scar=sim.environment.scars[0]
   assert.equal(scar.level,3)

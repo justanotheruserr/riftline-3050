@@ -1,6 +1,6 @@
 function soundEngine(){
- let ctx,master,noise,session=0,front=false,paused=true,climate,returns
- const tracks={},bank={},loops=[],voices=new Set(),recent=new Map(),tones=new Set()
+ let ctx,master,loading,session=0,front=false,paused=true,climate,returns
+ const tracks={},bank={},loops=[],voices=new Set(),recent=new Map(),buttons=new Set()
  const {min,max,random,hypot}=Math
  const vary=(value,spread=.07)=>value*(1+(2*random()-1)*spread)
  const camera={x:0,z:0,zoom:49,halfWidth:34,rightX:1,rightZ:0}
@@ -9,15 +9,47 @@ function soundEngine(){
   desert:[[.134,4400,.28,.68],[.264,2350,.16,-.72]],
   snow:[[.052,1950,.14,-.42],[.118,1250,.075,.53]]
  }
+ const engines=new Map()
  const shots={
-  I1:[1.61,4300],I2:[1.33,1330],I3:[.89,6200],I4:[1.9,7800],
-  '01':[.65,520],'02':[.83,780],'03':[.62,415],'04':[.88,1100],
-  '05A':[1.54,3800],'05B':[1.42,2900],'05C':[1.29,2600],'05D':[1.22,2360],'05F':[1.36,3060],
-  '06':[1.14,2140],'07':[1.72,5100],'08':[1.08,1720],'09':[1.18,2060],
-  '10':[.76,860],'11':[.5,660],B4:[.8,1050],B5:[1.47,4700]
+  I1:['crack',1.06,.37,'piston'],I2:['exhaust',1.12,.39,'blastShort'],I3:['punch',.92,.55,'crack'],I4:['snap',1.15,.24,'cycle'],
+  '01':['cannon',.97,.66,'cycle'],'02':['blastShort',1.15,.43,'piston'],'03':['shock',.85,.61,'howl'],'04':['howl',.94,.44,'snap'],
+  '05A':['snap',1.08,.34,'crack'],'05B':['snap',1.17,.25,'spark'],'05C':['flux',1.15,.23,'bolt'],'05D':['surge',1.13,.27,'plate'],
+  '05F':['crack',1.19,.24,'airlock'],'06':['rattle',.96,.39,'plate'],'07':['spark',1.21,.26,'piston'],'08':['exhaust',1.18,.33,'salvo'],
+  '09':['howl',1.14,.41,'crack'],'10':['shock',1.16,.43,'exhaust'],'11':['beam',.87,.36,'cannon'],
+  B4:['exhaust',.85,.52,'metal'],B5:['beam',1.07,.38,'crack']
  }
- const rockets=new Set(['I2','04','03','B4','10','08','09'])
+ const drives={
+  '01':['diesel',.92],'02':['tracks',1.11],'03':['tracks',.78],'04':['carrier',.84],
+  '05A':['scout',1.16],'05B':['engine',1.05],'05C':['scout',1.02],'05D':['engine',.85],'05F':['scout',.89],
+  '06':['carrier',1.02],'07':['fan',1.14],'08':['rotor',1.02],'09':['flight',1.16],'10':['jet',.95],'11':['turbine',.78]
+ }
+ const kit={I1:['strap',1.04],I2:['buckle',.82],I3:['cloth',.97],I4:['strap',1.22],I5:['buckle',1.12]}
+ const actions={
+  warpCharge:[54,1.8,.55,['spool',.52,1.69,0,0]],
+  warpArrive:[66,2,.74,['tear',.59,1],['shockwave',.34,1.22,.065]],
+  warpReady:[35,.55,.23,['glints',.16,1.17]],
+  citadelDrop:[84,1.6,.6,['descent',.47,1.3,0,0]],
+  citadelReady:[64,1.6,.65,['clamps',.4,1.19],['canopy',.37,1.08,.12]],
+  citadelHit:[34,.86,.35,['deflect',.32,1.04],['spark',.1,.83,.03]],
+  citadelDown:[58,1.4,.59,['collapseField',.42,1],['shards',.2,.85,.24]],
+  jam:[24,.61,.32,['jammer',.22,1.11]],
+  dash:[17,.5,.12,['dash',.18,1.23],['strap',.08,1.08]],
+  construct:[29,.64,.3,['footing',.32,.91],['rig',.18,1.07,.42]],
+  built:[26,.55,.2,['jack',.21,.91],['latch',.12,1.04,.47]],
+  ready:[23,.52,.2,['latch',.18,1.05],['brake',.1,1.34,.18]],
+  orbital:[125,3,1,['column',.72,.97],['thunder',.47,.89],['shockwave',.47,1.03,.16],['tremor',.37,.92,.38]],
+  turn:[16,.22,.1,['tracks',.068,1.48]],
+  brake:[17,.32,.13,['brake',.11,1.07],['piston',.052,.81,.09]]
+ }
  const explosive=new Set(['01','02','03','04','B4','10','I2'])
+ const cues={
+  select:['switch',1.07,.21],move:['toggle',.99,.25,'bolt'],queue:['switch',1.25,.2,'plate'],
+  attack:['lever',1.1,.2,'toggle'],confirm:['bolt',1.13,.18],cancel:['lever',.86,.14],
+  place:['plate',.9,.2,'switch'],promote:['medal',1.13,.23,'chime'],capture:['relay',1,.25,'chime'],
+  research:['chime',.88,.22,'latch'],built:['switches',.89,.21,'bolt'],ready:['switch',1.25,.19,'buckle'],
+  pilot:['switches',1.05,.24,'buckle'],release:['lever',.89,.19,'switch'],
+  lost:['bolt',.66,.22,'lever'],neutral:['toggle',.88,.19],victory:['lever',.98,.24,'surge'],defeat:['plate',.66,.21,'punch']
+ }
  function level(immediate=false){
   if(!ctx)return
   const adjust=(bus,value,time)=>immediate?bus.gain.setValueAtTime(value,ctx.currentTime):
@@ -48,9 +80,14 @@ function soundEngine(){
   ++session;paused=true
   for(const src of loops)src.stop()
   loops.length=0
-  for(const src of tones)src.stop()
-  tones.clear()
+  for(const src of buttons)src.stop()
+  buttons.clear()
   for(const voice of voices)release(voice,true)
+  for(const engine of engines.values()){
+   engine.gain.disconnect()
+   engine.src.stop()
+  }
+  engines.clear()
   recent.clear()
   if(returns)for(const pair of returns)for(const out of pair.outputs)out.disconnect()
   returns=null
@@ -65,23 +102,27 @@ function soundEngine(){
   if(!master){
    master=ctx.createGain()
    const compressor=ctx.createDynamicsCompressor()
+   compressor.threshold.value=-17
+   compressor.knee.value=10
+   compressor.ratio.value=5
+   compressor.attack.value=.003
+   compressor.release.value=.2
    master.connect(compressor).connect(ctx.destination)
    for(const k of ['score','ambience','effects']){
     tracks[k]=ctx.createGain()
     tracks[k].connect(master)
    }
-   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
-   const data=noise.getChannelData(0)
-   for(let i=0;i<data.length;i++)data[i]=random()*2-1
-   for(const [key,encoded] of Object.entries({...window.SOUNDS,...window.RIFT_FOLEY})){
-    bank[key]=decode(encoded)
-   }
+   loading=Promise.all(Object.entries({...window.SOUNDS,...window.RIFT_FOLEY}).map(async([key,encoded])=>{
+    bank[key]=await decode(encoded)
+   }))
   }
   level(true)
   const taps=reflections[theme]||reflections.grass
   returns=[echoPair(taps,1),echoPair(taps,1.32)]
-  const loop=async(key,volume,bus)=>{
-   const buffer=await bank[key]
+  await loading
+  if(token!==session)return
+  const loop=(key,volume,bus)=>{
+   const buffer=bank[key]
    if(!buffer||token!==session)return
    const src=ctx.createBufferSource(),gain=ctx.createGain()
    src.buffer=buffer;src.loop=true
@@ -89,7 +130,8 @@ function soundEngine(){
    src.connect(gain).connect(tracks[bus])
    loops.push(src);src.start()
   }
-  await Promise.all([loop('music',.58,'score'),loop(theme,.95,'ambience'),...Object.values(bank)])
+  loop('music',.58,'score')
+  loop(theme,.95,'ambience')
  }
  function spatial(point,radius=32){
   const dx=point.x-camera.x,dz=point.z-camera.z
@@ -105,6 +147,14 @@ function soundEngine(){
  function listener(view){
   if(Object.keys(camera).every(key=>camera[key]===view[key]))return
   Object.assign(camera,view)
+  for(const engine of engines.values()){
+   if(ctx.currentTime>=engine.until-.51)continue
+   const space=spatial(engine.point,engine.radius)
+   engine.level=space.gain
+   engine.gain.gain.setTargetAtTime(space.gain*engine.volume,ctx.currentTime,.06)
+   engine.side.pan.setTargetAtTime(space.pan,ctx.currentTime,.055)
+   engine.filter.frequency.setTargetAtTime(space.cutoff,ctx.currentTime,.06)
+  }
   for(const voice of voices){
    const space=spatial(voice.point,voice.radius)
    voice.level=space.gain*voice.priority
@@ -126,7 +176,7 @@ function soundEngine(){
   const space=spatial(point,radius),now=ctx.currentTime,level=space.gain*priority
   if(level<.022)return
   const channel=type+Math.round(space.pan*2),last=recent.get(channel)
-  if(last&&now-last.time<(type==='move'?.095:.032)&&level<last.level*1.4)return
+  if(last&&now-last.time<(type==='foot'?.095:.032)&&level<last.level*1.4)return
   if(voices.size>=24){
    let weakest,score=level
    for(const voice of voices){
@@ -147,7 +197,7 @@ function soundEngine(){
    gain.connect(send).connect(returns[Number(random()<.45)].input)
   }
   const voice={point:{x:point.x,z:point.z,alt:point.alt},radius,priority,level,gain,filter,side,
-   when:now+space.delay+offset,sources:new Set(),pending:0}
+   when:now+space.delay+offset,sources:new Set()}
   voices.add(voice)
   return voice
  }
@@ -155,126 +205,159 @@ function soundEngine(){
   voice.sources.add(src)
   src.onended=()=>{
    voice.sources.delete(src)
-   if(!voice.sources.size&&!voice.pending)voices.delete(voice)
+   if(!voice.sources.size)voices.delete(voice)
   }
  }
- async function sample(voice,key,volume,pitch){
-  voice.pending++
-  const buffer=await bank[key]||await bank.blast
-  voice.pending--
-  if(!voices.has(voice))return
-  if(!buffer){
-   if(!voice.sources.size)voices.delete(voice)
-   return
-  }
+ function sample(voice,key,volume,pitch=1,offset=0,spread=.045){
+  const buffer=bank[key]
+  if(!buffer)return
   const src=ctx.createBufferSource(),gain=ctx.createGain()
   src.buffer=buffer
-  src.playbackRate.value=vary(pitch)
-  gain.gain.value=volume
+  src.playbackRate.value=vary(pitch,spread)
+  gain.gain.value=vary(volume,.08)
   src.connect(gain).connect(voice.filter)
   attach(voice,src)
-  src.start(max(ctx.currentTime,voice.when))
+  src.start(max(ctx.currentTime,voice.when+offset))
  }
- function accent(voice,frequency,end,volume,duration,offset=0,wave=null){
-  const now=voice.when+offset,src=wave?ctx.createOscillator():ctx.createBufferSource()
-  const gain=ctx.createGain(),filter=wave?src:ctx.createBiquadFilter()
-  if(wave)src.type=wave
-  else{
-   src.buffer=noise;filter.type='lowpass';filter.Q.value=2
-   src.connect(filter)
+ function motor(point,code,alien,pace,wet,cockpit){
+  const [motorName,pitch]=drives[code]||['engine',1]
+  const key=alien?'hover':motorName
+  const buffer=bank[key]
+  if(!buffer)return
+  const radius=point.air?26:19
+  const space=spatial(point,radius)
+  if(space.gain<.07)return
+  const now=ctx.currentTime,id=point.id??code
+  let engine=engines.get(id)
+  if(engine&&engine.until<=now){engines.delete(id);engine=null}
+  if(!engine){
+   if(engines.size>=8){
+    let quietest
+    for(const other of engines.values()){
+     if(!quietest||other.until<=now||other.level<quietest.level)quietest=other
+    }
+    if(!cockpit&&quietest.until>now&&quietest.level*1.4>=space.gain)return
+    quietest.gain.gain.setTargetAtTime(0,now,.025)
+    quietest.src.stop(now+.12)
+    engines.delete(quietest.id)
+   }
+   const src=ctx.createBufferSource(),gain=ctx.createGain(),side=ctx.createStereoPanner(),filter=ctx.createBiquadFilter()
+   src.buffer=buffer;src.loop=true
+   src.connect(filter).connect(gain).connect(side).connect(tracks.effects)
+   gain.gain.value=0
+   side.pan.value=space.pan
+   filter.type='lowpass';filter.frequency.value=space.cutoff
+   engine={id,src,gain,side,filter,radius,base:vary(pitch,.048)}
+   engines.set(id,engine)
+   src.onended=()=>{if(engines.get(id)===engine)engines.delete(id)}
+   src.start(now+space.delay,random()*buffer.duration)
   }
-  filter.frequency.setValueAtTime(vary(frequency,.12),now)
-  filter.frequency.exponentialRampToValueAtTime(end,now+duration)
-  gain.gain.setValueAtTime(.0001,now)
-  gain.gain.exponentialRampToValueAtTime(volume,now+min(.025,duration*.075))
-  gain.gain.exponentialRampToValueAtTime(.0001,now+duration)
-  filter.connect(gain).connect(voice.filter)
-  attach(voice,src)
-  if(wave)src.start(now)
-  else src.start(now,random()*.3)
-  src.stop(now+duration)
+  const {gain,src,filter,side}=engine
+  engine.point={x:point.x,z:point.z,alt:point.alt}
+  engine.level=space.gain
+  engine.volume=(point.air?.125:.145)*min(1,.45+.55*pace)
+  if(cockpit)engine.volume*=pace<.15?.7:1.18
+  engine.until=now+.86
+  src.playbackRate.setTargetAtTime(engine.base*(.76+.24*pace),now,.11)
+  filter.frequency.setTargetAtTime(space.cutoff,now,.06)
+  side.pan.setTargetAtTime(space.pan,now,.055)
+  gain.gain.cancelScheduledValues(now)
+  gain.gain.setTargetAtTime(space.gain*engine.volume,now,.05)
+  gain.gain.setTargetAtTime(0,now+(cockpit?.59:.35),cockpit?.06:.11)
+  src.stop(engine.until)
+  if(wet&&!point.air&&random()<.35){
+   const spray=acquire('spray',point,13,.19,0,0)
+   if(spray)sample(spray,'airlock',.055,1.24)
+  }
  }
  function event(type,point,options={}){
-  if(!ctx||paused)return
-  const {code=point.code,alien=false,delay=0,bank=0,pace=1,wet=false,count=1,gap=0}=options
+  if(!ctx||paused||!bank.crack)return
+  const {code=point.code,alien=false,delay=0,bank:barrel=0,pace=1,wet=false,count=1,gap=0}=options
   const flight=point.air,foot=point.code?.startsWith('I')
-  if(type==='fire'){
-   const heavy=['01','02','03'].includes(code),beam=code==='11'||code==='B5'||code==='I3'
-   const voice=acquire('fire'+code+bank,point,heavy?45:29,heavy?1.15:.85,heavy?.76:.4,bank*.108)
+  if(actions[type]){
+   const [radius,priority,echo,...layers]=actions[type]
+   if(!layers.some(([key])=>bank[key]))return
+   const voice=acquire(type,point,radius,priority,echo,delay)
+   if(voice)for(const layer of layers)sample(voice,...layer)
+  }else if(type==='fire'){
+   const heavy=['01','02','03','11'].includes(code)
+   const voice=acquire('fire'+code+barrel,point,heavy?49:32,heavy?1.2:.85,heavy?.8:.46,barrel*.108)
    if(!voice)return
-   const [pitch,freq]=shots[code]||shots.I1
-   sample(voice,rockets.has(code)?'launch':'pulse',alien?.115:heavy?.4:code==='11'?.135:.235,pitch)
-   if(alien||beam)accent(voice,alien?1540*pitch:890*pitch,alien?135:315,.125,alien?.29:.18,0,alien?'triangle':'sine')
-   for(let index=0;index<min(4,count);index++){
-    accent(voice,freq,freq*.18,(heavy?.45:.21)/(index+1),heavy?.33:.11,index*gap)
+   const [key,pitch,level,detail]=shots[code]||shots.I1
+   const rate=vary(pitch*(code==='11'?1+barrel*.087:1),.055)
+   const short=['snap','crack','spark'].includes(key)
+   const body=alien?(heavy?'arc':flight?'surge':'flux'):key
+   sample(voice,body,level,rate)
+   sample(voice,alien?key:detail,level*(alien?.34:.43),vary(rate,.11),random()*.022)
+   for(let index=1;key!=='rattle'&&index<min(4,count);index++){
+    const repeat=short?key:heavy?'blastShort':'snap'
+    sample(voice,repeat,level*(short?.8:.47)/Math.sqrt(index),rate,index*gap)
    }
-  }else if(type==='explode'||type==='orbital'){
-   const orbital=type==='orbital',big=point.building||point.r>=1.3
-   const voice=acquire(type,point,orbital?125:big?58:38,orbital?3:big?1.7:1.2,1,delay)
+  }else if(type==='explode'){
+   const big=point.building||point.r>=1.3
+   const voice=acquire(type,point,foot?16:big?58:38,foot?.45:big?1.7:1.2,foot?.15:1,delay)
    if(!voice)return
-   const key=orbital?'boom':point.building?'collapse':alien?'alien':big?'boom':'burst'
-   sample(voice,key,orbital?.8:big?.59:.37,orbital?.7:flight?1.14:foot?1.28:1)
-   accent(voice,orbital?350:big?485:920,92,orbital?.7:.39,orbital?1.6:big?.94:.38)
-   if(alien)accent(voice,1210,74,.15,.7,.045,'triangle')
-   else if(big||orbital)accent(voice,3700,250,.17,.52,vary(.09,.32))
+   if(foot){
+    sample(voice,'cloth',.28,.79)
+    sample(voice,alien?'spark':'buckle',.12,.76,.11)
+    return
+   }
+   const body=alien?'implosion':point.building?'collapse':big?(random()<.5?'shock':'cannon'):(random()<.5?'dust':'blastShort')
+   sample(voice,body,big?.63:.42,flight?1.09:vary(1,.085))
+   sample(voice,alien?'flux':point.building?'fracture':big?'metal':'shards',big?.35:.18,vary(.96,.16),random()*.043)
+   if(big||flight)sample(voice,'debris',.27,flight?1.23:.86,.18+random()*.24)
   }else if(type==='hit'){
    const shield=options.absorbed>0||point.shield>0,burst=explosive.has(code)&&!shield
    const voice=acquire('hit',point,burst?32:20,burst?.72:.4,burst?.58:.17,delay)
    if(!voice)return
-   if(shield||alien)accent(voice,shield?620:1690,shield?1410:290,.094,.18,0,'sine')
-   if(burst)sample(voice,alien?'alien':'burst',alien?.145:.23,point.building?.86:1.16)
-   accent(voice,shield?3200:foot?960:point.building?1450:4700,burst?210:660,burst?.24:.14,burst?.23:.11)
+   const impact=shield?'spark':burst?(random()<.48?'blastShort':'dust'):foot?'cloth':point.building?'dust':random()<.42?'ricochet':'plate'
+   sample(voice,impact,burst?.32:shield?.19:.14,vary(point.building?.89:1.08,.14))
+   if(alien||shield)sample(voice,'airlock',.1,1.18,.02)
   }else if(type==='move'){
-   const voice=acquire(flight?'fly':foot?'step':'drive',point,foot?11:flight?23:17,.25,.06,0)
+   const speed=min(1.35,max(.32,pace))
+   if(!foot){motor(point,code,alien,options.cockpit&&pace<.15?0:speed,wet,options.cockpit);return}
+   const voice=acquire('foot',point,12,.25,.06,0)
    if(!voice)return
-   const speed=min(1.35,max(.32,pace)),gain=min(1,speed)
-   if(foot){
-    const freq=climate==='snow'?3100:climate==='desert'?1380:2150
-    accent(voice,freq,510,.085*gain,.105)
-    accent(voice,440,146,.072*gain,.116,.022)
-   }else{
-    const rpm=(alien?201:code==='08'?119:flight?172:point.r>1.3?64:102)*(.76+.24*speed)
-    accent(voice,rpm,rpm*.92,.045*gain,.39,0,alien?'sine':'triangle')
-    accent(voice,wet?2360:flight?790:390,145,.166*gain,.43)
-    if(!flight&&!alien)accent(voice,1190,240,.055*gain,.12,.07)
-   }
+   const boot='boot'+Math.floor(random()*4)
+   sample(voice,boot,.113*min(1,speed),vary(climate==='snow'?.86:climate==='desert'?1.08:1,.11))
+   const [gear,pitch]=kit[code]||kit.I1
+   if(random()<.48)sample(voice,gear,.053,pitch,.032)
+   if(wet)sample(voice,'airlock',.037,1.45)
   }else if(type==='intercept'||type==='shield'){
    const pulse=type==='shield'
    const voice=acquire(type,point,pulse?26:34,.78,.33,delay)
    if(!voice)return
-   if(pulse){
-    accent(voice,115,430,.115,.43,0,'sine')
-    accent(voice,655,835,.05,.31,.11,'sine')
-   }else{
-    accent(voice,6100,510,.15,.13)
-    accent(voice,1640,350,.098,.18,0,'triangle')
-   }
+   sample(voice,pulse?'airlock':'spark',pulse?.24:.29,pulse?.72:1.15)
+   sample(voice,pulse?'flux':'snap',.17,pulse?.78:1.21)
   }else if(type==='repair'||type==='charge'){
    const charge=type==='charge'
    const voice=acquire(type,point,charge?91:22,charge?1.3:.42,.19,0)
    if(!voice)return
-   if(charge)accent(voice,1840,540,.19,1.15)
-   else sample(voice,'repair',.155,code==='05B'?1.46:alien?1.2:.96)
+   sample(voice,charge?'flyby':code==='05F'?'ratchet':'weld',charge?.45:.16,charge?1.32:alien?1.14:point.building?.81:.98)
+   if(!charge)sample(voice,point.building?'ratchet':alien?'flux':'bolt',.075,1.1)
   }
  }
- function tone(f=620,end=900,length=.105,volume=.095,offset=0){
-  if(!ctx||paused||tones.size>=10)return
-  const o=ctx.createOscillator(),g=ctx.createGain(),now=ctx.currentTime+offset
-  o.type='triangle';o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(end,now+length)
-  g.gain.setValueAtTime(.001,now);g.gain.exponentialRampToValueAtTime(volume,now+.008);g.gain.exponentialRampToValueAtTime(.001,now+length)
-  tones.add(o);o.onended=()=>tones.delete(o)
-  o.connect(g).connect(tracks.effects);o.start(now);o.stop(now+length)
+ function cue(kind,unit){
+  if(!ctx||paused||buttons.size>=10)return
+  const [key,pitch,volume,detail]=cues[kind]||cues.select
+  const play=(name,gain,offset,rate=pitch)=>{
+   if(!bank[name])return
+   const src=ctx.createBufferSource(),level=ctx.createGain()
+   src.buffer=bank[name]
+   src.playbackRate.value=vary(rate,.04)
+   level.gain.value=gain
+   buttons.add(src);src.onended=()=>buttons.delete(src)
+   src.connect(level).connect(tracks.effects)
+   src.start(ctx.currentTime+offset)
+  }
+  play(key,volume,0)
+  if(detail)play(detail,volume*.48,.05)
+  if(unit&&buttons.size<10){
+   const [gear,rate]=kit[unit.code]||[unit.building?'switches':unit.air?'chime':'piston',drives[unit.code]?.[1]||1]
+   play(gear,volume*.48,.021,rate*pitch)
+  }
  }
- function cue(kind){
-  if(kind==='promote'){tone(690,940,.14,.075);tone(1050,1480,.24,.07,.09)}
-  else if(kind==='capture'){tone(430,730,.16);tone(710,1100,.28,.077,.12)}
-  else if(kind==='lost'){tone(610,340,.18);tone(390,215,.26,.08,.13)}
-  else if(kind==='neutral')tone(490,420,.15)
-  else if(kind==='attack'){tone(260,540,.086);tone(390,650,.098,.064,.06)}
-  else if(kind==='queue')tone(620,880,.084,.081)
-  else tone(410,660)
- }
- return {start,stop,level,tone,cue,event,listener,spatial,get active(){return voices.size},
+ return {start,stop,level,cue,event,listener,spatial,get active(){return voices.size+engines.size},
   weather(on){if(front!==on){front=on;level()}},
   pause(on){paused=on;if(ctx)on?ctx.suspend():ctx.resume()}}
 }

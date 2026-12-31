@@ -83,17 +83,61 @@ window.createOrbit=function(T,scene,c,elevation=()=>0){
   c.strokeStyle=color;c.lineWidth=max(.48,width);c.globalAlpha=sat(opacity)
   c.beginPath();c.moveTo(x,y);c.lineTo(x-y*.075,0);c.stroke()
  }
+ function outline(ctx,color,weight){
+  ctx.strokeStyle='#07141ce6';ctx.lineWidth=weight+3;ctx.stroke()
+  ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.stroke()
+ }
+ function marker(ctx,x,y,r,left,color){
+  const size=max(14,r+5)
+  ctx.save();ctx.translate(x,y)
+  ctx.beginPath();ctx.arc(0,0,size,0,tau)
+  ctx.fillStyle='#07141cbb';ctx.fill()
+  ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke()
+  ctx.beginPath();ctx.arc(0,0,size,-PI/2,tau*sat(left/window.orbitalRules.warning)-PI/2)
+  ctx.lineWidth=4.5;ctx.stroke()
+  ctx.fillStyle=color;ctx.font='bold 21px Consolas,monospace'
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',0,1)
+  ctx.restore()
+ }
+ function warning(site,project,scale,aspect,left,color,incoming,reduced){
+  const {radius}=window.orbitalRules
+  const p=project(site),r=radius*scale
+  if(p.x< -r-24||p.x>c.canvas.width+r+24||p.y< -r-24||p.y>c.canvas.height+r+24)return
+  if(r<16)return marker(c,p.x,p.y,r,left,color)
+  if(!reduced)draw(p,r,-max(.0001,left),aspect)
+  c.save()
+  c.beginPath()
+  const arrows=[]
+  for(let i=0;i<64;i++){
+   const angle=i*tau/64
+   const edge=project({x:site.x+cos(angle)*radius,z:site.z+sin(angle)*radius})
+   if(i===0)c.moveTo(edge.x,edge.y)
+   else c.lineTo(edge.x,edge.y)
+   if(incoming&&i%8===0)arrows.push(edge)
+  }
+  c.closePath()
+  c.fillStyle=color+(incoming?'1e':'0c');c.fill()
+  outline(c,color,2.5)
+  const offset=reduced?10:10+2.5*cos(left*tau)
+  for(const edge of arrows){
+   c.save();c.translate(edge.x,edge.y);c.rotate(Math.atan2(edge.y-p.y,edge.x-p.x))
+   c.beginPath();c.moveTo(offset-4,-5);c.lineTo(offset+1,0);c.lineTo(offset-4,5)
+   outline(c,color,2)
+   c.restore()
+  }
+  c.restore()
+ }
  function draw(p,r,age,aspect=.858){
   if(p.x< -r*2||p.x>c.canvas.width+2*r||p.y< -2*r||p.y>c.canvas.height+2*r)return
   const {x,y}=p
   c.save()
   c.globalCompositeOperation='lighter'
   if(age<0){
-   const t=sat(1+age/1.25),closing=(1-t)**2
+   const t=sat(1+age/window.orbitalRules.warning),closing=(1-t)**2
    c.translate(x,y);c.scale(1,aspect)
-   for(let k=0;k<3;k++){
-    const a=(k%2?-1:1)*(t*2.3+k),rad=r*(k===0?1:.056+closing*(.86+k*.16))
-    c.strokeStyle=k===0?'#ffae59':'#65dfff';c.lineWidth=max(1,r*.012);c.globalAlpha=.86*sat(t*6)
+   for(let k=1;k<=2;k++){
+    const a=(k%2?-1:1)*(t*2.3+k),rad=r*(.056+closing*(.42+k*.12))
+    c.strokeStyle='#65dfff';c.lineWidth=min(2,max(1,r*.012));c.globalAlpha=.5*sat(t*6)
     for(let j=0;j<6;j++){
      c.beginPath();c.arc(0,0,rad,a+j*tau/6,a+(j+.84)*tau/6);c.stroke()
     }
@@ -106,11 +150,11 @@ window.createOrbit=function(T,scene,c,elevation=()=>0){
    }
    c.restore();c.save();c.globalCompositeOperation='lighter'
    for(let k=-1;k<=1;k++){
-    filament(x+k*r*closing*.69,y,r*.026,'#367dff',t*.67)
-    filament(x+k*r*closing*.69,y,r*.006,'#bcffff',t)
+    filament(x+k*r*closing*.69,y,min(5,r*.026),'#367dff',t*t*.67)
+    filament(x+k*r*closing*.69,y,min(2,r*.006),'#bcffff',t*t)
    }
-   halo(x,y,r*(.12+t*.65),'#177bff',t*t)
-   halo(x,y,r*1.8,'#64edff',t**4,.036)
+   halo(x,y,r*(.12+t*.65),'#177bff',t**5)
+   halo(x,y,r*1.8,'#64edff',t**9,.036)
   }else{
    const power=exp(-age*2.75),wave=1-exp(-age*3.5)
    const radius=r*(.12+1.64*wave)
@@ -137,5 +181,5 @@ window.createOrbit=function(T,scene,c,elevation=()=>0){
   }
   c.restore()
  }
- return {draw,update,mark,flash,reset}
+ return {draw,warning,marker,update,mark,flash,reset}
 }

@@ -102,7 +102,7 @@ console.log(maps+' custom maps validated with '+paths+' vehicle routes from both
   sim.step(43)
   const target=place(sim,'02',1,sim.environment.deposits[2])
   assert.equal(sim.strike(target.x,target.z),'')
-  sim.step(1.4)
+  sim.step(orbitalRules.warning)
   assert.equal(target.hp,0)
   assert.equal(sim.environment.scars.length,0)
   sim.step(12)

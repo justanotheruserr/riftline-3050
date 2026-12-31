@@ -9,14 +9,18 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 3. In **Multiplayer**, choose **Your faction** and either **Co-op vs AI** or **1 vs 1**. For co-op, choose the enemy faction and difficulty. Review the map, then select **Create room**.
 4. Choose **Copy invite** and share the link privately. Your friend can open the link in a browser or paste it into **Connect to server**. They choose their own faction and select **Join**. If joining from the server lobby, they can enter the room code manually.
 
-The match clock waits for both maps to load. Allow up to two minutes on slower systems. Use the same game release and, where possible, the same browser version. After upgrading, restart the host and refresh both pages. The current multiplayer protocol is 5.
+The match clock waits for both maps to load. Allow up to two minutes on slower systems.
+
+**Upgrading to 1.0.1** requires both players to use multiplayer protocol 6. Finish your match before updating. The host stops the old hosting service, starts it again from the updated release, and opens the newly hosted game. They create a new room and send a fresh invite. The friend opens that invite, chooses a faction and selects **Join**. An old room code or an already open game tab can point to the previous version.
 
 ## Co-op
 
 Each player starts with their own troops, barracks, factory, airstrip and depot around a shared command center. For example, the US and Japan can play together against the Alien AI. You share credits, income, power, research, doctrines, relay ownership, sight and a 65-unit limit. You each control your own camera, selection, hotkeys and control groups.
 
 - Cyan marks your force. Violet marks your partner. **Army** selects your own troops. Double-click a unit to select its class in that commander's force. Click or drag to select either or both armies. The latest order for a given unit takes priority.
+- To [pilot a unit](README.md#first-person-control), select one of your own troops and press **V**. You and your partner can each pilot one unit at a time. Press **Esc** to return to the map. If you continue alone after your partner leaves, you can pilot units from either army.
 - The **Units** tab normally uses your own production buildings. Select a partner's production building to train units from their faction. When only one side has a completed producer of a type, both players can use it.
+- Both commanders can spend shared credits on a [Citadel shield](README.md#war-assets) and share its cooldown. They also share the orbital uplink. Warp Drive research unlocks jumps for both armies. Each Sky dreadnought has its own cooldown.
 - Defend your shared command center and destroy the enemy command center. If your partner leaves while the server is reachable, you can continue against the AI. **Army** then selects both forces.
 
 ## 1 vs 1
@@ -30,6 +34,10 @@ Both modes support Grassland, Desert, Tundra and all 12 generated regions. For a
 Generated multiplayer maps use 2,500 credits per team, an exchange reserve of 180, zero rare deposits and ground damage with wreck salvage enabled. With **Relay control** enabled, holding a majority of relays continuously for 90 seconds also wins. Losing the majority resets the timer.
 
 Select your army and use **Orders** to choose a stance or formation, plan routes or deploy a saved base layout. Each player keeps a local layout library. If credits, power or space are insufficient when a layout order takes effect, the whole placement is declined. An order issued directly to a unit overrides its route in a plan.
+
+Select units and press **Shift + 1–9** or **Ctrl + 1–9** to save a group on your computer. Tap the digit to recall the group or double-tap to center on it. These shortcuts leave your partner's group assignments intact.
+
+For **War assets**, choose the action and left-click either the battlefield or minimap. Right-click or press **Esc** to cancel. Orbital strikes give both teams six seconds to clear the ring. A Citadel cannot protect units from an orbital strike.
 
 The menu keeps the match running. If network contact drops briefly, leave the page open while it retries. After about 24 seconds without contact, the server marks the disconnected player as gone. Closing or refreshing the page abandons your seat. Multiplayer has no persistent saves or late joins.
 

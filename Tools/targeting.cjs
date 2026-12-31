@@ -84,3 +84,89 @@ test('repair crews favor endangered allies unless assigned a patient', () => {
     assert.equal(danger.hp, before + (assigned ? 0 : 21))
   }
 })
+
+for (const [role, source, distance] of [
+  ['I1','02',12], ['01','03',28], ['08','09',18], ['07','11',23]
+]) {
+  test(role + ' closes on an attacker outside reach and fires only from legal range', () => {
+    const sim = fresh()
+    const [unit, enemy] = seed(sim, [[role,0,0,0],[source,1,distance,0]],true)
+    sim.stop([enemy])
+    sim.step(.05)
+    assert.equal(enemy.lastVictim, unit.id)
+    assert.equal(unit.lastVictim, undefined)
+    const reach = unitReach(sim.defs[role],sim.players[0]) + enemy.r
+    assert.ok(distance > reach)
+    for (let tick = 0; tick < 100 && !unit.lastShot; tick++) {
+      const gap = Math.hypot(enemy.x-unit.x,enemy.z-unit.z)
+      sim.step(.05)
+      if (unit.lastShot) assert.ok(gap <= reach)
+    }
+    assert.equal(unit.lastVictim, enemy.id)
+    assert.ok(unit.x > 0 && unit.x < distance-reach+1)
+    assert.ok(!unit.moving)
+  })
+}
+
+test('a hidden shooter leaves a firing position, not continuous tracking through fog', () => {
+  const sim = fresh()
+  const [unit, enemy] = seed(sim, [['01',0,0,0],['03',1,28,0]],true)
+  sim.step(.05)
+  assert.equal(enemy.lastVictim,unit.id)
+  assert.equal(sim.visible(enemy),false)
+  enemy.stance='passive'
+  enemy.x=0
+  enemy.z=42
+  sim.step(1)
+  assert.ok(unit.x>1 && Math.abs(unit.z)<.01)
+  assert.equal(sim.visible(enemy),false)
+  const copy = fresh()
+  copy.restore(JSON.parse(JSON.stringify(sim.snapshot())))
+  for (const game of [sim,copy]) {
+    game.step(5)
+    const defender = game.units[0]
+    assert.ok(!defender.moving && defender.x<13 && Math.abs(defender.z)<.01)
+    assert.equal(defender.lastShot,undefined)
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(sim.snapshot())),JSON.parse(JSON.stringify(copy.snapshot())))
+})
+
+test('long-range pressure respects orders, relay duty and target compatibility', () => {
+  for (const action of ['stop','hold','passive','retreat','relay','incompatible']) {
+    const sim = fresh()
+    const [unit, enemy] = seed(sim,[['01',0,0,0],[action==='incompatible'?'09':'03',1,19,0]],true)
+    if (action==='relay') sim.relays.push({x:-5,z:0,capture:0,owner:0})
+    if (action==='stop') sim.stop([unit])
+    if (action==='hold'||action==='passive') sim.orders({action:'set',ids:[unit.id],stance:action})
+    if (action==='retreat') sim.order([unit],-80,0)
+    sim.step(2)
+    assert.equal(enemy.lastVictim,unit.id,action)
+    assert.equal(unit.lastShot,undefined,action)
+    if (action==='retreat') assert.ok(unit.x<0 && unit.goal.x===-80)
+    else assert.equal(unit.x,0,action)
+  }
+})
+
+test('a short retreat cancels the automatic approach even after arriving', () => {
+  const sim = fresh()
+  const [unit, enemy] = seed(sim,[['01',0,0,0],['03',1,28,0]],true)
+  sim.step(.55)
+  assert.ok(unit.x>0)
+  enemy.stance='passive'
+  sim.order([unit],-1,0)
+  sim.step(1.6)
+  assert.equal(unit.x,-1)
+  assert.ok(!unit.moving)
+})
+
+test('an outranged unit switches from a nearby decoy to the shooter once in range', () => {
+  const sim = fresh()
+  const [unit, attacker, decoy] = seed(sim,[['01',0,0,0],['03',1,28,0],['01',1,4,6]],true)
+  decoy.stance='passive'
+  sim.step(.05)
+  assert.equal(unit.lastVictim,decoy.id)
+  assert.equal(attacker.lastVictim,unit.id)
+  sim.step(4)
+  assert.ok(decoy.hp>0)
+  assert.equal(unit.lastVictim,attacker.id)
+})

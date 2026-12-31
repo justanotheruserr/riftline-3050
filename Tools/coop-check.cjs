@@ -28,7 +28,7 @@ async function run(){
   async function client(){
    const page=await browser.newPage({viewport:{width:1280,height:720}})
    page.setDefaultTimeout(90000)
-   page.on('pageerror',error=>{console.error(error.message);errors.push(error.message)})
+   page.on('pageerror',error=>{console.error(error.stack?.slice(0,520)||error.message);errors.push(error.message)})
    page.on('response',async response=>{
     if(response.status()>=400)errors.push(response.url())
     if(response.url()!==url+'lan')return
@@ -101,6 +101,34 @@ async function run(){
    return [0,1].every(seat=>sim.units.some(u=>!u.team&&u.commander===seat&&u.code==='02'&&u.goal?.z===(seat?70:-70))&&
     sim.units.filter(u=>!u.team&&u.commander===seat&&u.code==='I1').length===2)
   })))
+  await guest.bringToFront()
+  const controlled=await guest.evaluate(()=>{
+   const {sim,choose,online}=inspect()
+   const owned=sim.units.find(u=>u.code==='02'&&!u.team&&u.commander===online.seat)
+   choose([owned])
+   return owned.id
+  })
+  await guest.click('#pilot')
+  await guest.waitForSelector('#pilotHud:visible')
+  await guest.keyboard.down('w')
+  try{
+   await Promise.all(clients.map(page=>page.waitForFunction(id=>{
+    const tank=inspect().sim.units.find(u=>u.id===id)
+    return tank.direct&&Math.hypot(tank.direct.x,tank.direct.z)>.9
+   },controlled)))
+   const start=await host.evaluate(id=>{
+    const unit=inspect().sim.units.find(u=>u.id===id)
+    return {id,x:unit.x,z:unit.z}
+   },controlled)
+   await host.waitForFunction(({id,x,z})=>{
+    const unit=inspect().sim.units.find(u=>u.id===id)
+    return unit.direct&&Math.hypot(unit.x-x,unit.z-z)>.55
+   },start)
+  }finally{await guest.keyboard.up('w')}
+  await guest.keyboard.press('v')
+  await guest.waitForSelector('#pilotHud',{state:'hidden'})
+  await Promise.all(clients.map(page=>page.waitForFunction(id=>!inspect().sim.units.find(u=>u.id===id).direct,controlled)))
+  console.log('Guest entered Pilot, moved a Japanese tank on both clients and returned to command')
   const checkpoint=Math.max(300,Math.ceil(((await host.evaluate(()=>inspect().sim.netStatus.tick))+100)/100)*100)
   await Promise.all(clients.map(page=>page.waitForFunction(tick=>inspect().sim.netStatus.verified>=tick,checkpoint)))
   const enemyActivity=await guest.evaluate(()=>inspect().online.base.players[1].spent)
@@ -120,6 +148,7 @@ async function run(){
   await Promise.all(clients.map(page=>page.waitForFunction(()=>!inspect().sim.units.some(u=>
     !u.team&&u.queue.some(q=>q.code==='02')))))
   console.log('Partner factory selection, separate cancellation and shared queue updates verified')
+  await host.bringToFront()
   await host.click('#pause')
   const handoff=process.argv.includes('--handoff')
   if(handoff){

@@ -1,3 +1,15 @@
+# Riftline 3050 · 1.0.1 test record
+
+Local checks on December 31, 2026
+
+- All 22 scripts in `node Tools/check.cjs` passed. They include 29 formation and 8 traction checks, 27 Pilot checks, 11 Citadel and Warp checks, and 4 intelligence checks. They also exercise damage, retaliation, visibility, unit information, campaign, timing, persistence and shared control.
+- `Tools/first-person-browser.cjs` entered all 20 classes in Chrome. Checks included the Pilot button, keyboard toggle, pointer lock and fallback, movement direction, mouse look, zoom, fire, engineer repairs, hidden enemies, shields, loss of the controlled unit, pause and restoring the previous map camera. These were staged gameplay checks. The view uses shared role models and fixed flight heights.
+- Browser fixtures exercised scouted building memory, unit cards, strike groups, shield descent and expiry, and the jump animation. `Tools/warp-browser.cjs` checked active hull materials, both gate positions, audio event order, cleanup and reduced motion.
+- `node Tools/audio-check.cjs --roster` decoded all 86 audio entries and checked 91 examples across movement, combat, repairs, abilities and commands. The 48 kHz stereo stress mix peaked at 0.729 on a scale of 1, reached its 32-voice limit and released all voices on stop. A distant explosion was quieter, later and less bright than the nearby one.
+- Two Chrome clients on a local relay ran US and Japan against China. The guest used first-person control of a Japanese tank, moved on both clients and returned to RTS view. State agreed through tick 300. Both sides queued units and the guest continued with both armies after the host player left. The 1 vs 1 map check confirmed matching terrain and synchronized state through tick 200. These checks did not measure public internet latency, test a live tunnel or change firewall rules.
+
+- The portable Windows build passed the ZIP integrity check and launched with all 113 models and the audio, Pilot and Warp modules. It opened the local multiplayer lobby in an isolated window, returned to the desktop menu and started an offline match. Local host, relay, origin handling and desktop routing checks passed.
+
 # Riftline 3050 · 1.0.0 test record
 
 Testing took place on December 31, 2026. All game and network checks were local. The original baseline is in [PROJECT_AUDIT.md](PROJECT_AUDIT.md). Results below describe the revised build, with targeted checks repeated after independent review.

@@ -16,7 +16,7 @@ For a base economy, a 420-credit depot takes 70 seconds of operation to pay for 
 
 ## Choosing a development path
 
-A completed lab offers three independent columns. Each project requires the one immediately above it. All twelve projects can coexist. The [player guide](README.md#research-and-promotions) lists effects and promotion thresholds. Costs below use credits and base production times.
+A completed lab offers three independent columns. Each project requires the one immediately above it. All 15 projects can coexist. The [player guide](README.md#research-and-promotions) lists effects and promotion thresholds. Costs below use credits and base production times.
 
 | Tier | Engineering | Fire control | Protection |
 |---|---|---|---|
@@ -24,8 +24,11 @@ A completed lab offers three independent columns. Each project requires the one 
 | II | Composite plating · 870 / 25s | Advanced optics · 860 / 24s | Self repair · 810 / 24s |
 | III | Rapid assembly · 830 / 25s | Relay sync · 850 / 26s | Field service · 850 / 25s |
 | IV | Grid cores · 1,000 / 28s | War academy · 1,100 / 32s | Hull weave · 1,150 / 34s |
+| V | Warp Drive · 1,650 / 40s | Deep Scan · 1,200 / 32s | Citadel Lattice · 1,400 / 36s |
 
 Grid cores brings a reactor to 34 power, which can free up space in a crowded base. War academy shortens the time to promotion for mobile units. Hull weave restores powered structures between engagements, so repair crews can move with the army.
+
+Warp Drive lets Sky dreadnoughts jump to a distant relay. They remain vulnerable while charging and recovering. Deep Scan increases powered radar sight by 30%, taking its base radius from 84 to 109.2. Citadel Lattice adds 3,000 HP to each new shield. A shield already descending or active keeps its original capacity.
 
 Doctrine adds two irreversible choices during each modern match. The lab unlocks the first. Any completed research project and the first choice unlock the second. Either stage can be delayed while credits go to production. With three active depots, Automation takes about 127 seconds to recover its 380-credit price. Relay exchange with three secure sites takes about 113 seconds to recover 680. Interrupted income stretches either estimate. Vanguard and Reserves instead reward a busy barracks. Their production multipliers combine to 1.44 times normal speed. Survey corps helps maintain contact during weather. Fortification helps hold vulnerable infrastructure and improves engineer repairs.
 
@@ -33,17 +36,33 @@ Faction traits steer these investments. China's extra depot income supports stea
 
 ## Reading and directing a battle
 
-Both HQs and relay ownership are public information. Other contacts require local sight. Powered radar provides a wide local view. A lost contact leaves a dated marker for up to twelve seconds. A direct target can slip from sight, so inspect the area again before committing reinforcements. Weather periodically reduces sight, with effective reach providing a lower bound for active attackers.
+HQ locations and relay ownership are public. For live health and shields, an enemy must be in sight. A lost mobile contact leaves a marker for up to 12 seconds. A scouted building remains as last observed until the player sees the site again. Its construction progress freezes on the map, even if the building later finishes or disappears. Weather periodically reduces sight, with effective reach providing a lower bound for active attackers.
+
+Hover cards show class strengths and weaknesses for all 20 mobile roles and 13 buildings. Friendly cards include upgrades and experience. Visible enemy cards give current health and shields alongside standard faction performance, keeping enemy research and promotions private.
+
+Players can [pilot one mobile unit](README.md#first-person-control) while the rest of the battle continues. First-person control replaces the unit's route and automatic target selection. The player steers and chooses when to fire or repair. The usual visibility, range, cooldown and promotion rules apply. Returning to the map restores autonomous behavior under the unit's stance.
 
 The roster rewards mixed groups. Riflemen protect specialists from assassins. Rocketeers contest heavy vehicles and aircraft. Snipers threaten exposed infantry. The advanced factory supplies heavy armor and long-range support. Jeeps offer mobile fire, interception, disruption, barriers or repairs. Aircraft launch directly toward their rally point and can keep fighting after their airstrip is lost. One dreadnought costs more than three fighters and takes 34 seconds of airstrip time at the base rate. The [balance lab](BALANCE_REPORT.md) shows how starting distance and engagement order change surviving value.
 
-Auto grid ranks units by role and offsets the air escort from the ground column. Each group follows a common route, narrows at obstructions and adjusts its pace to the slowest member. The selected group displays one route and its destination slots. A planned route waits for surviving members to complete each leg. A shared trigger synchronizes the start of independent routes.
+Auto grid ranks units by role and offsets the air escort from the ground column. Each group follows a common route, narrows at obstructions and adjusts its pace to the slowest member. Faster units resume formation speed as the gap closes after a turn. Terrain, weather and faction traits affect pace. Map size and route length give no speed bonus. The selected group displays one route and its destination slots. A planned route waits for surviving members to complete each leg. A shared trigger synchronizes the start of independent routes.
 
 Each mobile unit gains XP independently. Damage to mobile units earns 0.18 XP per point and damage to buildings earns 0.055. Damage beyond the remaining shield and hull earns nothing. A kill adds 35 XP. A completed capture awards 35 XP to each friendly unit inside the ring. Defending an already secure site awards no passive XP.
 
 Repair crews earn 0.35 XP per HP restored. Interceptions grant 12 XP. A disruption grants 7 XP per newly jammed target, up to 28 per use. A projected barrier grants its source 0.2 XP per point it absorbs. Promotions increase damage, shorten the interval between support actions and reduce incoming damage. XP caps at 500 and resets with each new match.
 
-Move and retreat orders let units respond to an attacker in range while following the route. An explicit target takes priority. Passive units wait for a designated target. Advance pauses the group on contact and resumes as the fight clears.
+Move and retreat orders let units return fire in range while following their route. An idle unit on Automatic can approach a recent attacker outside its range, subject to its movement limits and relay duty. Once the attacker disappears, only the last firing position guides the response. An explicit target takes priority. Hold position prevents pursuit. Passive units wait for a designated target. Advance pauses the group on contact and resumes as the fight clears.
+
+## War assets
+
+Choose an asset and left-click a destination on the battlefield or minimap. Right-click or press Esc to cancel. The [player guide](README.md#war-assets) describes the controls for each ability.
+
+- **Orbital strike** gives both teams six seconds to react. The radius is 10 map units. Any enemy mobile unit whose footprint touches the blast is destroyed. Shields and cover offer no protection. The strike deals 480 damage to buildings before fortification and spares friendly forces. The uplink needs 20 powered seconds for the initial charge, then 65 between uses.
+- **Citadel shield** is available immediately for 1,200 credits. After a two-second descent it protects friendly ground units, aircraft and buildings whose centers lie within 22 map units. The dome absorbs normal fire up to 6,000 HP for 45 seconds, including the entire hit that depletes it. Orbital damage bypasses it. The shared 60-second cooldown begins on purchase.
+- **Warp** moves selected, ready Sky dreadnoughts after a 1.6-second charge, even into fog. Jumping removes those ships from their planned routes. The ships cannot fire while charging or during the 0.9-second recovery. Each ship recharges independently for 45 seconds from the order.
+
+## Planning routes and construction
+
+Save a group with Shift + 1–9 or Ctrl + 1–9. Tap the digit to select it or double-tap to center on a surviving member.
 
 For a coordinated opening, send a small independent group to the center. Plot two other routes toward the outer relays with ownership of Relay 1 as the condition. Both depart on capture. If the center stalls, **Go now** releases the groups. A contested but still owned relay satisfies the plan condition. Only uncontested sites pay and count toward victory.
 

@@ -7,10 +7,11 @@ window.createCommandUI=function(ctx){
  const button=(name,fn,tip)=>{const node=document.createElement('button');node.textContent=name;node.onclick=fn;if(tip)node.title=tip;return node}
  const prefKey='riftline.client.1',saved=read(prefKey,{})
  const settings=[...el('settings').querySelectorAll('input,select')]
- const defaults={army:'f',attack:'q',halt:'x',home:'h',mapToggle:'m',ops:'o'}
- const captions={army:'Select army',attack:'Advance',halt:'Hold',home:'Home',mapToggle:'Map',ops:'Orders'}
+ const defaults={army:'f',attack:'q',halt:'x',home:'h',mapToggle:'m',ops:'o',pilot:'v'}
+ const captions={army:'Select army',attack:'Advance',halt:'Hold',home:'Home',mapToggle:'Map',ops:'Orders',pilot:'Pilot unit'}
  const validKey=k=>/^[a-z]$/.test(k)&&!'wasd'.includes(k)
  let keys={...defaults},capture=''
+ if(saved.keys&&!saved.keys.pilot)saved.keys.pilot=[...'vplkntuy'].find(k=>!Object.values(saved.keys).includes(k))
  if(Object.keys(keys).every(k=>validKey(saved.keys?.[k]))&&new Set(Object.keys(keys).map(k=>saved.keys[k])).size===Object.keys(keys).length){
   for(const k in keys)keys[k]=saved.keys[k]
  }
@@ -211,9 +212,9 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
  }
  const filtered=(label,units=own())=>units.filter(u=>u.hp>0&&!u.building&&filters[label](u))
  const livingGroup=key=>(ctx.groups()[key]||[]).filter(u=>u.hp>0)
- function locate(members){
+ function locate(members,slot=''){
   if(!members.length)return
-  choose(members);jump(members[0])
+  choose(members,false,slot);jump(members[0])
  }
  const currentIds=()=>mobiles().map(u=>u.id)
  const emptyDraft=()=>({groups:[],delay:0,relay:-1})
@@ -226,7 +227,7 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
   {name:'Twin defenses',items:[{code:'B4',x:-3,z:0},{code:'B5',x:3,z:0}]}
  ]
  let tab='orders',draft=emptyDraft(),index=0,advance=true,current=null,turn=0,confirm='',fingerprint='',planKey='',selectionKey=''
- let markers=[],plans=[],previousMode=''
+ let plans=[],previousMode=''
  function node(tag,value,css){
   const n=document.createElement(tag)
   if(value)n.textContent=value
@@ -250,7 +251,7 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
   el('ops').classList.remove('active');el('ops').setAttribute('aria-expanded','false')
  }
  function reset(){
-  close();draft=emptyDraft();index=0;advance=true;tab='orders';current=null;turn=0;confirm='';markers=[];plans=[];body.replaceChildren()
+  close();draft=emptyDraft();index=0;advance=true;tab='orders';current=null;turn=0;confirm='';plans=[];body.replaceChildren()
   el('opTabs').querySelector('[data-tool="doctrine"]').hidden=!!sim().rules?.classic
  }
  function show(name){
@@ -313,6 +314,21 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
    if(list.length>1)body.append(note((!first.formation||first.formation==='grid'?'Auto grid assigns positions by role. ':'')+'The group keeps pace with its slowest unit.'))
    body.append(note(names[first.stance||'auto']),action('Plan this group','planThis',()=>{show('plans');addGroup()}))
   }else body.append(note('Select units on the field or filter your army below.'))
+  body.append(caption('Strike groups'),note('Shift + 1–9 saves or replaces a group. Press its number to select it, twice to center.'))
+  const hot=node('div','','chips')
+  for(const key of Object.keys(ctx.groups())){
+   const count=livingGroup(key).length
+   if(!count)continue
+   const active=ctx.selectedGroup()===key
+   const chip=button(key+' · '+count,()=>locate(livingGroup(key),key),
+    'Select and center strike group '+key+' · '+count+' unit'+(count===1?'':'s')+' · Shift + '+key+' replaces it')
+   chip.dataset.group=key
+   chip.classList.toggle('active',active)
+   chip.setAttribute('aria-pressed',String(active))
+   chip.setAttribute('aria-keyshortcuts',key)
+   hot.append(chip)
+  }
+  if(hot.childElementCount)body.append(hot)
   const filter=label=>{
    const count=filtered(label,units).length
    const b=button(label+' · '+count,()=>locate(filtered(label)))
@@ -330,12 +346,6 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
    }
    body.append(chips)
   }
-  const hot=node('div','','chips')
-  for(const key of Object.keys(ctx.groups())){
-   const count=livingGroup(key).length
-   if(count)hot.append(button(key+' · '+count,()=>locate(livingGroup(key))))
-  }
-  if(hot.childElementCount)body.append(caption('Control groups'),hot)
   body.append(caption('Production'),node('p','','opQueue'))
   const player=sim().players[0]
   body.append(caption('Economy'),node('p','','opFlow'))
@@ -579,7 +589,6 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
  function refresh(units){
   const state=sim(),p=state.players[0],r=state.rules||{},w=state.weather,net=state.netStatus
   plans=state.plans?.()||[]
-  markers=state.contacts?.()||[]
   const status=[]
   if(r.victory==='control')status.push('Control  '+Math.floor(p.control)+'s vs '+Math.floor(state.players[1].control)+'s / 90')
   if(r.weather||w?.active)status.push(w.name+(w.active?' ends in ':' in ')+w.remaining+'s')
@@ -598,7 +607,7 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
    const selection=selected().map(u=>[u.id,u.formation,u.stance].join('/')).join('-')
    const matches=Object.keys(filters).map(label=>ids(filtered(label,units)))
    const groups=Object.keys(ctx.groups()).map(key=>key+' '+ids(livingGroup(key)))
-   id=[tab,selection,ids(units.filter(u=>u.connected===false)),...matches,...groups].join('|')
+   id=[tab,selection,ctx.selectedGroup(),ids(units.filter(u=>u.connected===false)),...matches,...groups].join('|')
   }else if(tab==='doctrine')id+='|'+p.doctrines?.join()
   if(fingerprint!==id){fingerprint=id;if(tab==='orders'||tab==='doctrine')render()}
   if(tab==='doctrine')prereq()
@@ -607,6 +616,6 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
   if(previousMode!==mode()&&(tab==='layouts'||tab==='plans'))render()
   scrollIndicator()
  }
- return {open,close,reset,refresh,jump,draw,placing,place,append,contacts:()=>markers}
+ return {open,close,reset,refresh,jump,draw,placing,place,append}
 }
 

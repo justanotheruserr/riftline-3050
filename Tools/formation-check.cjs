@@ -18,6 +18,49 @@ function line(sim, codes) {
   return units
 }
 
+function useScale(context, scale) {
+  const previous = global.FIELD
+  context.after(() => { global.FIELD = previous })
+  global.FIELD = {...previous, scale, halfX:80*scale, halfZ:54*scale, baseX:58*scale, baseZ:21*scale}
+}
+
+for (const scale of [2, 4, 7, 10]) {
+  test('short and long orders use the same natural pace on scale ' + scale, context => {
+    useScale(context, scale)
+    for (const codes of [['09'], ['07', '09'], ['01'], ['05A'], ['01', '02'], ['I1'], ['I2', '01', '09']]) {
+      const sim = fresh()
+      const pace = Math.min(...codes.map(code => sim.defs[code].speed))
+      for (const goal of [pace * 3, scale * 70]) {
+        const units = line(sim, codes)
+        assert.equal(sim.order(units, goal, 0), '')
+        sim.step(1.5)
+        const start = units.map(unit => unit.x)
+        sim.step(1)
+        units.forEach((unit, index) => {
+          const speed = unit.x - start[index]
+          assert.ok(Math.abs(speed - pace) < .01,
+            codes.join(' + ') + ' moved at ' + speed.toFixed(2) + ' instead of ' + pace + ' toward ' + goal)
+        })
+      }
+    }
+  })
+}
+
+test('widely spaced aircraft regroup without exceeding their flight speed', context => {
+  useScale(context, 10)
+  const sim = fresh()
+  const aircraft = seed(sim, [['09', 0, 0, -40], ['09', 0, 0, 40]], true)
+  assert.equal(sim.order(aircraft, 700, 0), '')
+  const speed = sim.defs['09'].speed
+  for (let tick = 0; tick < 200; tick++) {
+    const before = aircraft.map(({x,z}) => ({x,z}))
+    sim.step(.05)
+    aircraft.forEach((unit, index) => assert.ok(distance(unit, before[index]) <= speed * .05 + 1e-6))
+  }
+  assert.ok(aircraft.every(unit => unit.x > speed * 7))
+  assert.ok(distance(...aircraft) < 12)
+})
+
 for (const [label, codes, dt, engage] of [
   ['infantry', ['I1', 'I2', 'I4'], .05, false],
   ['vehicles', ['01', '02', '05A'], .08, false],
@@ -35,7 +78,8 @@ for (const [label, codes, dt, engage] of [
     assert.equal(sim.order(units, 180, 0, null, engage), '')
     const arrivals = new Map()
     let maxLead = 0, maxDrift = 0, paceError = 0
-    while (sim.time < 45 && arrivals.size < units.length) {
+    const deadline = slowest.startsWith('I') ? 50 : 45
+    while (sim.time < deadline && arrivals.size < units.length) {
       sim.step(dt)
       reference.step(dt)
       maxLead = Math.max(maxLead, spread(units.map(unit => unit.x)))
@@ -54,6 +98,76 @@ for (const [label, codes, dt, engage] of [
   })
 }
 
+for (const [scale, infantry, vehicle, storm] of [
+  [7, 'I2', '01', false],
+  [10, 'I1', '01', true],
+  [10, 'I1', '03', true]
+]) {
+  test(infantry + ' + ' + vehicle + ' + aircraft march together through a turn on scale ' + scale, context => {
+    useScale(context, scale)
+    const sim = createMatch({relays:[], obstacles:[]}, 'pvp', null, {theme:'snow', weather:storm})
+    const group = line(sim, [infantry, vehicle, '09'])
+    const [foot, armor, aircraft] = group
+    if (storm) sim.time = 90
+    const pace = Math.min(sim.defs[infantry].speed, sim.defs[vehicle].speed) * (storm ? .8 : 1)
+    function march(seconds) {
+      for (let tick = 0; tick < 20 * seconds; tick++) {
+        const before = group.map(({x,z}) => ({x,z}))
+        sim.step(.05)
+        group.forEach((unit, index) => {
+          const speed = distance(unit, before[index]) / .05
+          assert.ok(speed <= pace + .01, unit.code + ' exceeded marching pace at ' + speed.toFixed(2))
+        })
+      }
+    }
+    assert.equal(sim.order(group, 380, 0), '')
+    march(8)
+    assert.ok(group.every(unit => unit.x > 8 * pace * .9))
+    assert.equal(sim.order(group, foot.x, 340), '')
+    march(10)
+    const start = group.map(unit => unit.z)
+    march(3)
+    assert.ok(group.every((unit, index) => unit.z - start[index] > 3 * pace * .9))
+    assert.ok(spread(group.map(unit => unit.z)) < 1)
+    assert.equal(sim.stop([foot]), '')
+    const halt = foot.z, departure = armor.z
+    sim.step(6)
+    assert.equal(foot.z, halt)
+    const vehiclePace = sim.defs[vehicle].speed * (storm ? .8 : 1)
+    assert.ok(Math.abs((armor.z - departure) / 6 - vehiclePace) < .05)
+    assert.ok(Math.abs(armor.z - aircraft.z) < 1)
+  })
+}
+
+for (const hz of [20, 60]) {
+  for (const codes of [['01'], ['01', '01', '01'], ['01', '02', '03']]) {
+    test(codes.join(' + ') + ' regains cruising speed after a right-angle turn at ' + hz + ' Hz', () => {
+      const sim = fresh(), units = line(sim, codes)
+      function advance(seconds) {
+        for (let tick = 0; tick < seconds * hz; tick++) sim.step(1 / hz)
+      }
+      assert.equal(sim.order(units, 180, 0), '')
+      advance(4)
+      const before = units[0].x
+      advance(1)
+      const cruise = units[0].x - before
+      const expected = Math.min(...codes.map(code => sim.defs[code].speed))
+      assert.ok(Math.abs(cruise - expected) < .01)
+      const center = units.reduce((sum, unit) => sum + unit.x, 0) / units.length
+      assert.equal(sim.order(units, center, 170), '')
+      advance(7)
+      const start = units.map(unit => unit.z)
+      advance(3)
+      units.forEach((unit, index) => {
+        const pace = (unit.z - start[index]) / 3
+        assert.ok(pace > .9 * cruise && pace <= expected + .01,
+          unit.code + ' moved at ' + pace.toFixed(2) + ' after cruising at ' + cruise.toFixed(2))
+      })
+      assert.ok(spread(units.map(unit => unit.z)) < 1, 'line did not regroup after turning')
+    })
+  }
+}
+
 test('default formation turns with the order and keeps support behind armor', () => {
   const sim = fresh()
   const group = seed(sim, [
@@ -63,10 +177,10 @@ test('default formation turns with the order and keeps support behind armor', ()
   const along = unit => .6 * unit.x + .8 * unit.z
   assert.equal(sim.order(group, 108, 144), '')
   let maxDepth = 0
-  for (let tick = 0; tick < 900; tick++) {
+  for (let tick = 0; tick < 1000; tick++) {
     sim.step(.05)
     maxDepth = Math.max(maxDepth, spread(group.map(along)))
-    if (tick === 239 || tick === 899) {
+    if (tick === 239 || tick === 999) {
       assert.ok(along(tank) > along(engineer) + 1)
       assert.ok(along(tank) > along(artillery) + 1)
     }
@@ -84,7 +198,7 @@ test('the Delta starting army travels together around terrain and resumes from a
   const center = sim.relays[0]
   assert.equal(sim.order(group, center.x, center.z), '')
   let restored, maxLead = 0
-  for (let tick = 0; tick < 1200; tick++) {
+  for (let tick = 0; tick < 1300; tick++) {
     sim.step(.05)
     restored?.step(.05)
     maxLead = Math.max(maxLead, spread(group.map(unit => distance(unit, center))))
@@ -108,13 +222,14 @@ test('stopping one unit frees the remaining formation to accelerate', () => {
   const start = slow.x
   sim.step(4)
   assert.equal(slow.x, start)
-  assert.ok(scout.x > start + 48)
+  const scoutSpeed = sim.defs[scout.code].speed
+  assert.ok(Math.abs(scout.x - start - 4 * scoutSpeed) < .1)
   assert.ok(Math.abs(scout.x - fighter.x) < 1)
   assert.equal(sim.order([fighter], fighter.x, 180), '')
   const turn = fighter.z
   sim.step(4)
-  assert.ok(fighter.z > turn + 70)
-  assert.ok(scout.x > start + 96)
+  assert.ok(Math.abs(fighter.z - turn - 4 * sim.defs[fighter.code].speed) < .1)
+  assert.ok(Math.abs(scout.x - start - 8 * scoutSpeed) < .1)
 })
 
 for (const [code, enemyCode, decoyCode] of [['I1','01','I3'], ['01','02','01'], ['09','04','07']]) {

@@ -43,10 +43,10 @@ See the [editor guide](MAP_EDITOR_DOCUMENTATION.md), [region catalogue](BIOME_CA
 Choose **Skirmish**, **Grassland** and **Easy**. For a first match, leave **Match rules** on Balanced strategist and Destroy enemy HQ. Your cyan base is in the southwest. Protect your command center and destroy the red one in the northeast. If both fall in one simulation step, the game ends in a draw.
 
 1. Select the starting helicopter or drag around a few units. Right-click a relay diamond on the minimap. An aircraft or ground unit captures a neutral relay in six seconds. Four units need just three seconds. You keep ownership after leaving. If both sides enter the ring, capture and relay income pause.
-2. Send a second group to another relay. Use **M** to see the whole field and **H** to return home. Both HQs stay marked. A dashed amber contact shows where you last saw an enemy, for up to 12 seconds. Powered radar sees 84 units locally in clear conditions and adds 8% to attack range.
+2. Send a second group to another relay. Use **M** to see the whole field and **H** to return home. Both HQ locations stay marked. You need sight to see enemy health. Mobile contacts fade after 12 seconds. A building stays on the map as you last saw it until you scout its site again. Powered radar sees 84 units locally in clear conditions and adds 8% to attack range.
 3. Choose **Build** to place a depot near your base. Click the same building card again or press **Esc** to cancel placement. Base income is 9 credits per second from HQ, 6 from each completed depot and 7 from each uncontested relay you own. A reactor adds 26 power when finished. A deficit slows queues to 45% and takes defenses, radar and the orbital uplink offline.
 4. Open **Units** and filter by **Infantry**, **Vehicles**, **Heavy** or **Air**. Click the active filter again to show the whole roster. Each producer holds six orders. The shortest eligible queue takes your order. Hover over the roster counter to see how many of the 65 places are in use or reserved by queued units. Right-click a queued card to refund the unfinished share. Select a production building and right-click the ground to set a rally point.
-5. Build a research lab. **Research** shows three columns of four upgrades. Hover over a project to see its effect and requirements. **Orders → Doctrine** offers two separate choices of permanent bonuses.
+5. Build a research lab. **Research** shows three columns of five upgrades. Hover over a project to see its effect and requirements. **Orders → Doctrine** offers two separate choices of permanent bonuses.
 
 Tanks turn their hulls before driving. A short order behind one lets it back up. Turrets can track targets independently. Watch the selected tank's status to see when it is turning or reversing.
 
@@ -62,7 +62,10 @@ Tanks turn their hulls before driving. A short order behind one lets it back up.
 | Stop and hold | X |
 | Select army, center on base, toggle full map | F, H, M |
 | Open or close Orders | O |
-| Save a control group, recall it, center on a member | Ctrl + 1 to 9, press its digit, double-tap its digit |
+| [Pilot one selected mobile unit](#first-person-control) | V or **Pilot**. Press V or Esc to return to the map. |
+| Save a strike group | Select units and press Shift + 1–9 or Ctrl + 1–9 |
+| Recall a group or center the camera on it | Press its digit once to select it. Double-tap to center on a surviving member. |
+| Target a [war asset](#war-assets) | Select an asset, then left-click the field or minimap. Right-click or press Esc to cancel. |
 | Pan, zoom at cursor, jump to a location | WASD, arrows or middle drag, mouse wheel, left-click minimap |
 | Inspect Map Studio terrain or a site | Hover on the minimap, Alt + hover on the field, or select a layer and hover |
 | Cancel current mode, close Orders, clear selection, open menu | Esc in that order |
@@ -70,13 +73,26 @@ Tanks turn their hulls before driving. A short order behind one lets it back up.
 
 Choose **Settings** in the lobby or **Settings & hotkeys** from the in-game menu. The lobby also has shortcuts to the **Field manual** and **Model gallery**. Select a command and press a letter to rebind it. WASD stays reserved. Reusing another command's key swaps the two. Adjust graphics, interface size, motion, palette, music, ambience and effects here. Try Performance on slower systems.
 
+## First-person control
+
+Select one infantry unit, vehicle or aircraft and press **V** or choose **Pilot**. Taking control cancels that unit's previous orders. The rest of its formation continues on its route.
+
+- Move with **WASD** relative to where you look. Tracked vehicles turn into a new direction and can reverse. Aircraft maintain their flight height.
+- Look with the mouse or arrow keys. Hold the right mouse button to zoom.
+- Center the reticle on a visible enemy in range. Tap or hold the left mouse button or **Space** to fire. The unit keeps its usual targets, range and cooldown. Even a unit set to Passive can fire on your command.
+- As an engineer, aim at a damaged allied vehicle, aircraft or completed building and use the same controls to repair it. Jeep support systems continue working automatically.
+
+Press **V** or **Esc** to return to the map. The unit resumes its usual stance and keeps its experience. In co-op, each player can pilot one unit from their own army at the same time.
+
 ## Commanding several groups
 
 Press **O**. Use **More** or scroll inside the panel to reach lower controls. **Return to production** restores the catalog.
 
 - **Orders** locates Idle, Damaged (below 60% HP), Ground or Air units and shows production and income. Click a class chip to isolate it or Shift-click to remove it.
 - **Auto grid** assigns positions by role and puts aircraft on a flank. Line spreads units across the front, Column narrows the group, Wedge leads with a point and Screen puts support farther back. One dashed line shows the group's route. Units wait for the slowest member, compress for narrow gaps and regroup in open ground. Select a fast unit separately to send it ahead.
-- **Stance** controls initiative. Automatic returns fire at eligible attackers in range while moving or retreating. Right-click the ground to keep going. **Advance** pauses the group on contact. Hold position limits movement on initiative while allowing fire in range. Passive waits for a direct target. Aggressive lets eligible ground units close a short gap. **X** immediately halts a route. Another direct order releases that stop.
+- **March speed** follows the slowest member on the current terrain. Faster units ease off when they get ahead and pick up speed as the group catches up. Split off fast units to move at their own pace. Map size and the length of an order give no speed bonus.
+- **Automatic** prioritizes an attacker the unit can hit. Idle units can move a short distance to return fire. If a shooter disappears, they can approach its last firing position. A direct move or retreat keeps the unit on its route while it fires at targets in range. A direct target takes priority.
+- **Advance** pauses the group on contact. **Hold position** allows fire in range while staying put. **Passive** waits for a direct target. **Aggressive** lets eligible ground units close a short gap. **X** immediately halts a route. Another direct order releases that stop.
 
 To coordinate two routes, select a group and choose **Plan this group**. Pick a formation and stance. Under **Next point**, choose Move or Advance and engage before clicking each destination on the field or minimap. Choose **Done plotting**, select different units, then **Add selected as next group**. Each letter identifies a route. Click a numbered point to locate it or **Undo** to remove the last one.
 
@@ -111,7 +127,7 @@ Choose **Orders → Doctrine** and click a choice twice to confirm. Each stage l
 
 ## Research and promotions
 
-Every faction can complete all twelve projects. Work down each column, finishing one tier to unlock the next. Choose a project in any available column when you have enough credits.
+Every faction can complete all 15 projects. Finishing a project unlocks the one below it in the same column. You can switch columns at any time.
 
 | Tier | Engineering | Fire control | Protection |
 |---|---|---|---|
@@ -119,6 +135,7 @@ Every faction can complete all twelve projects. Work down each column, finishing
 | II | **Composite plating** cuts damage to ground vehicles by 18% | **Advanced optics** adds 15% range | **Self repair** restores 3 HP/s to mobile units |
 | III | **Rapid assembly** speeds construction by 25% | **Relay sync** speeds capture by 25% | **Field service** boosts repairs from engineers, repair jeeps and service bays by 30% |
 | IV | **Grid cores** adds 8 power per reactor | **War academy** adds 40% to XP gains | **Hull weave** restores 4 HP/s to powered buildings after 10 seconds without taking damage |
+| V | **Warp Drive** lets Sky dreadnoughts jump across the map | **Deep Scan** extends powered radar sight by 30% | **Citadel Lattice** increases the health of new Citadel shields from 6,000 to 9,000 |
 
 Gold chevrons beside friendly health bars show Veteran, Elite and Ace rank. Select a mobile unit to see its rank and progress toward promotion. Hover for its bonuses. A group shows the number promoted and total XP. Each unit earns its own XP from combat, relay captures, repairs, interceptions, jamming and damage absorbed by barriers it projects.
 
@@ -155,7 +172,17 @@ Select an interceptor or shield generator to see its protective radius. The inte
 
 When free to act, troops can use nearby cover, prioritize threats to allies and switch focus to avoid wasting volleys. The cover indicator shows the damage reduction at the unit's location. Engineers give priority to allies that need repairs urgently.
 
-Select a tower or preview its placement to see its reach. Rocket defenses reach 38 units and laser defenses reach 36 before bonuses. The orbital uplink charges for 20 powered seconds after construction, then 65 seconds between uses. Choose **Orbital strike** and click the field. Both sides see a 1.25-second warning.
+Hover over a unit or building on the field to see its health, shields, strengths and weaknesses. Your own cards reflect promotions and research. Enemy cards show visible health and shields with standard faction stats. Hover over a production choice to compare recruits before spending credits.
+
+Select a tower or preview its placement to see its reach. Rocket defenses reach 38 units and laser defenses reach 36 before bonuses.
+
+## War assets
+
+Choose a ready action under **War assets**. Check the preview and left-click the battlefield or minimap to confirm. Right-click or press **Esc** to cancel targeting.
+
+- **Orbital strike** requires a powered orbital uplink. It charges for 20 powered seconds after construction and 65 between uses. Both sides get a six-second warning. Move clear of the entire ring before impact. Any enemy mobile unit touching the blast is destroyed, including shielded aircraft. Buildings take 480 damage before protection. Friendly forces are safe.
+- **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 60 seconds after deployment begins.
+- **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 45 seconds from the start of its jump. Jammed or recharging ships and other unit types keep their orders.
 
 ## Sky dreadnought
 
@@ -201,7 +228,7 @@ The 113 game models include 75 vehicles, 25 infantry figures and 13 shared struc
 
 The gallery includes a Studio render link for 28 models. The Studio folder contains their editable Blender lighting setups and Cycles renders. These use the same geometry as the corresponding game models. The lighting and procedural materials differ between Cycles and the live Three.js view. To generate another render, run `blender -b --factory-startup --python Source/studio.py -- US-02` from this folder with the desired ID. It replaces the matching Studio files.
 
-See [Terrain surfaces](RTS/Terrain.md) for the terrain material credits. The game uses the bundled Three.js r180 library and embedded GLB and audio data. See vendor/LICENSE.txt. JavaScript simulation, mission data, networking, maps, navigation, audio and rendering live in RTS. RTS/soundbank.js contains the music, ambience and effects. RTS/foley.js adds four original impact recordings generated with Sound. Camera position and zoom affect loudness, stereo position, delay and clarity. Explosions produce echoes that vary with the terrain. The gallery and game apply additional wear, reflection and surface textures at runtime in RTS/finish.js. External model viewers show the base materials and vertex shading.
+See [Terrain surfaces](RTS/Terrain.md) for the terrain material credits. The game uses the bundled Three.js r180 library and embedded GLB and audio data. See vendor/LICENSE.txt. JavaScript simulation, mission data, networking, maps, navigation, audio and rendering live in RTS. RTS/soundbank.js contains the music, ambience and effects. RTS/foley.js adds a library of original recordings generated with Sound for movement, actions, abilities, combat and interface feedback. The game layers variations according to the event, camera position and terrain. Distance and zoom affect loudness, stereo position, delay and clarity. Explosions produce terrain-dependent echoes. The gallery and game apply additional wear, reflection and surface textures at runtime in RTS/finish.js. External model viewers show the base materials and vertex shading.
 
 Model regeneration overwrites the corresponding native scenes and exports. Use a working copy if you have edited the models. From this folder with Blender 5.3 and Python on the path, run the commands below. The first command also accepts a space-separated list of model IDs after a double dash.
 
