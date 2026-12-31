@@ -98,6 +98,61 @@ function createSurfaceFinish(T,soil=new T.Color(.17,.145,.106)){
  texture.generateMipmaps=true
  texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter
  texture.anisotropy=4;texture.needsUpdate=true
+ // Bake the curved overlaps once. R is recess depth, G the lip, B the facet, A pitting.
+ let lamellaMap
+ function shellTexture(){
+  if(lamellaMap)return lamellaMap
+  const ctx=canvas(side,side)
+  const cols=8,rows=9
+  ctx.fillStyle='rgb(0,0,116)'
+  ctx.fillRect(0,0,side,side)
+  for(let col=cols-1;col>=0;col--)for(let row=0;row<rows;row++){
+   const x=side*(col+.27*random())/cols
+   const y=side*(row+.5*(col%2)+.13*random())/rows
+   const length=59+random()*45,shoulder=25+random()*32,tip=random()*33-16
+   const plate=new Path2D()
+   plate.moveTo(-153,-82)
+   plate.bezierCurveTo(-39,-71,length-shoulder,-56,length-8,tip-12)
+   plate.quadraticCurveTo(length+4,tip,length-7,tip+10)
+   plate.bezierCurveTo(length-shoulder*.74,44,-76,70,-153,81)
+   plate.closePath()
+   const value=75+Math.floor(96*random())
+   const stain=ctx.createLinearGradient(-80,-54,length,48)
+   stain.addColorStop(0,'rgb(0,0,'+(value+31)+')')
+   stain.addColorStop(.57,'rgb(0,0,'+value+')')
+   stain.addColorStop(1,'rgb(0,0,'+(value-34)+')')
+   const cut=1.8+random()*2.1
+   for(const offsetX of [-side,0,side])for(const offsetY of [-side,0,side]){
+    const px=x+offsetX,py=y+offsetY
+    if(px< -116||px>side+168||py< -90||py>side+90)continue
+    ctx.save();ctx.translate(px,py)
+    ctx.fillStyle='rgb(103,0,68)';ctx.fill(plate)
+    ctx.translate(-6,0);ctx.fillStyle='rgb(239,0,58)';ctx.fill(plate)
+    ctx.translate(-cut,0);ctx.fillStyle='rgb(0,221,'+value+')';ctx.fill(plate)
+    ctx.translate(-3.1,0);ctx.fillStyle=stain;ctx.fill(plate)
+    ctx.restore()
+   }
+  }
+  const filtered=canvas(side,side)
+  filtered.filter='blur(1.35px)'
+  for(const x of [-side,0,side])for(const y of [-side,0,side])filtered.drawImage(ctx.canvas,x,y)
+  const data=filtered.getImageData(0,0,side,side).data
+  ctx.fillStyle='black';ctx.fillRect(0,0,side,side)
+  ctx.fillStyle='white'
+  for(let i=0;i<2600;i++){
+   const x=random()*side,y=random()*side,diameter=.53+2.9*random()**6
+   ctx.globalAlpha=.24+.74*random()
+   ctx.beginPath();ctx.ellipse(x,y,diameter,diameter*.57,random()*3,0,2*Math.PI);ctx.fill()
+  }
+  const pits=ctx.getImageData(0,0,side,side).data
+  for(let i=0;i<data.length;i+=4)data[i+3]=pits[i]
+  lamellaMap=new T.DataTexture(new Uint8Array(data.buffer),side,side)
+  lamellaMap.wrapS=lamellaMap.wrapT=T.RepeatWrapping
+  lamellaMap.generateMipmaps=true
+  lamellaMap.minFilter=T.LinearMipmapLinearFilter;lamellaMap.magFilter=T.LinearFilter
+  lamellaMap.anisotropy=4;lamellaMap.needsUpdate=true
+  return lamellaMap
+ }
  const typeIds=['01','02','03','04','05A','05B','05C','05D','05F','06','07','08','09','10','11']
  const labels=typeIds.concat(Array.from({length:13},(_,i)=>'B'+String(i+1).padStart(2,'0')))
  const ink=canvas(1024,1024)
@@ -272,14 +327,6 @@ function createSurfaceFinish(T,soil=new T.Color(.17,.145,.106)){
   float glaze=smoothstep(.15,.21,-opticalGrain+.12*mottled);
   pigment*=1.+enamel.z*(.09*glaze-.34*flake);
   pigment*=1.-smoothstep(.18,.58,runoff+patina*.36)*.38;
-  if(enamel.w>.5){
-   vec2 ridgeUV=vec2(local.x-local.z*.5,local.y*.79+local.z);
-   float bias=sin(12.*ridgeUV.x+8.*ridgeUV.y)*.7;
-   float band=(ridgeUV.y+.29*ridgeUV.x)*53.+bias+patina*.8;
-   float stripe=sin(band)*(1.-smoothstep(.5,3.14,fwidth(band)));
-   pigment*=1.+stripe*.18+flake*.15;
-   pigment*=mix(vec3(.68,.74,.91),vec3(1.,.93,.74),glaze);
-  }
   float streaks=smoothstep(.07,.33,runoff+.24*patina);
   pigment*=max(.43,1.+mottled*.57+micro*.22+patina*(.59+siding.x*.53)+(.5-fine.g)*.33);
   pigment*=1.-streaks*(.22+.19*siding.x);
@@ -317,6 +364,128 @@ function createSurfaceFinish(T,soil=new T.Color(.17,.145,.106)){
   roughnessFactor=clamp(roughnessFactor+grain*.37+patina*.41+runoff*.24+grit*.29-chips*.35+marking*.11,.24,.98);
   metalnessFactor=mix(metalnessFactor, .79,chips)*(1.-grit*.81)*(1.-marking*.85);
  `
+ // Registration positions in local panel space, including the rotating blade.
+ const registration={
+  '01':[-1.985,1.823,.819,-.091],'02':[.154,1.173,.624,.42],
+  '03':[1.398,1.515,.584,.702],'04':[-2.012,0,.643,0,'light'],
+  '05A':[-1.293,.233,.364,0,'light'],'06':[-.874,.516,.616,0],
+  '07':[-.246,.913,.278,.449,'metal'],'08':[1.769,1.055,.589,.457],
+  '09':[.806,2.229,.582,.649],'10':[-.692,2.842,.81,-.23],
+  '11':[1.471,1.899,.51,.22]
+ }
+ const chitin=`
+  vec3 shellN=normalize(finishNormal);
+  vec3 shellWeights=pow(abs(shellN),vec3(5.));
+  shellWeights/=max(.00001,dot(shellWeights,vec3(1.)));
+  vec3 shellUV=finishPos*coating.z;
+  vec4 field=grainField(shellUV*2.11,shellWeights);
+  vec4 broad=texture2D(surfaceField,shellUV.xz*.41+shellUV.y*vec2(.17,.37));
+  shellUV.x-=.23*sqrt(shellUV.z*shellUV.z+.002)+.13*shellUV.y;
+  shellUV+=.019*sin(shellUV.zxy*vec3(9.1,12.3,8.2)+shellUV.yzx*3.19);
+  vec4 lamella=texture2D(shellMap,shellUV.zy)*shellWeights.x+
+               texture2D(shellMap,shellUV.xz)*shellWeights.y+
+               texture2D(shellMap,shellUV.xy)*shellWeights.z;
+  float footprint=length(fwidth(shellUV));
+  float closeDetail=1.-smoothstep(.003,.024,footprint);
+  float plates=coating.x*(1.-smoothstep(.017,.075,footprint));
+  float cavity=weather.y;
+  float edge=weather.x*(1.-cavity);
+  float intact=.35+.65*smoothstep(.28,.57,broad.g+.19*(field.g-.5));
+  float recess=lamella.r*plates*intact;
+  float lip=lamella.g*plates*intact;
+  float facet=(lamella.b-.445)*plates;
+  float mottling=field.g-.5;
+  float patina=broad.g-.5;
+  float pits=lamella.a*closeDetail*coating.y;
+  float fine=(field.a-.5)*closeDetail;
+  float scoring=field.r*coating.y*closeDetail;
+  float runoff=(field.b-.5)*(1.-abs(shellN.y));
+  float polish=clamp(edge*.78+lip*.52+scoring*.54,0.,1.);
+  float chip=smoothstep(.32,.94,polish*.77+scoring*.8+mottling*.67+patina*.52)*coating.y;
+  float dirt=coating.w*smoothstep(.18,.95,.96-groundHeight*enamel.x+
+             cavity*.42+patina*.43+mottling*.8+runoff*.54);
+  vec3 paint=diffuseColor.rgb;
+  float mineral=enamel.y*clamp(.145+enamel.z+.29*polish+.23*patina+.55*mottling,.08,.59);
+  float ore=dot(paint,vec3(.27,.63,.1));
+  paint=mix(paint,vec3(.87,.89,.94)*ore,mineral);
+  metalnessFactor=mix(metalnessFactor,.735,mineral);
+  paint*=max(.63,1.+patina*.59+facet*.69+mottling*.51+fine*.17+runoff*.22);
+  paint*=1.-.51*recess-.36*pits;
+  paint*=1.+polish*.23;
+  vec3 bare=mix(vec3(.087,.086,.099),vec3(.327,.349,.379),smoothstep(.07,.65,polish+mottling));
+  paint=mix(paint,bare,chip*.64);
+  if(enamel.w>=0.){
+   vec2 at=finishPos.xz-registration.xy;
+   vec2 xy=vec2(dot(at,orientation),dot(at,vec2(-orientation.y,orientation.x)))/registration.z;
+   vec2 uv=vec2(.5)+xy*vec2(1.,-2.);
+   vec2 origin=vec2(mod(enamel.w,4.),floor(enamel.w/4.));
+   vec2 coord=(origin+vec2(uv.x,1.-uv.y))/vec2(4.,8.);
+   float glyph=texture2D(labelMap,vec2(coord.x,1.-coord.y)).a;
+   float coverage=(1.-smoothstep(.43,.5,max(abs(xy.x),2.*abs(xy.y))))*smoothstep(.3,.71,shellN.y);
+   float fade=1.-smoothstep(.048,.17,length(fwidth(xy)));
+   float erase=smoothstep(.11,.42,abs(mottling)+scoring+chip*.61+.056);
+   vec3 ink=mix(vec3(.41,.427,.419),vec3(.022,.026,.029),smoothstep(.079,.17,ore));
+   paint=mix(paint,ink,glyph*coverage*(1.-erase)*fade*.71);
+  }
+  paint=mix(paint,soilTint*(.51+mottling*.55),dirt*.49);
+  diffuseColor.rgb=paint;
+  roughnessFactor=clamp(roughnessFactor+patina*.22+facet*.17+mottling*.17+fine*.09+
+                      .18*recess+.16*pits+.25*dirt-.087*polish-.045*chip,.315,.965);
+  metalnessFactor=mix(metalnessFactor,.81,chip*.65)*(1.-.72*dirt)*(1.-.21*recess);
+  float shellHeight=(.0024*lip-.005*recess+.0035*facet-.0014*pits-.001*scoring+
+                    (.0011*mottling+.00042*fine)*closeDetail)/max(.1,coating.z*4.);
+ `
+ function shellMaterial(mat,id,person){
+  const name=mat.name
+  const film=name==='signal'
+  const shell=/^(body|light|accent|shade)$/.test(name)
+  const soft=/rubber|suit|fabric|cloth/i.test(name)
+  const code=id.slice(3),flying=['07','08','09','10','11'].includes(code)
+  const scale=person?.84:code==='07'?.4:code==='11'?.254:.209
+  const coating=new T.Vector4(film?.6:shell?1:0,soft?.08:film?.74:1,scale,flying?0:1)
+  const kit=code.startsWith('05')
+  const plate=registration[code]||(kit?[-1.293,.233,.364,0]:null)
+  const useStamp=plate&&name===(plate[4]||'signal')
+  const enamel=new T.Vector4(person?1.89:.89,film?1:0,kit?.127:0,useStamp?typeIds.indexOf(code):-1)
+  if(shell||film)mat.envMapIntensity*=1.14
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.surfaceField={value:texture}
+   shader.uniforms.shellMap={value:shellTexture()}
+   shader.uniforms.labelMap={value:stencil}
+   shader.uniforms.registration={value:plate?new T.Vector3(...plate):new T.Vector3(0,0,1)}
+   shader.uniforms.orientation={value:new T.Vector2(Math.cos(plate?.[3]||0),Math.sin(plate?.[3]||0))}
+   shader.uniforms.coating={value:coating}
+   shader.uniforms.soilTint={value:soil}
+   shader.uniforms.enamel={value:enamel}
+   shader.vertexShader='attribute float restHeight;\n'+vertex+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nfinishPos=position;finishNormal=normal;weather=uv;groundHeight=restHeight;')
+   shader.fragmentShader='uniform sampler2D shellMap; uniform vec3 registration; uniform vec2 orientation;\n'+fragment+shader.fragmentShader
+    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+chitin)
+    .replace('#include <normal_fragment_maps>',`
+     #include <normal_fragment_maps>
+     vec3 shellDx=dFdx(-vViewPosition),shellDy=dFdy(-vViewPosition);
+     vec3 along=cross(shellDy,normal),across=cross(normal,shellDx);
+     float detShell=dot(shellDx,along);
+     vec3 slope=dFdx(shellHeight)*along+dFdy(shellHeight)*across;
+     vec3 gradient=sign(detShell)*slope/max(abs(detShell),.0000001);
+     gradient*=.16/(.16+length(gradient));
+     roughnessFactor+=min(.085,length(gradient)*.69);
+     normal=normalize(normal-gradient);
+    `)
+    .replace('#include <lights_fragment_end>',`
+     #include <lights_fragment_end>
+     vec3 shellEye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+     float grazing=pow(1.-clamp(dot(normal,shellEye),0.,1.),3.);
+     float filmStrength=coating.x*grazing*(1.-dirt)*(.92+patina*.52);
+     vec3 filmTint=mix(vec3(1.),vec3(1.05,1.12,1.31),filmStrength);
+     reflectedLight.directSpecular*=filmTint;
+     reflectedLight.indirectSpecular*=filmTint;
+     reflectedLight.indirectDiffuse+=paint*(.062+.106*enamel.y)*(1.-cavity);
+    `)
+  }
+  mat.customProgramCacheKey=()=>'riftline-shell-3'
+  mat.needsUpdate=true
+ }
  return (body,id)=>{
   const materials=new Set(),alien=id.startsWith('AX'),person=id.includes('-I')
   const building=id.startsWith('B')
@@ -337,16 +506,48 @@ function createSurfaceFinish(T,soil=new T.Color(.17,.145,.106)){
    if(materials.has(mat))return
    materials.add(mat)
    if(/glass/i.test(mat.name)){
+    if(alien){mat.envMapIntensity*=1.3;return}
     mat.color.multiplyScalar(.56);mat.metalness=.54;mat.roughness=.115;mat.emissiveIntensity=.01;mat.envMapIntensity=1.52
     return
    }
    if(/glow|gold|red|mint|shield/i.test(mat.name)){
-    mat.emissiveIntensity*=building?.27:alien?.18:.37
-    mat.roughness=Math.max(.33,mat.roughness)
     if(alien){
-     mat.emissive.lerp(new T.Color(.41,.68,.34),.43)
-     mat.color.lerp(new T.Color(.42,.55,.25),.39).multiplyScalar(.25)
-    }else mat.color.multiplyScalar(.5)
+     mat.envMapIntensity*=1.16
+     if(mat.name==='shield')return
+     mat.roughness=Math.max(.235,mat.roughness)
+     mat.onBeforeCompile=shader=>{
+      shader.uniforms.surfaceField={value:texture}
+      const lensVaryings='varying vec3 lensPos; varying vec3 lensAxis;\n'
+      shader.vertexShader=lensVaryings+shader.vertexShader.replace('#include <begin_vertex>',
+       '#include <begin_vertex>\nlensPos=position;lensAxis=normal;')
+      shader.fragmentShader='uniform sampler2D surfaceField; '+lensVaryings+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+       #include <emissivemap_fragment>
+       vec3 eye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+       float incidence=clamp(dot(eye,normal),0.,1.);
+       vec4 optics=texture2D(surfaceField,lensPos.xz*.91+lensPos.y*.68);
+       vec3 axis=normalize(lensAxis);
+       float radius=length(axis.xz*1.83);
+       float softness=max(.035,fwidth(radius)*.64);
+       float visible=1.-smoothstep(.14,.43,softness);
+       float iris=1.-smoothstep(.28-softness,.31+softness,radius);
+       float bezel=1.-smoothstep(.013,.044+softness,abs(radius-.61));
+       float field=mix(.76,1.07,smoothstep(.26,.59,radius))-.54*iris-.57*bezel;
+       float core=smoothstep(.21,.96,incidence)*mix(1.,field,visible);
+       vec3 halfDir=normalize(eye+vec3(-.51,.77,.48));
+       float reflection=pow(max(0.,dot(halfDir,normal)),68.);
+       float density=clamp(.61+optics.g*.78-optics.r,.31,1.);
+       diffuseColor.rgb*=vec3(.06,.11,.13)*density;
+       totalEmissiveRadiance*=mix(vec3(.04,.085,.11),vec3(.8,1.,.89),core)*density;
+       totalEmissiveRadiance+=vec3(.58,.72,.76)*reflection*visible;
+      `)
+     }
+     mat.customProgramCacheKey=()=>'riftline-ax-lens-2'
+     mat.needsUpdate=true
+     return
+    }
+    mat.emissiveIntensity*=building?.27:.37
+    mat.roughness=Math.max(.33,mat.roughness)
+    mat.color.multiplyScalar(.5)
     if(mat.name!=='shield'){
      mat.onBeforeCompile=shader=>{
       shader.uniforms.surfaceField={value:texture}
@@ -367,24 +568,19 @@ function createSurfaceFinish(T,soil=new T.Color(.17,.145,.106)){
     }
     return
    }
+   if(alien){shellMaterial(mat,id,person);return}
    const soft=/rubber|suit|fabric|cloth|black|undersuit/i.test(mat.name)
    const paint=/body|shade|accent|white|light|safety/i.test(mat.name)
-   const coating=new T.Vector4(soft?.035:alien?.16:paint?.97:.53,person&&soft?1:0,person?1.74:alien?.47:.6,ground?1:0)
+   const coating=new T.Vector4(soft?.035:paint?.97:.53,person&&soft?1:0,person?1.74:.6,ground?1:0)
    const siding=new T.Vector2(building&&/body|shade|metal|light/.test(mat.name)?.88:
-    !person&&!alien&&paint?.42:0,alien?.48:building&&mat.name==='accent'?.38:0)
-   const enamel=new T.Vector4(code,/^(JP|US)/.test(id)||building?1:0,person?1.55:paint?1:.45,alien?1:0)
-   if(!alien){
-    const grey=mat.color.r*.27+mat.color.g*.63+mat.color.b*.1
-    mat.color.lerp(new T.Color(grey,grey,grey),mat.name==='accent'?.34:.14)
-    if(paint){
-     mat.metalness=building?.23:.24
-     mat.roughness=Math.min(.78,mat.roughness+(building?.12:.11))
-     mat.color.multiplyScalar(mat.name==='accent'?.58:mat.name==='white'?.5:building?.78:grey>.4?.64:.84)
-    }
-   }else{
-    mat.roughness=Math.max(.41,mat.roughness*.95)
-    mat.metalness=Math.max(.31,mat.metalness)
-    mat.color.multiplyScalar(.78)
+    !person&&paint?.42:0,building&&mat.name==='accent'?.38:0)
+   const enamel=new T.Vector4(code,/^(JP|US)/.test(id)||building?1:0,person?1.55:paint?1:.45,0)
+   const grey=mat.color.r*.27+mat.color.g*.63+mat.color.b*.1
+   mat.color.lerp(new T.Color(grey,grey,grey),mat.name==='accent'?.34:.14)
+   if(paint){
+    mat.metalness=building?.23:.24
+    mat.roughness=Math.min(.78,mat.roughness+(building?.12:.11))
+    mat.color.multiplyScalar(mat.name==='accent'?.58:mat.name==='white'?.5:building?.78:grey>.4?.64:.84)
    }
    mat.onBeforeCompile=shader=>{
     shader.uniforms.surfaceField={value:texture}

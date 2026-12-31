@@ -17,7 +17,7 @@ The client is a set of ordered browser scripts. [Play.html](Play.html) loads the
 | Transport | [net.js](RTS/net.js), [LAN.py](LAN.py) | Room setup, ordered commands, readiness, comparison checkpoints and local team mapping |
 | Analysis | [history.js](RTS/history.js), [review.js](RTS/review.js), review.css | Facility counters, spatial samples and events, postgame playback and charts |
 | Rendering | optics.js, surfaces.js, finish.js, foliage.js, construction.js, tracers.js, vapor.js, plumes.js, orbit.js, vitals.js | Shading, effects, construction stages, health and progress overlays |
-| Audio | audio.js, soundbank.js | Browser audio graph, bundled score, ambience and effects |
+| Audio | audio.js, soundbank.js, foley.js | Browser audio graph, bundled score, ambience and effects |
 
 Play.html sets `window.FIELD` before loading game code. The scripts install factories, then `boot()` imports bundled Three.js r180 and GLTFLoader from module blobs. A local file launch uses embedded GLBs in vendor/offline.js. HTTP launches load individual GLBs. The [asset workflow](README.md#models-and-source) describes regeneration and credits.
 
@@ -86,7 +86,7 @@ The simulation converts delay into an absolute launch time. Plans contain 1 to 4
 | `riftline.rules.1` | Lobby preferences for new matches |
 | `riftline.layouts.1` | Up to ten custom layouts, each with a name and building offsets |
 
-`snapshot()` emits state version 2. Serialize it immediately for an independent copy because some fields reference live arrays. The state includes players, troops and queues, relay state in map order, rules, contact memory, timers, AI, objective progress, operations, history and results. Unit targets become IDs. Restore derives each rank from stored XP, defaults older units to zero XP, clears former airstrip reservations and resumes interrupted flight orders in the air. The outer envelope uses `relayVersion` 2 for new classic fields. A missing value preserves the previous layout. The timer tuple is next AI decision, wave, patrol, trained counter, wave index, unit serial and world revision.
+`snapshot()` emits state version 3. Restoring older versions scales health to the revised maximum without changing the damage fraction. Active shield fields retain their timers and each ally's remaining allocation. Serialize it immediately for an independent copy because some fields reference live arrays. The state includes players, troops and queues, relay state in map order, rules, contact memory, timers, AI, objective progress, operations, history and results. Unit targets become IDs. Restore derives each rank from stored XP, defaults older units to zero XP, clears former airstrip reservations and resumes interrupted flight orders in the air. The outer envelope uses `relayVersion` 2 for new classic fields. A missing value preserves the previous layout. The timer tuple is next AI decision, wave, patrol, trained counter, wave index, unit serial and world revision.
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 

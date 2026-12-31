@@ -8,11 +8,11 @@ Run `node Tools/check.cjs` from the extracted game directory. The suite uses the
 
 ### Windows, co-op and movement
 
-- All 14 scripts in the main simulation suite passed. Eight driving cases checked turning, braking, drive direction, stop, fire while stationary and saved motion. Four allied cases checked starting positions on 15 maps, traits, paired production, order ownership and research.
+- All 18 scripts in the main simulation suite passed. Eight driving cases checked turning, braking, drive direction, stop, fire while stationary and saved motion. Four allied cases checked starting positions on 15 maps, traits, paired production, order ownership and research.
 - Two local Chrome clients in `node Tools/coop-check.cjs --handoff` controlled US and Japanese forces against the China AI, synchronized through tick 300, used independent queues and verified a pending rally order after the host player left. The relay process stayed online. In a separate test, 1 vs 1 remained synchronized through tick 200.
 - The host manager passed local start, port conflict, health and shutdown checks. The connector used simulated tunnel output. The firewall helper was checked without adding a rule. These checks did not open a public tunnel, alter the Windows firewall or deploy to a cloud account.
 - The deployment configuration passed Compose validation and the web service passed a loopback test with an HTTPS origin. The Docker engine was offline, so the container image was not started.
-- A packaged Windows x64 Electron build opened the offline lobby, loaded the network lobby in a separate window, and returned to start a skirmish. The 113 GLB models reproduced the existing offline file byte for byte.
+- A packaged Windows x64 Electron build opened the offline lobby, loaded the network lobby in a separate window, and returned to start a skirmish. All 113 embedded models matched their GLB files byte for byte.
 
 ### Air, relay and progression update
 
@@ -39,9 +39,17 @@ Run `node Tools/check.cjs` from the extracted game directory. The suite uses the
 | review | A destroyed group no longer removes the surviving plan on load. The previous attacker stops in the same place. Passive pursuit, separate group goals and recovery of a legacy docked flight order passed. |
 | history | Verified production timing, training, tech, capture, fight and HQ event data, restore and older-save fallback. Feeding 4,900 seconds to the recorder with 350 extra buildings retained 205 frames in 302,255 serialized ASCII characters. This isolated stress case measures recording, not frame rate. |
 
-[Balance lab](BALANCE_REPORT.md) covers 90 earlier trials before promotions and continuous flight. After aligning reaction and movement timing, reversing team insertion produced identical results across 45 pairs. None of the 90 outcomes changed. For the simulation, memory and rendering benchmarks, see [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+[Balance lab](BALANCE_REPORT.md) compares 90 trials before and after the health revision. Mean duration in the 84 completed fights rose from 7.58 to 9.20 seconds. The other six pairs of armies reached the time limit in both versions. The 45 mirrored scenarios agreed across insertion orders. The support revision reproduced all 90 results. For the simulation, memory and rendering benchmarks, see [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+
+### Tactics and unit support
+
+- Six cover cases, eight targeting cases and five durability checks passed. Eight additional support scenarios exercised incoming fire, competing threats, shield spending, allied protection, order handling and saved cooldowns.
+- A staged Chrome match put a light tank between two incoming shots, an interceptor and a shield projector. The first shot stopped short. The second spent 34.3 points from the tank's 75-point barrier. The field appeared around the tank and the selection panel showed the generator's active time and interceptor recharge.
+- Rally tests matched 14 deployments to the predicted exit points. A blocked exit caused the preview to move. Battlefield and minimap clicks, a shared rally, off-screen arrows and the return to unit commands were checked in Chrome.
 
 ## Play and presentation
+
+- A stress test sent 540 sound events and stayed within the 24-voice limit. An offline render of the game audio graph placed a near explosion on the left and a distant explosion on the right. The distant sound arrived later and quieter with reduced treble. These measurements concern the game mix, independent of physical speakers.
 
 - Both the core runner and a separate integrated run using `node Tools/playthrough.cjs` won all 15 missions on Normal at scale 7 and seed 3050. The included runner loads the packaged map, navigation, campaign, strategy, operations, history and simulation scripts. It can inspect unit positions directly. These are scripted objective checks on one layout, with neither human input nor rendered combat.
 - Local Chrome tests opened Play.html, launched skirmish and campaign, set rules and graphics, exercised the formation and stance controls, assigned waypoints, edited and launched a plan, cancelled a plan and overrode an individual order. A named depot blueprint deployed before and after reload. Group membership and a pending plan returned. The controls were checked with increased UI scale and malformed local save data.
@@ -50,7 +58,7 @@ Run `node Tools/check.cjs` from the extracted game directory. The suite uses the
 
 ## Local network
 
-`python -B Tools/relay.py` passed the clock-controlled load, retry deduplication, host rule transfer, matching reports and deliberate disagreement scenarios. `python -B Tools/browser.py` started a temporary loopback server with two Chrome contexts. The original build failed twice at startup. The final run joined the same seeded desert, Alien versus Japan, with control victory, supply links and weather. Both sides received formation, stance, movement and training orders. The clients verified agreement through tick 300. Host departure awarded the guest victory. Returning to Normal solo worked without reported console, page or server errors. This covers same-machine play. It does not measure cross-device latency, browser engine differences or prolonged network loss.
+`python -B Tools/relay.py` passed the clock-controlled load, retry deduplication, host rule transfer, matching reports and deliberate disagreement scenarios. `python -B Tools/browser.py` started a temporary loopback server with two Chrome contexts. The test explicitly chooses 1 vs 1 because the lobby defaults to co-op. The clients joined the same seeded desert, Alien versus Japan, with control victory, supply links and weather. Both sides received formation, stance, movement and training orders. The clients verified agreement through tick 200. Host departure awarded the guest victory. Returning to Normal solo worked without reported console, page or server errors. This covers same-machine play. It does not measure cross-device latency, browser engine differences or prolonged network loss.
 
 ## Release scope
 

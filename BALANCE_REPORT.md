@@ -1,8 +1,8 @@
 # Foundry balance lab
 
-The measured outcomes below predate unit XP and persistent flight. Run the current simulation for comparisons involving promotion or long air engagements.
+All 20 mobile units gained 16.3% to 26.4% base HP. All 13 structures gained 21.0% to 31.0%. The command center rose from 2,900 to 3,800 HP, rocket defense from 570 to 745, and laser defense from 509 to 665. A basic fighter now survives two launcher volleys and falls on the third. A light tank still falls to one orbital strike on open ground.
 
-At equal cost, two I1 plus two I2 beat the 05A and 02 pair in all six trials. The winning group kept 10.62% of its starting value at distance 10, 65.45% at distance 22 and 53.19% at distance 40. Both insertion orders gave the same results.
+Older saves retain their health percentages, shield levels and construction progress. Loading a save from version 2 or earlier applies the new health limits once, including faction bonuses for both allied commanders. Classic matches use the base values.
 
 ## Run another comparison
 
@@ -21,23 +21,33 @@ Damage includes shield absorption and excludes overkill. The efficiency column d
 
 ## Observed results
 
-Node v24.22.3 ran 90 trials with the default examples. All 45 pairs agreed on outcome, duration, damage and remaining value. The previous build had 10 pairs with different remaining values. At distance 10 the equal-cost example previously kept 36.61% with the left side inserted first and 10.62% with the right side first.
+Node v24.22.3 ran the default 90 trials before and after this pass. Every matchup kept its outcome. In the 84 trials that finished within 36 seconds, mean duration rose from 7.58 to 9.20 seconds (+21.5%). The six dreadnought versus tank trials reached the time limit on both builds.
 
-The simulation now chooses targets before applying reactions to the current volley and calculates movement speeds before moving any unit. All 90 outcomes stayed the same after these changes. Keep both orders when checking other matchups, distances or step sizes.
+At distance 22, the launcher took 4.70 seconds to defeat a fighter, up from 2.40. Some matchups got faster. Three rocketeers defeated a heavy tank in 7.20 seconds, down from 9.15. At equal cost, two riflemen and two rocketeers lost to the jeep and light tank at distance 10 and won at 22 and 40.
+
+All 45 pairs agreed across both insertion orders on outcome, duration, damage and remaining value. Damage calculations now use the protection each unit had at the start of the volley. A promotion earned during that volley affects subsequent attacks.
 
 These rows show distance 22 with the left side inserted first. The outcome column covers all six runs for that matchup.
 
 | Left | Right | Credits | Damage dealt | Remaining value | Seconds | Left result |
 |---|---|---:|---:|---:|---:|---|
-| `I1*2,I2*2` | `05A,02` | 550 / 550 | 446 / 150 | 65.45% / 0% | 6.70 | 6 wins |
-| `I2*3` | `01` | 540 / 580 | 550 / 180.64 | 15.19% / 0% | 9.05 | 6 wins |
-| `01` | `I1*6` | 580 / 570 | 450 / 255.20 | 53.60% / 0% | 20.95 | 6 wins |
-| `01,I5` | `02*2` | 740 / 650 | 566 / 415 | 32.49% / 0% | 13.45 | 6 wins |
-| `11` | `09` | 1950 / 575 | 249 / 510.86 | 81.43% / 0% | 5.60 | 6 wins |
-| `11` | `09*2` | 1950 / 1150 | 317.52 / 1260 | 0% / 36.24% | 6.85 | 6 losses |
-| `11` | `01*3` | 1950 / 1740 | 1246.88 / 0 | 100% / 24.43% | 36.00 | 6 timeouts |
+| `I4` | `I3` | 245 / 215 | 68 / 37.57 | 68.43% / 0% | 1.80 | 6 wins |
+| `I1*3` | `I4` | 285 / 245 | 119 / 138.36 | 48.76% / 0% | 3.75 | 6 wins |
+| `I2*3` | `01` | 540 / 580 | 650 / 124.64 | 51.69% / 0% | 7.20 | 6 wins |
+| `01` | `I1*6` | 580 / 570 | 540 / 407.62 | 37.29% / 0% | 32.00 | 6 wins |
+| `06` | `I1*4` | 355 / 380 | 360 / 114.61 | 74.81% / 0% | 12.30 | 6 wins |
+| `04` | `09` | 690 / 575 | 301 / 31.98 | 89.85% / 0% | 4.70 | 6 wins |
+| `09` | `08` | 575 / 490 | 369 / 112.05 | 62.77% / 0% | 4.35 | 6 wins |
+| `03` | `I1*7` | 660 / 665 | 630 / 115.3 | 53.88% / 0% | 7.10 | 6 wins |
+| `11` | `01*3` | 1950 / 1740 | 1300 / 0 | 100% / 33.33% | 36.00 | 6 timeouts |
+| `11` | `09` | 1950 / 575 | 301 / 510.86 | 84.47% / 0% | 5.60 | 6 wins |
+| `11` | `09*2` | 1950 / 1150 | 457.98 / 1440 | 0% / 23.92% | 10.20 | 6 losses |
+| `11` | `09*3` | 1950 / 1725 | 238.14 / 1440 | 0% / 73.63% | 5.15 | 6 losses |
+| `11` | `04*3` | 1950 / 2070 | 945 / 1120.39 | 29.06% / 0% | 9.30 | 6 wins |
+| `01,I5` | `02*2` | 740 / 650 | 658 / 428.51 | 37.68% / 0% | 13.55 | 6 wins |
+| `I1*2,I2*2` | `05A,02` | 550 / 550 | 524 / 180 | 65.45% / 0% | 8.65 | 4 wins, 2 losses |
 
-The lab seeds mobile units through the public snapshot API on a flat, empty classic field. Both groups advance toward opposite goals in 50 ms steps. Aircraft start in flight with no airstrips. Current runs include automatic promotions. The lab excludes research, faction bonuses, base costs, production delays and player interventions. For example, the last row timed out even though the left side took zero damage. Use these results to compare specific interactions. They cannot establish faction win rates.
+The lab seeds mobile units through the public snapshot API on a flat, empty classic field. Both groups advance toward opposite goals in 50 ms steps. Aircraft start in flight with no airstrips. Current runs include automatic promotions. The lab excludes research, faction bonuses, base costs, production delays and player interventions. The dreadnought versus three tanks timed out even though the dreadnought took zero damage. Use these results to compare specific interactions. They cannot establish faction win rates.
 
 ## Repeat the checks
 
@@ -46,6 +56,8 @@ The lab seeds mobile units through the public snapshot API on a flat, empty clas
 | `node Tools/check.cjs` | Run the simulation scripts in fresh processes, stopping on the first failure. |
 | `node Tools/counter-check.cjs` | Check 27 expected results at gaps 10, 22 and 40, two orders and three step sizes. All 486 passed. Also checks mirror duels, two towers and movement states. |
 | `node Tools/ship-test.cjs` | Air production, refunds, rally points, shields, save recovery and continued flight after airstrip loss. |
+| `node Tools/durability.cjs` | Check three launcher volleys, dreadnought matchups, tower repairs, power loss, defense range and health migration. |
+| `node Tools/targeting.cjs` | Check unit priorities, support for allies, return fire, shield accounting and repair orders. |
 | `node Tools/progression.cjs` | Sustained flight for all aircraft classes, contested captures, combat and support XP, promotions, research requirements and both players’ technology history. |
 | `node --expose-gc Tools/relay-check.cjs` | Check relay spacing and approach clearance in the three classic environments with three and five sites. |
 | `node --expose-gc Tools/atlas-metrics-classic.cjs` | Compare four legacy field signatures for save compatibility. |

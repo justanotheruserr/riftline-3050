@@ -356,7 +356,8 @@ aside:has(#operations:not([hidden])) #producers{display:none}
 #selection{width:clamp(208px,17vw,252px);line-height:1.36}
 #selection b{display:flex;align-items:baseline;gap:7px;justify-content:space-between;font-size:14px}
 #selection b span{font:12px var(--mono);color:var(--lime);flex:none}
-#selection .unitState{color:#b3c8d0;margin-top:3px}
+#selection .unitStatus{display:flex;align-items:baseline;justify-content:space-between;gap:7px;color:#b3c8d0;margin-top:3px}
+#selection .coverBonus{color:var(--lime);font:12px var(--mono);white-space:nowrap}
 #selection .experience{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#c6e4e8;font:12px var(--mono);margin-top:5px;white-space:nowrap}
 #selection .experience strong{color:#ffdb8a;font-weight:600}
 .xpTrack{flex:1;background:#43525b;height:4px;overflow:hidden;border-radius:1px}

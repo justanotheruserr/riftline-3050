@@ -92,22 +92,17 @@ def repair(faction):
 
 def build(faction,number):
     if faction=='AX':
-        alien()
-        bio_details()
-    else:
-        forms.palette['glass']={'RU':'243039','JP':'182734','CN':'17282a','US':'233338'}[faction]
-        make_human(faction)
-        if faction in ('CN','RU'):
-            hardtop(faction)
-        field_details(faction)
-        panel_work(faction)
+        import alien_ground
+        return alien_ground.build(number)
+    forms.palette['glass']={'RU':'243039','JP':'182734','CN':'17282a','US':'233338'}[faction]
+    make_human(faction)
+    if faction in ('CN','RU'):
+        hardtop(faction)
+    field_details(faction)
+    panel_work(faction)
     roles={'05A':turret,'05B':interceptor,'05C':jammer,'05D':barrier,'05F':repair}
-    if number=='05A' and faction=='AX':
-        organic_turret()
-    else:
-        roles[number](faction)
-    if faction!='AX':
-        trim_kit(number, faction)
+    roles[number](faction)
+    trim_kit(number, faction)
 
 
 def running_gear(faction):
@@ -173,14 +168,83 @@ def lighting(faction):
         box('Tint',(0,.964*handed,.58),(.92,.053,.051),'dark',.005)
 
 
+def seated_crew(faction,seat,driver):
+    from infantry import head, oval, shell, sweep
+    forms.palette['fabric']='625846' if faction=='US' else '585861'
+    cloth='fabric'
+    strap='494339' if faction=='US' else '383942'
+    shell([(.09,seat,1.003,.082,.124),(.076,seat,1.074,.135,.157),
+           (.083,seat,1.18,.126,.151),(.076,seat,1.353,.141,.157),
+           (.064,seat,1.459,.142,.186),(.047,seat,1.54,.103,.155),
+           (.038,seat,1.586,.079,.079)],cloth,n=14)
+    shell([(.067,seat,1.202,.138,.159),(.048,seat,1.232,.158,.161),
+           (.037,seat,1.433,.164,.174),(.045,seat,1.518,.143,.167),
+           (.051,seat,1.555,.086,.132)],'shade')
+    cyl('Collar',(.038,seat,1.581),.093,.098,'rubber','Z',12,0)
+    box('Breastplate',(-.102,seat,1.385),(.064,.227,.142),'body',.023,(0,-.105,0))
+    box('Chest latch',(-.128,seat,1.308),(.032,.097,.061),'black',.009)
+    box('Release',(-.145,seat,1.309),(.009,.053,.039),'metal',0)
+    for sign in (-1,1):
+        hip=(.093,seat+.091*sign,1.091)
+        knee=(-.286,seat+.114*sign,1.075)
+        ankle=(-.408,seat+.111*sign,.777)
+        sweep(hip,knee,[(0,.069,.08),(.18,.089,.09),(.54,.084,.083),
+                        (.85,.079,.074),(1.11,.064,.063)],cloth,10)
+        sweep(knee,ankle,[(-.067,.061,.057),(.194,.079,.079),(.443,.072,.072),
+                          (.71,.063,.069),(1,.049,.05)],cloth,9)
+        oval(knee,(.081,.077,.079),'shade')
+        box('Boot',(-.463,ankle[1],.746),(.19,.121,.119),'rubber',.021,(0,.19,0))
+        rod('Boot cuff',ankle,(-.381,ankle[1],.855),.067,'dark',9,.073)
+        webbing=[(.204,seat+.117*sign,1.468),(.078,seat+.123*sign,1.559),
+                 (-.032,seat+.118*sign,1.539),(-.116,seat+.093*sign,1.45),
+                 (-.139,seat+.042*sign,1.31),(-.051,seat+.133*sign,1.198)]
+        for start,end in zip(webbing,webbing[1:]):
+            beam('Harness',start,end,.046,.024,strap,0)
+        box('Adjuster',(-.136,seat+.092*sign,1.443),(.023,.064,.044),'metal',.005)
+        shoulder=(.058,seat+.176*sign,1.457)
+        elbow=(-.057,seat+.213*sign,1.242 if driver else 1.233)
+        grip=(-.309,seat+.142*sign,1.362) if driver else (-.246,seat+.135*sign,1.294)
+        sweep(shoulder,elbow,[(-.151,.048,.057),(.102,.084,.084),(.41,.079,.075),
+                              (.653,.064,.069),(.74,.069,.067),(1,.053,.055)],cloth)
+        oval(shoulder,(.102,.082,.087),'body',-.32,12)
+        box('Unit flash',(.049,seat+.256*sign,1.457),(.068,.012,.046),'accent',.004,(0,-.32,0))
+        oval(elbow,(.077,.065,.065),'rubber')
+        sweep(elbow,grip,[(0,.051,.053),(.18,.062,.069),(.497,.054,.051),(.9,.039,.041)],cloth)
+        sweep(elbow,grip,[(.296,.064,.066),(.391,.067,.063),(.707,.052,.049)],'shade')
+        sweep(elbow,grip,[(.71,.049,.049),(.835,.048,.049)],'black')
+        oval(grip,(.051,.039,.057),'rubber',.276)
+        for index in range(3):
+            box('Grip', (grip[0]-.032,grip[1],grip[2]+(index-1)*.023),
+                (.037,.068,.019),strap,0,(0,.207,0))
+        oval((grip[0]+.011,grip[1]-.029*sign,grip[2]+.013),(.038,.022,.022),'dark')
+
+    # Fit the infantry helmet and face gear to the cab clearance. The passenger
+    # looks down at a terminal, while the driver looks just over the windscreen.
+    parts=forms.buckets[forms.current]
+    first=len(parts)
+    head(faction,'I1')
+    pose=Euler((0,.035 if driver else -.248,.047 if driver else -.18)).to_matrix()
+    origin=Vector((-.019 if driver else .016,seat,1.693))
+    for _,vertices,*detail in parts[first:]:
+        vertices[:]=[origin+pose@((Vector(point)-Vector((-.181,0,1.963)))*.788) for point in vertices]
+    if not driver:
+        box('Terminal',(-.251,seat,1.291),(.038,.287,.198),'rubber',.012,(0,-.456,0))
+        box('Readout',(-.231,seat,1.302),(.013,.24,.156),'glass',0,(0,-.456,0))
+        for index in range(4):
+            box('Signal',(-.24+.013*index,seat-.018,1.355-.026*index),
+                (.009,.153-.019*index,.009),'glow' if not index else 'metal',0,(0,-.456,0))
+
+
 def interior(faction):
     for handed in (-1, 1):
         yseat=handed*.392
+        box('Seat slide',(0,yseat,.799),(.542,.437,.19),'rubber',.013)
         box('Seat',(0,yseat,.945),(.628,.518,.159),'dark',.049)
         box('Cushion',(.312,yseat,1.245),(.165,.496,.694),'rubber',.056,(0,.166,0))
         box('Head rest',(.383,yseat,1.641),(.178,.391,.229),'dark',.05)
         for edge in (-1,1):
             box('Webbing',(.224,yseat+edge*.173,1.275),(.027,.05,.563),'accent',.006,(0,.166,0))
+        seated_crew(faction,yseat,handed<0)
     box('Dashboard',(-.573,0,1.243),(.236,1.365,.207),'dark',.026)
     box('Screen',(-.451,0,1.264),(.026,.332,.118),'glow',.002)
     rod('Column',(-.577,-.392,1.237),(-.31,-.392,1.297),.042,'metal')
@@ -194,7 +258,8 @@ def make_human(faction):
     lighting(faction)
     for axle in (-1.34,1.34):
         arch(axle,faction)
-    hull('Frame',[(-2.01,.635,.84,1.147),(-1.646,.833,.755,1.224),(-.827,.836,.575,1.21),(-.56,.842,.556,.91),(.439,.843,.556,.909),(.768,.852,.563,1.213),(1.861,.82,.851,1.21),(1.979,.719,.874,1.123)],'body')
+    floor=.707 if faction in ('US','JP') else .91
+    hull('Frame',[(-2.01,.635,.84,1.147),(-1.646,.833,.755,1.224),(-.827,.836,.575,1.21),(-.56,.842,.556,floor),(.439,.843,.556,floor),(.768,.852,.563,1.213),(1.861,.82,.851,1.21),(1.979,.719,.874,1.123)],'body')
     box('Back plate',(1.917,0,1.026),(.117,1.11,.28),'shade',.032)
     hull('Front bonnet',[(-2.02,.522,.95,1.174),(-1.644,.63,1.054,1.287),(-.642,.738,1.14,1.438)],'body',.015)
     box('Cargo bed',(1.316,0,1.22),(1.169,1.397,.094),'dark')
@@ -208,19 +273,20 @@ def make_human(faction):
         for handed in (-1,1):
             lateral=.721*handed
             if faction=='US':
-                rod('Front cage',(-.703,lateral,1.295),(-.21,lateral,1.955),.06,'dark',10)
+                rod('Front cage',(-.703,lateral,1.295),(-.287,lateral,1.955),.046,'dark',10)
                 rod('Back cage',(.503,lateral,1.936),(1.215,lateral,1.238),.073,'dark',10)
                 rod('Door post',(.503,lateral,1.936),(.535,lateral,.692),.062,'dark',10)
-                rod('Roof rail',(-.21,lateral,1.946),(.514,lateral,1.946),.063,'dark',10)
+                rod('Roof rail',(-.294,lateral,1.946),(.514,lateral,1.946),.05,'dark',10)
                 badge_star(handed)
             else:
-                beam('Roof edge',(-.323,lateral,1.904),(.56,lateral,1.905),.082,.1,'body')
+                beam('Roof edge',(-.323,lateral,1.934),(.56,lateral,1.935),.076,.08,'body')
                 beam('Cab pillar',(.56,lateral,1.915),(.82,lateral,1.216),.118,.194,'body')
-                beam('Front pillar',(-.323,lateral,1.904),(-.807,lateral,1.352),.065,.078,'body')
+                beam('Front pillar',(-.323,lateral,1.934),(-.807,lateral,1.352),.06,.067,'body')
                 cyl('Circle',(1.308,handed*1.134,1.224),.094,.015,'accent','Y',24,0)
         box('Cross rail',(.47,0,1.935),(.151,1.498,.111),'dark' if faction=='US' else 'body')
-        box('Top rail',(-.243,0,1.933),(.17,1.51,.092),'dark' if faction=='US' else 'body')
-        box('Roof lamp',(-.341,0,1.941),(.042,.395,.053),'glow',.007)
+        box('Top rail',(-.294,0,1.951),(.119,1.51,.074),'dark' if faction=='US' else 'body')
+        if faction=='JP':
+            box('Roof lamp',(-.359,0,1.953),(.042,.395,.053),'glow',.007)
         if faction=='US':
             side_plate('Door',[(-.613,.66),(-.656,1.205),(.62,1.214),(.732,1.054),(.526,.64)],.808,.096,'body')
             side_plate('Stripe border',[(-.021,.668),(.19,.668),(.562,1.211),(.342,1.211)],.905,.012,'white',0)
@@ -229,7 +295,8 @@ def make_human(faction):
                 beam('Racing stripe',(-2.02,0,1.176+offset),(-1.644,0,1.289+offset),scale,.021,key,.003)
                 beam('Racing stripe',(-1.644,0,1.289+offset),(-.642,0,1.441+offset),scale,.021,key,.003)
         else:
-            hull('Windshield',[(-.839,.708,1.356,1.402),(-.333,.725,1.822,1.913)],'glass',.008,.055)
+            hull('Windshield',[(-.839,.708,1.356,1.402),(-.641,.725,1.529,1.589)],'glass',.008,.055)
+            box('Windshield rim',(-.644,0,1.574),(.046,1.443,.038),'shade',.004)
             side_plate('Sill',[(-.615,.617),(-.607,.79),(.137,.794),(.475,1.331),(.8,1.35),(.477,.626)],.783,.124,'body')
             side_plate('Sill color',[(.002,.822),(.149,.822),(.459,1.284),(.345,1.217)],.902,.014,'accent',0)
             cyl('Hood base',(-1.357,0,1.337),.193,.017,'accent','Z',24,0)
@@ -277,26 +344,6 @@ def turret(faction):
     group()
 
 
-def organic_turret():
-    for handed in (-1,1):
-        rod('Petiole',(.541,handed*.324,1.023),(.416,handed*.423,1.967),.136,'body',10,.073)
-    ball('Pivot',(.416,0,1.922),(.477,.512,.233),'shade')
-    group('Turret',(.416,0,2.016))
-    ball('Mantle',(.417,0,2.11),(1.186,1.054,.251),'shade',n=20)
-    for index in range(4):
-        x=.084+index*.281
-        z=2.305-index*.062
-        width=1.076-index*.061
-        ball('Plate',(x,0,z),(.611,width,.215),'body' if index%2 else 'accent',(0,.182,0))
-        for handed in (-1,1):
-            rod('Fluting',(x-.141,0,z+.229),(x+.092,handed*width,z-.023),.032,'light',8,.009)
-    carapace('Crest',[(-1.156,0,2.235,.274,.139),(-.797,0,2.235,.341,.149),(-.193,0,2.385,.285,.209),(.591,0,2.559,.151,.14),(1.134,0,2.432,.031,.034)],'body')
-    box('Socket',(-1.132,0,2.232),(.168,.556,.265),'dark',.058)
-    box('Glow',(-1.217,0,2.232),(.034,.429,.084),'glow',.01)
-    marker('Fire_C',(-1.248,0,2.232))
-    group()
-
-
 def hardtop(faction):
     side_plate('Cab',[(-.642,.641),(-.78,1.38),(.706,1.384),(.65,.642)],.76,.108,'shade')
     box('Core',(.03,0,1.092),(1.35,1.613,.563),'body',.05)
@@ -338,37 +385,6 @@ def hardtop(faction):
 def carapace(name,sections,paint,segments=12):
     loft(name,[[(x,y+width*cos(tau*i/segments),z+height*sin(tau*i/segments))
                 for i in range(segments)] for x,y,z,width,height in sections],paint,0,True)
-
-
-def alien():
-    carapace('Keel',[(-2.15,0,.633,.041,.05),(-1.874,0,.874,.41,.219),(-1.343,0,.947,.659,.306),(-.761,0,.916,.676,.332),(.029,0,.747,.564,.301),(.844,0,.921,.714,.336),(1.566,0,1.068,.657,.364),(1.99,0,1.168,.211,.149),(2.19,0,1.365,.021,.031)],'shade',16)
-    carapace('Head',[(-2.097,0,.734,.061,.061),(-1.751,0,1.192,.387,.188),(-1.311,0,1.322,.572,.221),(-.905,0,1.244,.514,.194),(-.694,0,1.012,.325,.072)],'body')
-    ball('Saddle',(-.006,0,1.019),(.758,.463,.163),'dark')
-    ball('Spine',(.483,0,1.368),(.242,.388,.519),'body',(0,.282,0))
-    ball('Inset',(.389,0,1.397),(.196,.296,.398),'black',(0,.282,0))
-    for index in range(3):
-        ball('Glow',(-1.293+index*.131,0,1.529-index*.022),(.043,.172-index*.032,.035),'glow',n=8,rings=4)
-    for handed in (-1,1):
-        for axle in (-1.34,1.34):
-            center=(axle,.99*handed,.59)
-            group(('Front' if axle < 0 else 'Rear') + ('_L' if handed < 0 else '_R'),center)
-            ring('Hoop',center,.404,.181,'shade','Y',24,8)
-            ring('Luminous rim',(axle,1.12*handed,.59),.317,.033,'glow','Y',24,6)
-            ring('Iris',(axle,1.138*handed,.59),.387,.049,'body','Y',24,6)
-            for index in range(12):
-                angle=tau*index/12
-                ball('Chitin lobes',(axle+.505*sin(angle),.997*handed,.59+.505*cos(angle)),(.136,.194,.085),'body' if index%3 else 'accent',(0,angle,0),8,4)
-            group()
-            carapace('Claw',[(axle-.698,.619*handed,1.028,.069,.09),(axle-.381,.844*handed,1.185,.189,.163),(axle,.87*handed,1.261,.226,.121),(axle+.363,.841*handed,1.223,.192,.142),(axle+.647,.705*handed,1.013,.044,.061)],'body')
-        carapace('Sill',[(-1.172,.554*handed,1.134,.178,.18),(-.605,.703*handed,.93,.171,.211),(.164,.714*handed,.739,.134,.163),(.811,.618*handed,1.191,.196,.246),(1.86,.348*handed,1.269,.053,.078)],'body')
-        for index in range(4):
-            ball('Side node',(-.468+index*.2,.84*handed,.94-index*.047),(.061,.036,.047),'glow',n=8,rings=4)
-        carapace('Eye stalk',[(-1.91,.466*handed,1.65,.063,.098),(-1.729,.538*handed,1.644,.09,.083),(-1.515,.607*handed,1.559,.077,.109),(-1.241,.56*handed,1.259,.164,.161)],'accent')
-        ball('Eye socket',(-1.873,.456*handed,1.641),(.233,.159,.173),'shade')
-        ball('Eye',(-2.008,.448*handed,1.657),(.119,.129,.131),'glow',n=12,rings=6)
-        for index in range(3):
-            ball('Thorax plate',(.959+index*.317,.311*handed,1.151+index*.047),(.345,.426,.262),'body' if index%2 else 'accent',(0,.413,0),12,6)
-        ball('Tail light',(1.925,.27*handed,1.208),(.123,.087,.066),'glow',n=8,rings=4)
 
 
 def field_details(faction):
@@ -460,9 +476,9 @@ def field_details(faction):
     if faction=='US':
         hull('Dust visor',[(-.669,.667,1.353,1.417),(-.538,.676,1.531,1.593)],'glass',.005,.025)
         box('Visor rail',(-.547,0,1.569),(.052,1.429,.043),'dark',.006)
-        box('Level',(-.284,0,1.957),(.112,.73,.118),'shade',.018)
-        for j in range(-3,4):
-            box('LED',(-.352,j*.092,1.96),(.032,.064,.052),'glow',.003)
+        box('Level',(-.33,0,1.987),(.107,.52,.098),'shade',.018)
+        for j in range(-2,3):
+            box('LED',(-.39,j*.092,1.991),(.032,.064,.052),'glow',.003)
     if faction in ('RU','JP'):
         x=-.847 if faction=='RU' else -.806
         z=1.425 if faction=='RU' else 1.46
@@ -547,52 +563,13 @@ def trim_kit(number,faction):
             for j in range(4):
                 box('Socket',(.811+j*.106,.762*sign,1.448),(.06,.038,.113),'dark',.004)
             rod('Lead',(1.065,.764*sign,1.428),(1.444,.778*sign,1.325),.029,'black',8)
-            if number=='05B':
-                for j in range(3):
-                    box('Prong collar',(1.47+.084*j,(.392+.094*j)*sign,1.981+j*.156),(.376,.371,.049),'shade',.008,(-.469*sign,.46,0))
-            elif number=='05D':
+            if number=='05D':
                 box('Buttress',(1.279,.692*sign,1.648),(.329,.194,.555),'dark',.034,(0,.259,0))
-                box('Glow',(1.052,.677*sign,1.812),(.07,.117,.064),'glow',.007)
+                box('Beacon socket',(1.17,.692*sign,1.812),(.124,.163,.109),'metal',.01,(0,.259,0))
+                box('Glow',(1.101,.692*sign,1.826),(.039,.117,.064),'glow',.007,(0,.259,0))
             elif number=='05F':
                 for index in range(3):
                     box('Battery',(1.049+.104*index,.754*sign,2.346),(.054,.027,.132),'metal',.006)
-
-
-def bio_details():
-    for sign in (-1,1):
-        for axle in (-1.34,1.34):
-            for offset in (-1,1):
-                x=axle+.347*offset
-                rod('Wrist',(axle+.108*offset,.347*sign,.889),(x,.883*sign,.788),.061,'dark',10,.084)
-                ball('Cap',(x,.809*sign,.811),(.089,.082,.11),'accent',n=10,rings=5)
-            group(('Front' if axle<0 else 'Rear')+('_L' if sign<0 else '_R'))
-            for index in range(16):
-                angle=tau*index/16
-                loops=[]
-                for scale,t in [(1.12,0),(.88,.081),(.693,.235)]:
-                    center=angle+t
-                    def vertex(d,radius,y):
-                        return (axle+radius*sin(center+d),sign*(.99+y),.59+radius*cos(center+d))
-                    loops.append([vertex(-.102,scale*.437,.086+t*.49),vertex(-.123,scale*.484,.157+t*.13),
-                                  vertex(.068,scale*.49,.195+t*.047),vertex(.143,scale*.453,.112+t*.35)])
-                loft('Iris vanes',loops,'light' if index%4==0 else 'body',.004)
-            group()
-            for index in range(3):
-                x=axle-.381+.249*index
-                carapace('Blade',[(x-.11,.652*sign,1.208,.015,.014),(x+.017,.841*sign,1.353,.063,.06),
-                                  (x+.234,1.046*sign,1.298,.084,.097),(x+.463,1.123*sign,1.099,.009,.013)],'light' if index==0 else 'accent')
-        for index in range(3):
-            x=-.52+index*.269
-            rod('Strut',(x,.649*sign,.922),(x+.246,.598*sign,.498),.055,'shade',8,.032)
-            rod('Tracery',(x,.695*sign,.938),(x+.183,.668*sign,.649),.013,'glow',6,.006)
-        for index in range(3):
-            x=-1.766+index*.229
-            carapace('Ridge',[(x-.371,.181*sign,1.113,.009,.009),(x,.243*sign,1.469,.149,.08),
-                               (x+.327,.413*sign,1.462,.098,.074),(x+.699,.477*sign,1.148,.011,.017)],'shade' if index%2 else 'accent')
-        for index in range(4):
-            x=.866+index*.195
-            carapace('Rib',[(x,.263*sign,1.148,.041,.062),(x+.127,.573*sign,1.376,.192,.11),
-                            (x+.362,.729*sign,1.367,.071,.099),(x+.583,.686*sign,1.492,.006,.003)],'accent' if index==0 else 'body')
 
 
 def pedestal(faction):
@@ -608,25 +585,60 @@ def pedestal(faction):
         cyl('Flange',(1.321,0,1.689),.463,.059,'shade','Z',12)
 
 
+def emitter_globe(center,radius,paint):
+    origin=Vector(center)
+    def position(angle,latitude,offset=1):
+        orbit=radius*offset
+        return origin+Vector((orbit*cos(latitude)*cos(angle),orbit*cos(latitude)*sin(angle),
+                              orbit*sin(latitude)))
+    ball('Collector',center,(radius,)*3,'glass',n=24,rings=12)
+    for height,span,thickness,material in [(-.93,.636,.382,'dark'),(-.751,.727,.146,'metal'),
+                                           (.824,.576,.164,'shade'),(.929,.448,.135,paint),
+                                           (1.006,.295,.055,'dark'),(1.036,.191,.038,'glow')]:
+        cyl('Polar cap',origin+Vector((0,0,radius*height)),radius*span,radius*thickness,material,'Z',16,0)
+    for height in (-.377,.377):
+        ring('Inductor',origin+Vector((0,0,radius*height)),radius*.926,radius*.039,'glow','Z',24,5)
+    ring('Collector rail',center,radius*1.005,radius*.093,'metal','Z',24,6)
+    for index in range(6):
+        angle=(index+.5)*tau/6
+        loops=[]
+        for latitude in (-1.02,-.72,-.31,0,.31,.72,1.02):
+            width=.118+.17*abs(latitude)**2
+            loops.append([position(angle+sign*width,latitude,scale)
+                          for sign,scale in ((-1,.942),(1,.942),(1,1.073),(-1,1.073))])
+        loft('Cage rib',loops,paint if index%3 else 'shade')
+        rod('Lock',position(angle,0,1.03),position(angle,0,1.14),radius*.132,'black',8)
+        rod('Socket',position(angle,0,1.129),position(angle,0,1.159),radius*.082,'light',6)
+
+
 def interceptor(faction):
     pedestal(faction)
     group('Interceptor',(1.32,0,1.684))
-    ball('Pearl',(1.352,0,2.324),(.341,.341,.341),'glow',n=20)
-    ring('Equator',(1.352,0,2.324),.347,.031,'metal','Z',24,6)
-    ring('Meridian',(1.352,0,2.324),.346,.021,'shade','Y',24,6)
+    emitter_globe((1.352,0,2.324),.341,'body')
     rod('Stem',(1.319,0,1.646),(1.353,0,2.084),.254,'shade',12,.215)
+    for index in range(4):
+        cyl('Collector flange',(1.341,0,1.765+.067*index),.286-.008*index,.037,'metal','Z',16,0)
     for handed in (-1,1):
-        base=(1.293,.203*handed,1.663)
-        tip=(1.861,.829*handed,2.742)
-        if faction=='AX':
-            carapace('Fork',[(1.093,.145*handed,1.619,.123,.102),(1.313,.374*handed,2.071,.125,.283),(1.562,.654*handed,2.451,.173,.276),(1.84,.823*handed,2.748,.257,.187),(2.156,.979*handed,2.865,.031,.028)],'accent')
-        else:
-            beam('Fork',base,tip,.304,.341,'body',.048)
-            beam('Back trim',(1.506,.178*handed,1.671),(1.995,.826*handed,2.657),.114,.097,'shade',.02)
-            beam('Inlay',(1.206,.397*handed,1.857),(1.592,.817*handed,2.576),.079,.054,'accent',.009)
-        ball('Crown',tip,(.23,.232,.213),'shade',n=12,rings=6)
-        ball('Eye',(1.721,.829*handed,2.796),(.118,.145,.124),'glow',n=12,rings=6)
-        ball('Rear eye',(1.999,.829*handed,2.812),(.106,.122,.103),'glow',n=12,rings=6)
+        base=Vector((1.293,.203*handed,1.663))
+        tip=Vector((1.861,.829*handed,2.742))
+        beam('Fork',base,tip,.304,.341,'body',.032)
+        beam('Brace',(1.566,.221*handed,1.671),(2.015,.826*handed,2.719),.138,.117,'shade',.012)
+        beam('Lateral stay',(1.352,.314*handed,2.324),(1.657,.616*handed,2.329),.153,.138,'metal',.012)
+        rod('Cable',(1.504,.394*handed,2.279),(1.825,.628*handed,2.316),.035,'black',8)
+        alignment=(tip-base).to_track_quat('Z','Y').to_matrix()
+        for index in range(3):
+            box('Fork band',base.lerp(tip,.303+.107*index),(.379,.348,.049),
+                'metal' if index!=1 else 'shade',.007,alignment)
+        for depth,size,thickness,material in [(.046,.225,.415,'shade'),(-.131,.219,.15,'body'),
+                                              (-.19,.174,.107,'metal'),(-.236,.152,.049,'black'),
+                                              (-.256,.108,.026,'glass'),(-.272,.077,.024,'glow'),
+                                              (.252,.174,.049,'dark'),(.282,.126,.035,'metal')]:
+            cyl('Emitter',tip+Vector((depth,0,0)),size,thickness,material,'X',16,0)
+        for index in range(5):
+            angle=tau*index/5
+            cyl('Flange pin',tip+Vector((-.216,.193*cos(angle),.193*sin(angle))),.015,.031,'dark','X',6,0)
+        box('Cover',tip+Vector((.005,0,.199)),(.463,.216,.083),'body',.016)
+        box('Stripe',tip+Vector((.005,0,.241)),(.186,.201,.012),'accent',0)
     group()
 
 
@@ -670,16 +682,42 @@ def barrier(faction):
     center=2.353
     corners=[(-.431,.746),(.431,.746),(1.028,0),(.431,-.746),(-.431,-.746),(-1.028,0)]
     loft('Membrane',[[(x,y,z+center) for y,z in corners] for x in (1.313,1.329)],'shield')
-    organic=faction=='AX'
+    hull('Trunnion',[(.935,.236,1.681,1.819),(1.18,.48,1.638,1.993),
+                     (1.47,.48,1.638,1.993),(1.734,.232,1.682,1.815)],'shade',.032)
+    for sign in (-1,1):
+        base=(1.351,.312*sign,1.744)
+        shoulder=(1.336,1.066*sign,center)
+        beam('Lower yoke',base,shoulder,.256,.195,'body',.023)
+        beam('Lift link',(1.651,.267*sign,1.739),(1.489,.962*sign,2.322),.103,.092,'metal',.012)
+        beam('Clevis',(1.11,.251*sign,1.718),(1.131,.908*sign,2.298),.111,.11,'shade',.012)
+        beam('Tensioner',(1.113,.906*sign,2.298),shoulder,.115,.132,'dark',.014)
+        for offset in (-1,1):
+            cyl('Hinge',(1.32+offset*.248,.321*sign,1.791),.119,.073,'body','X',12,.006)
+            cyl('Pivot pin',(1.32+offset*.292,.321*sign,1.791),.072,.034,'black','X',8,0)
+        for index in range(4):
+            box('Heat sink',(1.326,.512*sign,1.732+.048*index),(.371,.119,.029),'metal',0)
+    for offset,span,length,paint in [(.137,.237,.249,'shade'),(-.022,.246,.138,'body'),
+                                      (-.103,.211,.061,'metal'),(-.137,.166,.037,'dark'),
+                                      (-.157,.124,.027,'glass'),(-.173,.083,.021,'glow')]:
+        cyl('Field hub',(1.321+offset,0,center),span,length,paint,'X',16,0)
     for index,(y,z) in enumerate(corners):
         next_y,next_z=corners[(index+1)%6]
-        for scale,paint,width in [(1.042,'body',.086),(.944,'mint' if organic else '2ddffd',.026)]:
-            start=(1.321,scale*y,center+scale*z)
-            end=(1.321,scale*next_y,center+scale*next_z)
-            rod('Rim',start,end,width,paint,10 if organic else 6)
-        joint=(1.321,1.042*y,center+1.042*z)
-        ball('Knuckle',joint,(.132,.131,.131),'shade',n=8,rings=4)
-        cyl('Node',joint,.063,.281,'glow','X',8,.008)
+        start=Vector((1.321,1.042*y,center+1.042*z))
+        end=Vector((1.321,1.042*next_y,center+1.042*next_z))
+        rod('Carrier',start,end,.117,'dark',8)
+        rod('Casing',start.lerp(end,.137),start.lerp(end,.863),.135,'body',8)
+        rod('Field rim',(1.25,.919*y,center+.919*z),(1.25,.919*next_y,center+.919*next_z),
+            .021,'glow',8)
+        for amount in (.226,.729):
+            rod('Casing band',start.lerp(end,amount),start.lerp(end,amount+.054),.144,'shade',8)
+        rod('Rear rib',(1.47,0,center),start+Vector((.074,0,0)),.068,'metal',8,.049)
+        for depth,span,length,paint in [(0,.169,.326,'shade'),(-.153,.142,.094,'body'),
+                                         (-.201,.106,.032,'metal'),(-.226,.083,.027,'black'),
+                                         (-.241,.052,.019,'glow'),(.167,.121,.054,'dark')]:
+            cyl('Corner cap',start+Vector((depth,0,0)),span,length,paint,'X',10,0)
+        if z>0 or next_z>0:
+            rod('Cap strip',start.lerp(end,.286)+Vector((-.125,0,0)),
+                start.lerp(end,.684)+Vector((-.125,0,0)),.027,'accent',6)
     radius=.135
     for row in range(-2,3):
         for column in range(-4,5):

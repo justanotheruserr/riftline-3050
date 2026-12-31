@@ -101,7 +101,7 @@ async function run(){
    return [0,1].every(seat=>sim.units.some(u=>!u.team&&u.commander===seat&&u.code==='02'&&u.goal?.z===(seat?70:-70))&&
     sim.units.filter(u=>!u.team&&u.commander===seat&&u.code==='I1').length===2)
   })))
-  const checkpoint=Math.ceil(((await host.evaluate(()=>inspect().sim.netStatus.tick))+100)/100)*100
+  const checkpoint=Math.max(300,Math.ceil(((await host.evaluate(()=>inspect().sim.netStatus.tick))+100)/100)*100)
   await Promise.all(clients.map(page=>page.waitForFunction(tick=>inspect().sim.netStatus.verified>=tick,checkpoint)))
   const enemyActivity=await guest.evaluate(()=>inspect().online.base.players[1].spent)
   assert.ok(enemyActivity>0,'AI did not take action')

@@ -15,7 +15,7 @@ window.drawVitals=function(c,u,q,scale,sel,col){
  const y=round(q.y-offset)
  const hp=fraction(u.hp/u.maxHp)
  const progress=u.progress<1?u.progress:u.queue?.[0]?.progress
- const shield=u.maxShield>0
+ const shield=u.maxShield>0||u.shield>0
  const active=shield||progress!=null,track=compact?2:3
  c.save()
  c.fillStyle='#07151c'
@@ -39,7 +39,7 @@ window.drawVitals=function(c,u,q,scale,sel,col){
   c.fillStyle=shield?'#103655':'#493d27'
   c.fillRect(x,y+height+1,width,track)
   c.fillStyle=shield?'#63dbff':'#f8cf6b'
-  c.fillRect(x,y+height+1,width*fraction(shield?u.shield/u.maxShield:progress),track)
+  c.fillRect(x,y+height+1,width*fraction(shield?u.shield/(u.maxShield||window.supportRules.shieldHP):progress),track)
   if(shield){
    c.fillStyle='#07151c'
    for(let i=1;i<cells;i++)c.fillRect(x+i*pitch-1,y+height+1,1,track)

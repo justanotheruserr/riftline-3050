@@ -110,6 +110,8 @@ async function boot(){
  }
  const key=(code,owner=0)=>code.startsWith('B')?code:factionOf(owner)+'-'+code
  const partner=unit=>online?.coop&&!unit.team&&unit.commander!==undefined&&unit.commander!==online.seat
+ const rallySources=new Set(['B8','B9','B10','B11'])
+ const canRally=unit=>!unit.team&&unit.hp>0&&rallySources.has(unit.code)
  const inMyArmy=unit=>!unit.team&&!unit.building&&(!partner(unit)||online.solo)
  const unitColor=unit=>partner(unit)?($('palette').checked?'#e6d4ff':'#ba9dff'):clr(unit.team)
  function productionSeat(code){
@@ -171,6 +173,7 @@ async function boot(){
   Object.assign(camera,{left:-span,right:span,bottom:-span,top:span,far:max(205,span*3)})
   camera.updateProjectionMatrix()
  }
+ const audioRight=vec()
  function center(){
   scale=height/zoom
   const angle=clamp((zoom-6)/29,0,1)
@@ -185,6 +188,8 @@ async function boot(){
   const distance=max(115,zoom*.72)
   cam.far=max(400,distance+300)
   cam.position.set(focusX,distance*shrink,focusZ+distance*tilt);cam.lookAt(focusX,0,focusZ);cam.updateProjectionMatrix()
+  audioRight.set(1,0,0).applyQuaternion(cam.quaternion)
+  sound.listener({x:focusX,z:focusZ,zoom,halfWidth:halfViewX,rightX:audioRight.x,rightZ:audioRight.z})
   shadowExtent(Math.ceil(hypot(min(halfViewX,bounds.halfX),min(halfViewZ,bounds.halfZ))+8))
  }
  let online=null,mission=null,freeMap=theme,freeEnemy='AX'
@@ -656,6 +661,7 @@ async function boot(){
   root.visible=false
   body.traverse(n=>{
    if(n.name==='Turret'){ent.turret=n;ent.pivot=n.position.clone()}
+   if(n.name==='Interceptor'||n.name==='Shield')ent.emitter=n
    if(n.name==='Dish')ent.dish=n
    if(n.name.startsWith('Fire_'))ent.ports.push(n)
    if(n.name==='Leg_L'||n.name==='Leg_R'){
@@ -847,6 +853,11 @@ async function boot(){
     e.distance=u.moving&&!u.pivoting?distance:0
     const ratio=e.distance/max(.0001,dt*sim.defs[u.code].speed)
     e.pace=clamp(ratio,0,2.1)
+    if(e.seen&&e.pace>.15&&sim.time>=(e.nextSound||0)){
+     const interval=u.code.startsWith('I')?.28:.21
+     e.nextSound=sim.time+clamp(interval/e.pace,.15,.47)+random()*.034
+     sound.event('move',u,{pace:e.pace,wet:e.wet,alien:factionOf(u)==='AX'})
+    }
    }
    if(e.root.visible){
     const level=groundY(u)
@@ -902,11 +913,20 @@ async function boot(){
       if(Math.abs(e.turret.rotation.y)<.002){e.aim=null;e.turret.rotation.y=0}
      }
     }
+    if(!e.field&&u.barrier&&u.shield){
+     const factor=e.root.scale.x
+     e.field=shieldField(vec(e.length/factor,e.height/factor,e.width/factor))
+     e.root.add(e.field)
+    }
     if(e.field){
-     e.field.visible=u.shield>0||u.recharge>6.5
+     const remaining=(e.flashUntil||0)-clock
+     const pulse=u.maxShield?clamp((u.recharge-6.5)*2,0,1):remaining>.31?0:clamp(remaining*3,0,1)
+     e.field.visible=u.shield>0||pulse>0
      const uniforms=e.field.material.uniforms
-     uniforms.charge.value=u.shield/u.maxShield
-     uniforms.pulse.value=clamp((u.recharge-6.5)*2,0,1)
+     uniforms.charge.value=clamp(u.shield/(u.maxShield||window.supportRules.shieldHP),0,1)
+     uniforms.pulse.value=reduced()?0:pulse
+    }
+    if(u.maxShield){
      for(const port of e.ports){
       const turret=port.parent
       if(clock>turret.userData.beamUntil)turret.rotation.y*=Math.exp(-dt*4)
@@ -950,11 +970,6 @@ async function boot(){
      }
      else if(/^(Front|Rear)_/.test(n.name)){if(e.distance)n.rotateOnAxis(axisZ,(u.reversing?-1:1)*e.distance/(e.root.scale.x*max(.1,n.position.y)))}
      else n.rotateOnAxis(n.name.startsWith('Forward')?axisX:n.name.startsWith('Tail')?axisZ:axisY,dt*(n.name.endsWith('_2')?-23:23))
-    }
-    if(e.pace>.15&&sim.time>=(alerts.movement||0)&&p.x>0&&p.x<width-rail&&p.y>0&&p.y<height){
-     alerts.movement=sim.time+clamp(.17/e.pace,.12,.42)
-     const foot=u.code.startsWith('I')
-     sound.transient((p.x-cx())/cx(),u.air?390:foot?1700:245,(foot?.046:.14)*min(1,scale/25)*min(1,e.pace),foot?.13:.5)
     }
     if(u.air&&u.moving&&random()<dt*21*e.pace)spawnFx('dust',u,.42,unitColor(u),.29,u.alt)
     if(e.drive&&u.pivoting&&!reduced()&&random()<dt*7){
@@ -1094,7 +1109,7 @@ async function boot(){
   const k=hover||(selected.length===1?selected[0].code:null),d=sim.defs[k]
   const owner=hover?producerFaction(k):selected[0]
   const r=k&&roster[key(k,owner)],err=hover?sim.canBuy(k,productionSeat(k)):''
-  const reach=d?.damage?' · Range '+Number(window.unitReach(d,sim.players[0]).toFixed(1)):''
+  const reach=d?.damage?(k==='05B'||k==='05D'?' · Fire range ':' · Range ')+Number(window.unitReach(d,sim.players[0]).toFixed(1)):''
   const objective=sim.mission?.objective||(sim.rules?.victory==='control'?'Hold a majority of relays for 90 seconds or destroy enemy HQ.':'Destroy enemy HQ. Send ground units or aircraft to relays for income.')
   const complete=sim.players[0].tech[k]
   const details=complete?'Researched':err==='Already researched or queued'?'Queued · Right-click to cancel':err
@@ -1105,6 +1120,9 @@ async function boot(){
  }
  let lastTip=''
  function time(sec){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
+ function coverPercent(unit){
+  return !unit.team&&unit.hp>0&&!unit.air&&!unit.building?Math.round(sim.cover(unit)*100):0
+ }
  function selectionPanel(player){
   const panel=$('selection'),unit=selected[0],one=selected.length===1
   const id=one?key(unit.code,unit):''
@@ -1117,29 +1135,53 @@ async function boot(){
    thumbnail(id,image)
   }
   portrait.hidden=!id
-  let name='Command ready',status='Drag to select · Right-click to order',extra='',hint=''
+  let name='Command ready',status='Drag to select · Right-click to order',extra='',hint='',badge='',bonus=''
   const ranks=window.UNIT_RANKS
   if(one){
    name=title(unit.code,unit)
+   badge=Math.ceil(unit.hp)+' HP'
+   const victim=!unit.team&&unit.hp>0&&unit.lastVictim&&sim.time-unit.lastShot<2.5&&
+    sim.units.find(enemy=>enemy.id===unit.lastVictim&&enemy.team&&enemy.hp>0&&sim.visible(enemy))
    const head=unit.queue[0]
    if(unit.progress<1)status='Building '+Math.floor(unit.progress*100)+'%'
    else if(unit.connected===false&&sim.rules?.logistics)status='Supply link lost'
    else if(unit.jammed)status='Jammed'
    else if(unit.building&&sim.defs[unit.code].damage&&player.power<0)status='Offline · Needs power'
    else if(head)status=title(head.code,unit)+' '+Math.floor(head.progress*100)+'%'
+   else if(unit.fieldTime>0)status='Field active · '+Math.ceil(unit.fieldTime)+'s'
+   else if(unit.code==='05B'||unit.code==='05D'){
+    const mode=unit.code==='05D'?'Generator':'Interceptor'
+    status=mode+(unit.ability>0?' ready in '+Math.ceil(unit.ability)+'s':' ready')
+   }
+   else if(unit.response?.label==='Taking cover')status=unit.response.label
    else if(unit.pivoting)status='Turning'
    else if(unit.reversing)status='Reversing'
    else if(unit.response)status=unit.response.label
    else if(unit.code==='I4')status=unit.dash>0?'Dashing':unit.hunt?'Pursuing sniper':unit.ability>0?'Dash ready in '+Math.ceil(unit.ability)+'s':'Dash ready'
-   else status=unit.building?'Online':unit.holdPosition?'Holding':unit.moving?'Moving':unit.air?'Airborne':'Standing by'
+   else status=unit.building?'Online':unit.holdPosition?'Holding':unit.moving?'Moving':victim?'Engaging':unit.air?'Airborne':'Standing by'
    if(online?.coop)status=(partner(unit)?'Ally ':'')+factionOf(unit)+' · '+status
-   if(unit.maxShield)status+=' · '+Math.ceil(unit.shield)+' shield'
+   if(unit.maxShield||unit.shield>0)status+=' · '+Math.ceil(unit.shield)+' shield'
+   if(canRally(unit)){
+    extra='<div class="experience"><strong>'+(unit.rally?'Rally set':'Default exit')+'</strong></div>'
+    hint='Right-click the battlefield or minimap to set the rally point for new units.'
+   }
    if(!unit.building){
     const rank=ranks[unit.rank],next=ranks[unit.rank+1],xp=Math.floor(unit.xp)
     const progress=next?(xp-rank.xp)/(next.xp-rank.xp):1
     extra='<div class="experience"><strong>'+rank.name+'</strong><div class="xpTrack"><div style="width:'+progress*100+'%"></div></div>'+xp+(next?' / '+next.xp:'')+' XP</div>'
     hint=(next?next.name+' at '+next.xp+' XP':'Maximum rank')+(unit.rank?' · +'+Math.round(rank.bonus*100)+'% damage and support · '+Math.round(rank.reduction*100)+'% less damage taken':'')
+    const cover=coverPercent(unit)
+    if(cover){
+     bonus='<span class="coverBonus">Cover '+cover+'%</span>'
+     hint+='\nCover reduces incoming damage by '+cover+'%.'
+    }
    }
+   if(victim)hint=('Last attack · '+title(victim.code,victim)+'\n'+hint).trim()
+  }else if(unit?.building){
+   const count=selected.filter(canRally).length
+   name=selected.length+' buildings'
+   status=count?count+' producers · Set rally':'Structures selected'
+   if(count)hint='Right-click the battlefield or minimap to set a shared rally point.'
   }else if(unit){
    const air=selected.filter(member=>member.air).length
    name=selected.length+' units selected'
@@ -1150,12 +1192,13 @@ async function boot(){
     status+=' · '+label
    }
    const promoted=selected.filter(member=>member.rank>0).length
+   const covered=selected.filter(coverPercent).length
+   if(covered)badge=covered+' covered'
    const total=selected.reduce((sum,member)=>sum+(member.xp||0),0)
    extra='<div class="experience"><strong>'+promoted+' promoted</strong> '+Math.floor(total)+' XP total</div>'
    hint=ranks.map((level,index)=>level.name+' '+selected.filter(member=>member.rank===index).length).join(' · ')
   }
-  const hp=one?'<span>'+Math.ceil(unit.hp)+' HP</span>':''
-  const content='<b>'+name+hp+'</b><div class="unitState"></div>'+extra
+  const content='<b>'+name+(badge?'<span>'+badge+'</span>':'')+'</b><div class="unitStatus"><span class="unitState"></span>'+bonus+'</div>'+extra
   if(panel.dataset.content!==content){
    panel.dataset.content=content
    panel.innerHTML=content
@@ -1177,7 +1220,15 @@ async function boot(){
   $('relayCount').textContent=sim.relays.filter(r=>r.owner===0).length+'/'+sim.relays.length+' RELAYS'
   $('intel').textContent=p.radar?'RADAR ONLINE':'LOCAL INTEL'
   selectionPanel(p)
-  $('attack').classList.toggle('active',mode==='advance')
+  const rally=selected.some(canRally),button=$('attack')
+  if(rally!==button.classList.contains('rally')){
+   button.classList.toggle('rally',rally)
+   button.querySelector('svg path').setAttribute('d',rally?'M5 21V3m0 1h15l-4 5 4 5H5':'M4 5l7 7-7 7m8-14 7 7-7 7')
+   button.querySelector('svg').nextSibling.textContent=rally?'Rally ':'Advance '
+   button.title=rally?'Set rally on the battlefield or minimap':'Advance and engage along the way'
+  }
+  if(mode==='rally'&&!rally)mode=''
+  button.classList.toggle('active',mode==='advance'||mode==='rally')
   ui.refresh(units,queue)
   sound.weather(!!sim.weather?.active)
   for(const b of $('catalog').querySelectorAll('button')){
@@ -1227,7 +1278,28 @@ async function boot(){
  function aimAt(entry,unit,target){
   entry.turret.rotation.y=PI-Math.atan2(target.z-unit.z,target.x-unit.x)-entry.root.rotation.y
  }
- function fireFrame({a,b,kind,profile,y,heavy,small,volume,pan,index,bank=0}){
+ function stopTracer(guard,origin,target,dest,life,index){
+  const length=max(.01,hypot(origin.x-target.x,origin.z-target.z))
+  const reach=min(.48,(target.r+.95)/length)
+  dest.x+=(origin.x-dest.x)*reach
+  dest.z+=(origin.z-dest.z)*reach
+  dest.y=max(.8,groundY(target)+dest.y+(origin.y-groundY(target)-dest.y)*reach+.42-groundY(dest))
+  if(index)return
+  const delay=life*.6
+  const emitter=parts.get(guard)
+  if(emitter?.root?.visible){
+   const start=emitter.emitter?.getWorldPosition(vec())||guard
+   const profile=effectFor(guard,'block')
+   const high=emitter.emitter?start.y-groundY(start)+emitter.height*.28:emitter.height*.78
+   spawnFx('block',start,clamp(delay*2,.18,.44),profile.tint,profile.size,high,{...dest,profile},max(0,delay-.2))
+  }
+  if(!target.team||visible(target)||guard&&!guard.team){
+   spawnFx('sparks',dest,.34,'#a4eeff',1.12,dest.y,null,delay)
+   orbit.flash(dest,groundY(dest)+dest.y,0x87e6ff,25,4,.23,delay)
+   sound.event('intercept',dest,{delay})
+  }
+ }
+ function fireFrame({a,b,kind,profile,y,heavy,small,index,bank=0,guardId}){
   const entry=parts.get(a),capital=a.code==='11'
   if((index||bank)&&(!entry?.root||a.hp<=0||(!capital&&b.hp<=0)))return
   if(entry?.turret){
@@ -1259,25 +1331,49 @@ async function boot(){
   const {size,life,tint:color,arc,rise}=profile
   const jitter=index?min(.28,b.r*.38):0
   const dest={x:b.x+jitter*sin(index*4.2),z:b.z+jitter*cos(index*4.2),y,heavy,small,profile,alien:profile.faction==='AX'}
+  if(guardId!=null)stopTracer(sim.units.find(unit=>unit.id===guardId),origin,b,dest,life,index)
   dest.lift=min(arc,hypot(dest.x-origin.x,dest.z-origin.z)*rise)*tilt
   spawnFx(kind,origin,life,color,size,origin.y-groundY(origin),dest)
   vapor.emit(kind,origin,{...dest,y:y+groundY(dest)},life,size,climate)
   if(entry&&!a.building&&!capital)entry.kick={start:clock,size:heavy?.32:a.air?.038:small?.046:.083,duration:heavy?.41:small?.105:.25}
   orbit.flash(origin,origin.y,color,heavy?43:small?5:11,heavy?7:small?2.8:4,small?.068:.14)
   if(index){
-   sound.transient(pan,(heavy?610:kind==='rocket'?1550:3400)+random()*450,volume*.14,heavy?.22:.09)
    spawnFx('sparks',dest,.21,'#ffe39d',.38,y,null,life*.6)
+  }
+ }
+ function dispatchSound(type,source,target,delay,bank,absorbed){
+  if(type==='charge'||type==='orbital'){
+   sound.event(type,target)
+   return
+  }
+  const known=unit=>!unit.team||(unit.hp<=0?parts.get(unit)?.seen:visible(unit))
+  if(type==='fire'||type==='repair'){
+   if(!known(source))return
+   const {count,gap}=effectFor(source,type)
+   sound.event(type,source,{alien:factionOf(source)==='AX',bank,count,gap})
+  }else if(type==='shield'&&known(source)){
+   sound.event(type,source)
+  }else if(type==='explode'&&known(target)){
+   sound.event(type,target,{alien:factionOf(target)==='AX',delay})
+  }else if(type==='hit'&&target.hp>0&&known(target)){
+   const identified=known(source)
+   sound.event(type,target,{code:identified?source.code:'unknown',alien:identified&&factionOf(source)==='AX',delay:identified?delay:0,absorbed})
   }
  }
  function processEvents(){
   for(let i=volley.length-1;i>=0;i--)if(volley[i].at<=clock)fireFrame(volley.splice(i,1)[0])
-  for(const {type,from:a,to:b,text,bank=0} of sim.events.splice(0)){
-   if(type==='notice'){log(text.startsWith('Ready · ')?title(text.slice(8),a)+' ready':text,text.includes('Enemy'),a);continue}
+  for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0} of sim.events.splice(0)){
+   if(type==='intercept')continue
+   if(type==='notice'){
+    if(a.owner!==undefined)sound.cue(a.owner<0?'neutral':a.owner?'lost':'capture')
+    log(text.startsWith('Ready · ')?title(text.slice(8),a)+' ready':text,text.includes('Enemy'),a);continue
+   }
    if(type==='promotion'){
     if(!a.team&&a.hp>0){
      const entry=parts.get(a)
      if(entry)entry.promotion={at:clock,name:text}
      if(clock>=(alerts.promotion||0)){
+      sound.cue('promote')
       log(title(a.code,a)+' promoted to '+text,false,a)
       alerts.promotion=clock+.5
      }
@@ -1289,12 +1385,12 @@ async function boot(){
    const pan=(point.x-cx())/cx(),volume=clamp(1.42-hypot(pan,(point.y-height/2)/height*2),0,1)
    const code=a.code,y=groundY(b)-elevation(b.x,b.z)+(b.alt||0)+(parts.get(b)?.height||1)*.42
    const delay=.6*flightTime(a)
+   dispatchSound(type,a,b,delay,bank,absorbed)
    if(type==='hit'&&!b.team&&b.building&&(!alerts.base||sim.time>alerts.base)){
     alerts.base=sim.time+11;log(title(b.code)+' under attack!',true,b)
    }
    if(type==='charge'){
     sound.tone(115,1450,1.23,.072)
-    sound.transient(pan,1800,.12,1.15)
     log('Orbital strike incoming',true,b)
     continue
    }
@@ -1304,43 +1400,41 @@ async function boot(){
    }
    if(type==='orbital'){
     spawnFx('orbital',b,3.85,'#c6f8ff',10)
-    sound.play('blast',pan,.35+.5*volume,.57)
-    sound.transient(pan,285,.52,1.85)
-    sound.transient(pan,5600,.28,.51)
     orbit.mark(b,8.9,102)
     orbit.flash(b,groundY(b)+6,0x72ddff,1380,35,1.18)
     orbit.flash(b,groundY(b)+3,0xff8738,480,27,1.52,.31)
     fell(b,10)
+   }else if(type==='shield'){
+    if(!reduced())spawnFx('field',a,.6,'#80dbff',window.supportRules.radius)
    }else if(type==='fire'||type==='repair'){
-    const repair=type==='repair',guard=repair&&code==='05B'
+    const repair=type==='repair'
     const e=parts.get(a),ports=e?.ports
     const round=['I2','04','03','B4','10','08','09'].includes(code),heavy=['01','02','03'].includes(code)
-    const kind=guard?'block':repair?'repair':round?'rocket':code==='B5'||code==='I3'||code==='11'?'beam':code==='I4'?'slash':'shot'
+    const kind=repair?'repair':round?'rocket':code==='B5'||code==='I3'||code==='11'?'beam':code==='I4'?'slash':'shot'
     const profile=effectFor(a,kind)
     if(repair){
      const tip=ports?.[0]?.getWorldPosition(vec())
      spawnFx(kind,tip||a,profile.life,profile.tint,profile.size,tip?tip.y-groundY(tip):((a.alt||0)+(e?.height||1)*.65),{x:b.x,z:b.z,y,profile})
     }else{
      const small=['I1','05A','06','07'].includes(code)
-     const event={a,b,kind,profile,y,heavy,small,volume,pan,index:0,bank}
+     const event={a,b,kind,profile,y,heavy,small,index:0,bank,guardId}
      if(bank)volley.push({...event,at:clock+bank*.108})
      else fireFrame(event)
      if(volley.length<120){
       for(let index=profile.count-1;index>0;index--)volley.push({...event,index,at:clock+bank*.108+index*profile.gap})
      }
     }
-    const pitch={I1:1.61,I2:1.33,I3:.89,I4:1.9,'01':.65,'02':.83,'03':.62,'04':.88,'05A':1.54,'05B':1.42,'05C':1.29,'05D':1.22,'05F':1.36,'06':1.14,'07':1.72,'08':1.08,'09':1.18,'10':.76,'11':.5,B4:.8,B5:1.47}
-    sound.play(repair?'repair':round?'launch':'pulse',pan,volume*(repair?.16:heavy?.48:code==='11'?.14:.27),(pitch[code]||1)+random()*.08)
-    if(!repair)sound.transient(pan,heavy?520:code==='11'?770:round?1230:code==='I3'?6200:3800,volume*(heavy?.52:.24),heavy?.38:.13)
    }else if(type==='hit'){
-    spawnFx('sparks',b,.45,b.shield?'#7cfaff':'#ffe39d',.88,y,null,delay)
+    const target=parts.get(b)
+    if(absorbed&&target)target.flashUntil=clock+delay+.31
+    spawnFx('sparks',b,.45,absorbed?'#7cfaff':'#ffe39d',.88,y,null,delay)
     if(code==='11')orbit.flash(b,elevation(b.x,b.z)+y+.6,0x79dcff,26,5,.28,delay)
-    if(['01','02','03','04','B4','10','I2'].includes(code)){
-     spawnFx('burst',b,.83,'#ff9f40',1.32,y,{pan,volume},delay)
+    if(!absorbed&&['01','02','03','04','B4','10','I2'].includes(code)){
+     spawnFx('burst',b,.83,'#ff9f40',1.32,y,{},delay)
      orbit.flash(b,elevation(b.x,b.z)+y+1,0xff9632,45,7,.38,delay)
     }
    }else if(type==='explode'){
-    spawnFx('burst',b,3,'#ff923c',max(1,b.r*1.45),y,{major:true,pan,volume,building:b.building,air:b.air,size:b.r},delay)
+    spawnFx('burst',b,3,'#ff923c',max(1,b.r*1.45),y,{major:true,building:b.building,air:b.air,size:b.r},delay)
     orbit.flash(b,elevation(b.x,b.z)+y+1.2,0xff9d3b,b.building?345:125,b.building?16:10,.74,delay)
    }
   }
@@ -1376,15 +1470,16 @@ async function boot(){
    const t=min(1,f.t/f.life),p=pos(f,f.y),r=f.r*scale,k=f.kind
    if(k==='order'){
     c.globalAlpha=1-t;ring(p,r*(2-t),f.color);c.globalAlpha=1
+   }else if(k==='field'){
+    c.globalAlpha=(1-t)*.82;ring(p,r*(1-(1-t)**2),f.color);c.globalAlpha=1
    }else if(k==='burst'||k==='orbital'||k==='sparks'||k==='dust'||k==='smoke'){
     if(k==='burst'&&!f.began){
      f.began=true
-     const {major,pan,volume,building,air,size}=f.other
+     const {major,air,size}=f.other
      if(major){
       if(!air&&size>.8)orbit.mark(f,size*1.32,44)
       fell(f,size+1)
      }
-     sound.play('blast',pan,(major?.61:.25)*volume,building?.72:major?1+random()*.2:1.32+random()*.25)
     }
     if(k!=='orbital')plumes.draw(f,p,r,t)
    }else if(f.other){
@@ -1436,7 +1531,7 @@ async function boot(){
  }
  const chart=document.createElement('canvas')
  chart.width=m.canvas.width;chart.height=m.canvas.height
- function minimap(){
+ function minimap(rallies){
   const midX=mini.width/2,midZ=mini.height/2,ratio=midX/bounds.halfX
   m.drawImage(chart,0,0)
   atlasUI.minimap(m)
@@ -1490,6 +1585,98 @@ async function boot(){
   const left=max(1,midX+(focusX-cx()/scale)*ratio),top=max(1,midZ+(focusZ-zoom/2/shrink)*ratio)
   const right=min(mini.width-1,midX+(focusX+cx()/scale)*ratio),bottom=min(mini.height-1,midZ+(focusZ+zoom/2/shrink)*ratio)
   m.strokeRect(left,top,right-left,bottom-top)
+  drawRallies(m,rallies,p=>({x:midX+p.x*ratio,y:midZ+p.z*ratio}),true)
+ }
+ const exits=new WeakMap()
+ function rallyPoints(){
+  const routes=[]
+  for(const source of selected){
+   if(!canRally(source))continue
+   const queued=source.queue[0]?.code
+   let target=source.rally
+   if(!target){
+    let exit=exits.get(source)
+    if(!exit||exit.refresh<=clock||exit.queued!==queued){
+     exit={refresh:clock+.23,queued,point:sim.exitPoint(source)}
+     exits.set(source,exit)
+    }
+    target=exit.point
+   }
+   routes.push({source,target:target||source,blocked:!target,custom:!!source.rally})
+  }
+  return routes
+ }
+ function drawRallies(ctx,routes,project,small=false){
+  if(!routes.length)return
+  const w=small?mini.width:width-rail,h=small?mini.height:height
+  const base='#071921',labels=[],flags=[]
+  ctx.save()
+  ctx.lineJoin=ctx.lineCap='round'
+  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip()
+  function stroke(color,size){
+   ctx.lineWidth=size+3;ctx.strokeStyle=base;ctx.stroke()
+   ctx.lineWidth=size;ctx.strokeStyle=color;ctx.stroke()
+  }
+  for(const {source,target,custom,blocked} of routes){
+   const from=project(source),to=project(target)
+   const tint=blocked?'#ffbe73':custom?'#d3ff70':'#83eeff'
+   const inView=from.x>40&&from.x<w-40&&from.y>100&&from.y<h-136
+   const center=inView?from:{x:w/2,y:h/2}
+   const x=to.x-center.x,y=to.y-center.y
+   const clip=small?1:min(1,max(1,(x<0?center.x:w-center.x)-38)/max(.001,Math.abs(x)),
+    max(1,y<0?center.y-99:h-center.y-135)/max(.001,Math.abs(y)))
+   const flag={x:center.x+x*clip,y:center.y+y*clip,tint,off:clip<1,
+    angle:Math.atan2(y,x),text:blocked?'EXIT BLOCKED':custom||small?'RALLY':'RALLY · EXIT'}
+   const end=inView?flag:to
+   const dx=end.x-from.x,dy=end.y-from.y,length=hypot(dx,dy)
+   const start=small?5:min(length*.42,max(5,source.r*scale*.76))
+   if(length>start+10){
+    ctx.save();ctx.translate(from.x,from.y);ctx.rotate(Math.atan2(dy,dx))
+    ctx.setLineDash(small?[7,5]:[9,7])
+    ctx.beginPath();ctx.moveTo(start,0);ctx.lineTo(length-7,0);stroke(tint,small?2.6:1.6)
+    ctx.setLineDash([])
+    const spacing=small?61:67,size=small?7:5
+    const arrows=clamp(Math.floor((length-start)/spacing),1,40)
+    ctx.beginPath()
+    for(let i=1;i<=arrows;i++){
+     const x=start+(length-start)*i/(arrows+1)
+     if(length-start<22)break
+     ctx.moveTo(x-size,-size);ctx.lineTo(x+1,0);ctx.lineTo(x-size,size)
+    }
+    stroke(tint,small?3:2.3)
+    ctx.restore()
+   }
+   if(!flags.some(p=>hypot(p.x-flag.x,p.y-flag.y)<10))flags.push(flag)
+  }
+  ctx.font=small?'bold 21px Consolas':'bold 12px Consolas'
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  for(const flag of flags){
+   const {x,y,tint,text,off,angle}=flag
+   ctx.save();ctx.translate(x,y)
+   if(off){
+    ctx.rotate(angle)
+    ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-6,9);ctx.lineTo(-2,0);ctx.lineTo(-6,-9);ctx.closePath()
+    ctx.lineWidth=4;ctx.strokeStyle=base;ctx.stroke();ctx.fillStyle=tint;ctx.fill()
+   }else{
+    ctx.beginPath();ctx.ellipse(0,0,small?6:12,small?6:8,0,0,tau)
+    ctx.fillStyle='#081920aa';ctx.fill();stroke(tint,small?3:2)
+    if(small)ctx.scale(x>w-30?-1.24:1.24,y<44?-1.24:1.24)
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-29);stroke('#ffffff',small?3:2)
+    ctx.beginPath();ctx.moveTo(0,-29);ctx.lineTo(20,-29);ctx.lineTo(15,-22);ctx.lineTo(20,-15);ctx.lineTo(0,-15);ctx.closePath()
+    ctx.lineWidth=small?3:2;ctx.strokeStyle=base;ctx.stroke();ctx.fillStyle=tint;ctx.fill()
+   }
+   ctx.restore()
+   const span=ctx.measureText(text).width+14,size=small?26:20
+   const side=x+span+33<w?1:-1
+   const tx=clamp(x+(small?side*(span*.5+(side>0||x>w-30?30:8)):0),span/2+4,w-span/2-4)
+   const ty=clamp(y+(small?y<44?26:-27:off&&y<h*.5?25:off?-25:-45),size/2+4,h-size/2-4)
+   if(labels.some(p=>Math.abs(p.x-tx)<span&&Math.abs(p.y-ty)<size+2))continue
+   labels.push({x:tx,y:ty})
+   ctx.beginPath();ctx.roundRect(tx-span/2,ty-size/2,span,size,3)
+   ctx.fillStyle=base;ctx.fill();ctx.strokeStyle=tint;ctx.lineWidth=small?2:1;ctx.stroke()
+   ctx.fillStyle=tint;ctx.fillText(text,tx,ty+1)
+  }
+  ctx.restore()
  }
  const shade=document.createElement('canvas'),mask=shade.getContext('2d')
  function fog(){
@@ -1510,7 +1697,8 @@ async function boot(){
   c.beginPath();c.rect(0,0,width,height);c.rect(p.x,p.y,w,h);c.fill('evenodd')
  }
  function showReach(site,code,active){
-  const radius=window.unitReach(sim.defs[code],sim.players[0])
+  const support=code==='05B'||code==='05D'
+  const radius=support?window.supportRules.radius:window.unitReach(sim.defs[code],sim.players[0])
   c.save()
   c.beginPath()
   for(let i=0;i<=128;i++){
@@ -1518,9 +1706,9 @@ async function boot(){
    const p=pos({x:site.x+radius*cos(angle),z:site.z+radius*sin(angle)})
    c.lineTo(p.x,p.y)
   }
-  c.setLineDash([7,5])
-  c.strokeStyle=active?'#bffe93ce':'#ffc994a6'
-  c.fillStyle=active?'#bcff900a':'#ffc29008'
+  c.setLineDash(site.fieldTime>0?[]:[7,5])
+  c.strokeStyle=active?(support?'#7cdeffd9':'#bffe93ce'):'#ffc994a6'
+  c.fillStyle=active?(support?'#62d5ff0d':'#bcff900a'):'#ffc29008'
   c.lineWidth=1.5;c.fill();c.stroke()
   c.restore()
  }
@@ -1607,6 +1795,7 @@ async function boot(){
   else if(selected.length===1){
    const tower=selected[0]
    if(tower.code==='B4'||tower.code==='B5')showReach(tower,tower.code,tower.progress>=1&&!tower.jammed&&sim.players[0].power>=0)
+   if(tower.code==='05B'||tower.code==='05D')showReach(tower,tower.code,!tower.jammed&&(!tower.ability||tower.fieldTime>0))
   }
   const edge=pos({x:-bounds.halfX,z:-bounds.halfZ})
   c.strokeStyle='#ffe8a791';c.lineWidth=2;c.setLineDash([12,7])
@@ -1633,9 +1822,7 @@ async function boot(){
      ray(p,flight,'#dbff836e',1.3)
      ring(flight,max(10,e.radius*scale*1.09),'#d4ff7b')
     }else ring(p,max(10,e.radius*scale*1.13),'#d4ff7b')
-    if(u.rally){const target=pos(u.rally);ray(p,target,'#cafa78bb',1);ring(target,12,'#e0ff89')}
    }
-   if(u.shield&&!u.maxShield){ring(pos(u,u.alt+e.height*.5),scale*(e.radius+.32),'#8cc9ff',true)}
    if(u.jammed)label({x:q.x,y:q.y-22},'JAM','#ffa461')
    if(!u.team&&u.connected===false&&sim.rules?.logistics)label({x:q.x,y:q.y-22},'LINK LOST','#ffd08a')
    drawVitals(c,u,q,scale,sel,col)
@@ -1652,6 +1839,8 @@ async function boot(){
    }
   }
   particles(dt);weather()
+  const rallies=rallyPoints()
+  drawRallies(c,rallies,pos)
   if(!mode&&!drag&&mouse.x<width-rail){
    const unit=pick(mouse)
    if(unit)label({x:mouse.x,y:mouse.y-24},(unit.team?'Enemy · ':partner(unit)?'Ally '+factionOf(unit)+' · ':'')+title(unit.code,unit)+'  '+Math.ceil(unit.hp)+' HP',unitColor(unit))
@@ -1659,6 +1848,7 @@ async function boot(){
   $('mode').hidden=!mode
   const prompt=ui.draw(c,ground(mouse.x,mouse.y),scale,shrink)
   if(ui.placing())$('mode').textContent=prompt
+  else if(mode==='rally')$('mode').textContent='Rally · Click the battlefield or minimap · Esc cancels'
   else if(mode==='advance')$('mode').textContent='Advance and engage · Click a destination'
   else if(mode){
    const pt=ground(mouse.x,mouse.y),orb=mode==='orbital',error=orb?'':sim.checkBuild(mode,pt.x,pt.z)
@@ -1669,7 +1859,7 @@ async function boot(){
    const w=mouse.x-drag.x,h=mouse.y-drag.y
    c.fillStyle='#c4f97928';c.fillRect(drag.x,drag.y,w,h);c.strokeStyle='#d2ff80';c.strokeRect(drag.x,drag.y,w,h)
   }
-  minimap()
+  minimap(rallies)
  }
  function pick(point,team=null){
   let result=null,best=Infinity
@@ -1695,7 +1885,7 @@ async function boot(){
   const u=selected[0]
   if(u?.building&&!ui.open()){
    if(u.code==='B2')show('tech')
-   else if(['B8','B9','B10','B11'].includes(u.code))show('train',u.code)
+   else if(canRally(u))show('train',u.code)
    else show('build')
   }
   hud()
@@ -1708,25 +1898,34 @@ async function boot(){
   }
   return ground(point.x,point.y)
  }
+ function setRally(pt){
+  mode=''
+  const buildings=selected.filter(canRally)
+  if(!buildings.length)return
+  const target={x:clamp(pt.x,-bounds.halfX,bounds.halfX),z:clamp(pt.z,-bounds.halfZ,bounds.halfZ)}
+  if(online){
+   const error=sim.rally(buildings,target)
+   if(error)return log(error,true)
+  }else for(const u of buildings)u.rally=target
+  spawnFx('order',target,.57,'#d3ff70',1.3)
+  log('Rally point set',false,target);hud()
+ }
  function command(pt,target,append=false){
   if(mode){mode='';return}
-  if(['B8','B9','B10','B11'].includes(selected[0]?.code)){
-   if(online)sim.rally(selected,pt)
-   else for(const u of selected)u.rally=pt
-   log('Rally point set');return
-  }
+  if(selected.some(canRally))return setRally(pt)
   if(target&&!target.team&&!selected.some(u=>u.code==='I5'))target=null
   const err=append?ui.append(pt,target):sim.order(selected,pt.x,pt.z,target)
   if(err)return log(err,true)
   spawnFx('order',target||pt,.57,target?.team?clr(1):'#e0ff89',1.3)
-  sound.tone(410,660)
+  sound.cue(append?'queue':target?.team?'attack':'move')
  }
  function place(pt){
+  if(mode==='rally')return setRally(pt)
   if(ui.placing())return ui.place(pt)
   if(mode==='advance'){
    const error=sim.order(selected,pt.x,pt.z,null,true)
    if(error)log(error,true)
-   else{sound.tone(380,740);spawnFx('order',pt,.6,'#ffbf67',1.6)}
+   else{sound.cue('attack');spawnFx('order',pt,.6,'#ffbf67',1.6)}
    mode='';return
   }
   const err=mode==='orbital'?sim.strike(pt.x,pt.z):sim.build(mode,pt.x,pt.z)
@@ -1734,13 +1933,14 @@ async function boot(){
   mode='';sound.tone(320,900,.24);hud()
  }
  const field=$('field'),mini=$('mini')
+ const routeMode=()=>mode==='rally'||mode==='advance'||mode==='waypoint'
  field.oncontextmenu=mini.oncontextmenu=e=>e.preventDefault()
  field.onpointerdown=e=>{
   if(!playing||paused)return
   if(document.activeElement!==document.body)document.activeElement.blur()
   mouse={x:e.clientX,y:e.clientY}
   if(e.button===2)return command(relayOrder(mouse),pick(mouse),e.shiftKey)
-  if(mode&&e.button===0)return place(mode==='advance'||mode==='waypoint'?relayOrder(mouse):ground(mouse.x,mouse.y))
+  if(mode&&e.button===0)return place(routeMode()?relayOrder(mouse):ground(mouse.x,mouse.y))
   drag={...mouse,button:e.button,focusX,focusZ}
   field.setPointerCapture(e.pointerId)
  }
@@ -1776,11 +1976,11 @@ async function boot(){
   if(!playing||paused)return
   const b=mini.getBoundingClientRect()
   let x=(2*(e.clientX-b.left)/b.width-1)*bounds.halfX,z=(2*(e.clientY-b.top)/b.height-1)*bounds.halfZ
-  if(e.button===2||mode==='advance'||mode==='waypoint'){
+  if(e.button===2||routeMode()){
    const site=sim.relays.find(s=>hypot((x-s.x)*b.width/(2*bounds.halfX),(z-s.z)*b.height/(2*bounds.halfZ))<10)
    if(site){x=site.x;z=site.z}
   }
-  if((mode==='advance'||mode==='waypoint')&&e.button===0)place({x,z})
+  if(routeMode()&&e.button===0)place({x,z})
   else if(e.button===2){
    const enemy=sim.units.find(u=>u.team&&parts.get(u)?.seen&&hypot(x-u.x,z-u.z)<u.r+1)
    command({x,z},enemy,e.shiftKey)
@@ -1793,6 +1993,7 @@ async function boot(){
  mini.onpointerdown=mapClick;mini.onpointermove=e=>{if(e.buttons===1)mapClick(e)}
  $('army').onclick=()=>choose(sim.units.filter(inMyArmy))
  $('attack').onclick=()=>{
+  if(selected.some(canRally)){mode=mode==='rally'?'':'rally';sound.tone();hud();return}
   if(!selected.some(u=>!u.building))return log('Select mobile units',true)
   mode='advance';sound.tone()
  }
@@ -1991,6 +2192,7 @@ async function boot(){
    online=null
   }
   $('panel').close()
+  sound.stop()
   playing=paused=false
   nextSeed=rollSeed()
   clearModels();$('lobby').hidden=false;$('hud').hidden=true

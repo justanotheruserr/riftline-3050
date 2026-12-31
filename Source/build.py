@@ -10,6 +10,8 @@ import finish
 
 def assemble(unit):
     prefix=unit['id']
+    if prefix.startswith('AX-'):
+        f.palette['signal']=f.alien_signal.get(prefix[3:],f.palette['light'])
     scene=bpy.context.scene
     scene.name=prefix+' '+unit['name']
     root=bpy.data.objects.new(prefix,None)

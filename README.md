@@ -18,6 +18,14 @@ Extract the whole folder and open **[Play.html](Play.html)** in a current deskto
 
 On **Grassland**, follow the blue streams on the minimap to find shallow crossings. All of these streams are passable. In Map Studio, deep rivers still require a bridge or ford. Zoom in to see which way the wind moves the trees, or enable **Reduce motion** to freeze the wind and hide the flocks.
 
+## Unit gallery
+
+[Alien recognition guide](Screenshots/Alien-roster.jpg) · [Alien armor in play](Screenshots/Alien-close.jpg) · [Full formation](Screenshots/Alien-field.jpg)
+
+[Seated crew](Screenshots/Crew.jpg) · [Shield and interceptor effects](Screenshots/Protection.jpg) · [Factory rally point](Screenshots/Rally.jpg)
+
+The screenshots use staged units and camera positions in the game. Use the silhouettes in the guide to identify all 20 roles from above. In the model gallery, select any unit and choose **Four views** for front, side, top and rear projections.
+
 ## Map Studio
 
 Open [Play.html](Play.html) and choose **Skirmish → Map Studio**. Try **Braided Reach**, seed **3050**, on Standard. Hover over a ford, then a causeway to compare vehicle speeds. Choose **Playtest** to start immediately or **Use map** to return to the lobby and select your opponent. Choose a classic terrain tile to switch back.
@@ -137,9 +145,15 @@ Verdant Reach, Saffron Basin and Polar Divide each cover 1,120 by 756 game units
 
 Right-click a relay label on the full map to send a group to its center. The segmented ring and percentage show capture progress. Check the minimap arc when looking elsewhere. On classic fields the rotating dishes and lights also mark the sites and their owners.
 
-At strategic zoom, squares are buildings, dots are ground units and chevrons are aircraft. Health cells show 20% each, or 10% up close. Amber tracks show construction or production and a blue track shows a dreadnought's shield. The moving gantry marks construction stages. Smoke can linger after a hit. Each firing group applies damage once per burst.
+At strategic zoom, squares are buildings, dots are ground units and chevrons are aircraft. Health cells show 20% each, or 10% up close. Amber tracks show construction or production and a blue track shows remaining shield strength. The moving gantry marks construction stages. Smoke can linger after a hit. Each firing group applies damage once per burst.
 
 Units can cruise at up to 3.45 times normal speed on long clear routes. They slow near opposition or their destination. Idle ground units can assist nearby allies. Engineers restore vehicles and buildings. Repair jeeps and service bays help nearby vehicles and aircraft. Assassins prioritize snipers when advancing with Q. Their dash lasts 2.1 seconds with a ten-second cooldown.
+
+Select a barracks, factory, advanced factory or airstrip to see the exit for the next recruit. Right-click the ground or minimap to set a rally point. Follow the flag, route and minimap marker to find it again.
+
+Select an interceptor or shield generator to see its protective radius. The interceptor blocks one projectile every four seconds at Rookie rank. It prioritizes lethal hits and cannot stop beams or melee attacks. When an ally comes under fire, the generator projects a field for five seconds. Each eligible unit within eight map units gets up to 75 shield points. Leaving and reentering does not refill spent points. Dreadnoughts use their own shields. The selection panel shows the next recharge.
+
+When free to act, troops can use nearby cover, prioritize threats to allies and switch focus to avoid wasting volleys. The cover indicator shows the damage reduction at the unit's location. Engineers give priority to allies that need repairs urgently.
 
 Select a tower or preview its placement to see its reach. Rocket defenses reach 38 units and laser defenses reach 36 before bonuses. The orbital uplink charges for 20 powered seconds after construction, then 65 seconds between uses. Choose **Orbital strike** and click the field. Both sides see a 1.25-second warning.
 
@@ -149,7 +163,7 @@ Airstrips produce aircraft. After launch, aircraft stay in formation and can fig
 
 Build a lab and research **Heavy engineering**, then choose **Units → Air**. A Sky dreadnought costs 1,950 credits and takes 34 seconds at the base production rate.
 
-Three firing groups favor ground targets. Each ship has 920 hull HP and a separate 340-point shield. Seven seconds after the last hit, the shield recovers 18 points per second unless the ship is jammed. When ordered together, a dreadnought and ground troops match pace.
+Three firing groups favor ground targets. Each ship has 1,100 hull HP and a separate 340-point shield. Seven seconds after the last hit, the shield recovers 18 points per second unless the ship is jammed. When ordered together, a dreadnought and ground troops match pace.
 
 The five ships are Highwater (US), Zarya (Russia), Horizon (China), Hoshizora (Japan) and Vesper (Alien). Each has a four-view sheet in the gallery.
 
@@ -187,7 +201,7 @@ The 113 game models include 75 vehicles, 25 infantry figures and 13 shared struc
 
 The gallery includes a Studio render link for 28 models. The Studio folder contains their editable Blender lighting setups and Cycles renders. These use the same geometry as the corresponding game models. The lighting and procedural materials differ between Cycles and the live Three.js view. To generate another render, run `blender -b --factory-startup --python Source/studio.py -- US-02` from this folder with the desired ID. It replaces the matching Studio files.
 
-See [Terrain surfaces](RTS/Terrain.md) for the terrain material credits. The game uses the bundled Three.js r180 library and embedded GLB and audio data. See vendor/LICENSE.txt. JavaScript simulation, mission data, networking, maps, navigation, audio and rendering live in RTS. The music, ambience and sound effects are bundled in RTS/soundbank.js. The gallery and game apply additional wear, reflection and surface textures at runtime in RTS/finish.js. External model viewers show the base materials and vertex shading.
+See [Terrain surfaces](RTS/Terrain.md) for the terrain material credits. The game uses the bundled Three.js r180 library and embedded GLB and audio data. See vendor/LICENSE.txt. JavaScript simulation, mission data, networking, maps, navigation, audio and rendering live in RTS. RTS/soundbank.js contains the music, ambience and effects. RTS/foley.js adds four original impact recordings generated with Sound. Camera position and zoom affect loudness, stereo position, delay and clarity. Explosions produce echoes that vary with the terrain. The gallery and game apply additional wear, reflection and surface textures at runtime in RTS/finish.js. External model viewers show the base materials and vertex shading.
 
 Model regeneration overwrites the corresponding native scenes and exports. Use a working copy if you have edited the models. From this folder with Blender 5.3 and Python on the path, run the commands below. The first command also accepts a space-separated list of model IDs after a double dash.
 

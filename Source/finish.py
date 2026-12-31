@@ -5,7 +5,15 @@ from mathutils.bvhtree import BVHTree
 
 def panels(bm,used,uid):
     bm.normal_update()
-    if uid.startswith('AX'):return
+    if uid.startswith('AX'):
+        for face in bm.faces:
+            if len(face.verts)>=9:
+                face.smooth=False
+                for edge in face.edges:edge.smooth=False
+        for edge in bm.edges:
+            if edge.is_manifold and edge.calc_face_angle(0.)>1.15:
+                edge.smooth=False
+        return
     sz=.06 if '-I' in uid else .29
     selected=[]
     for face in bm.faces:
@@ -62,6 +70,7 @@ def shade_chamfers(mesh,mask):
     mesh.normals_split_custom_set(normals)
 
 def bake(groups,uid):
+    alien=uid.startswith('AX-')
     vertices=[];polys=[]
     for obj in groups.values():
         offset=len(vertices)
@@ -84,9 +93,17 @@ def bake(groups,uid):
         col=mesh.color_attributes.new(name='Patina',type='BYTE_COLOR',domain='CORNER')
         mesh.color_attributes.active_color=col
         occlusion=[]
+        finish=[]
         for v in mesh.vertices:
             n=v.normal
             pt=obj.location+v.co+n*bias
+            if alien:
+                x,y,z=pt
+                scale=2.3 if '-I' in uid else 1.
+                oxide=math.sin(2.87*scale*x+math.sin(scale*(y*7.4+z*11.3)))
+                grain=math.sin(scale*(x*9.4-y*17.2+z*36.6))
+                dingy=min(1.,max(0.,1.-z*scale/.81))
+                finish.append((.919+.043*oxide+.02*grain,.14*dingy*dingy))
             total=0.
             weights=0.
             for d in dirs:
@@ -113,6 +130,11 @@ def bake(groups,uid):
                 weather.extend((edge,1.-cavity))
                 value=min(1.,tone+.17*edge)*(1.-.76*cavity)
                 if gloss:colors.extend((1.,1.,1.,1.))
+                elif alien:
+                    temper,dust=finish[i]
+                    value=min(1.,temper+.2*edge)*(1.-.88*cavity)
+                    colors.extend((value*(1.-.13*cavity),value*(1.-.08*cavity-.29*dust),
+                                   value*(1.-dust),1.))
                 else:colors.extend((value*(1.-.055*cavity),value*(1.-.024*cavity),value,1.))
         uv.uv.foreach_set('vector',weather)
         col.data.foreach_set('color',colors)

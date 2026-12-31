@@ -5,6 +5,7 @@ import sys
 source = Path(__file__).resolve().parent
 sys.path.insert(0, str(source))
 from forms import *
+import forms
 
 roles = dict(I1="Rifleman", I2="Rocketeer", I3="Sniper", I4="Assassin", I5="Engineer")
 
@@ -25,6 +26,55 @@ def section(p, a,b, angle, n=12, curve=.72):
 
 def shell(profile, paint, angle=0, curve=.72, n=12):
     loft('Contour',[section((x,y,z),a,b,angle,n,curve) for x,y,z,a,b in profile],paint,0,True)
+
+
+class ShellPanels:
+    """Fit raised panels to the last loft. Coordinates run along the spine and around it in turns."""
+    def __init__(self,n,side=1):
+        name,points,*_=forms.buckets[forms.current][-1]
+        self.offset=.5 if name=='Contour' else 0
+        self.side=side
+        self.rings=[[Vector(pt) for pt in points[index:index+n]] for index in range(0,len(points),n)]
+        self.centers=[sum(row,Vector())/n for row in self.rings]
+
+    def panel(self,name,key,start,end,inside,outside,height,base=-.003):
+        def samples(a,b):
+            return [a]+[i for i in range(ceil(a+.035),floor(b-.035)+1)]+[b]
+        spans=len(self.rings)-1
+        count=len(self.rings[0])
+        left,right=sorted((self.side*inside*count-self.offset,self.side*outside*count-self.offset))
+        across=samples(left,right)
+        loops=[]
+        for along in samples(start*spans,end*spans):
+            index=min(spans-1,floor(along))
+            center=self.centers[index].lerp(self.centers[index+1],along-index)
+            foot,cap=[],[]
+            for at in across:
+                col=floor(at)
+                def point(row):
+                    return row[col%count].lerp(row[(col+1)%count],at-col)
+                skin=point(self.rings[index]).lerp(point(self.rings[index+1]),along-index)
+                normal=(skin-center).normalized()
+                foot.append(skin+normal*base)
+                cap.append(skin+normal*height)
+            loops.append(foot+cap[::-1])
+        loft(name,loops,key,0,True)
+
+
+def eye(sign):
+    axis=Vector((-.88,sign*.46,.13)).normalized()
+    anchor=Vector((-.286,.068*sign,1.972))
+    rotation=axis.to_track_quat('Z','Y').to_matrix()
+    for name,key,start,end,radius,lip in [
+        ('Orbital gasket','black',-.038,.026,.062,.058),
+        ('Socket bevel','metal',.023,.036,.057,.05),
+        ('Lens seat','dark',.035,.041,.049,.044)]:
+        rod(name,anchor+axis*start,anchor+axis*end,radius,key,14,lip)
+    face=anchor+axis*.041
+    ball('Compound optic',face,(.041,.041,.015),'glass',rotation,14,6)
+    for x,y,radius in [(0,0,.015),(-.022,.012,.006),(.022,.012,.006),(0,-.025,.005)]:
+        center=face+rotation@Vector((x,y,.012 if x or y else .015))
+        ball('Sensor',center,(radius,radius,.004),'glow',rotation,8,4)
 
 
 def sweep(start,end,profile,paint,n=10):
@@ -107,11 +157,34 @@ def leg(sign,bulk,alien,role):
 def head(faction,role):
     if faction=='AX':
         oval((-.166,0,1.971),(.152,.128,.171),'dark',-.21,16)
-        shell([(-.153,0,1.979,.176,.149),(-.094,0,2.087,.213,.163),(.079,0,2.179,.181,.119),(.261,0,2.202,.009,.006)],'body',0,.97,16)
+        length,width={'I1':(.22,.178),'I2':(.093,.142),'I3':(.486,.122),'I4':(.156,.136),'I5':(.054,.151)}[role]
+        shell([(-.153,0,1.979,.176,.149),(-.094,0,2.087,.213,width),
+               (length*.47-.064,0,2.164,length*.49+.103,width*.69),
+               (length,0,2.204,.009,.006)],'body',0,.97,16)
+        casque=ShellPanels(16)
         for sign in (-1,1):
-            oval((-.294,.068*sign,1.983),(.039,.04,.056),'glow',.273)
+            casque.side=sign
+            casque.panel('Brow seal','black',.013,.093,.061,.486,.005)
+            casque.panel('Brow lip','metal',.037,.07,.072,.478,.011,.003)
+            casque.panel('Temporal inset','shade',.11,.51,.12,.345,.004)
+            for index in range(3):
+                v=.127+index*.071
+                casque.panel('Temple lamella','accent' if index==1 else 'body',
+                             .132+.024*index,.474-.044*index,v,v+.061,.014,.002)
+            casque.panel('Ocular shield','light',.095,.154,.344,.462,.009)
+        shell([(-.127,0,2.078,.182,width*.72),(-.07,0,2.167,.184,width*.66),
+               (.27*length-.077,0,2.215,.535*length+.075,width*.42),
+               (.72*length-.048,0,2.236,.027,.017)],'signal',0,.81,16)
+        crest=ShellPanels(16)
+        for sign in (-1,1):
+            crest.side=sign
+            crest.panel('Crown joint','dark',.29,.84,.193,.218,.005)
+            crest.panel('Crown piping','metal',.34,.81,.198,.209,.008,.002)
+            for index in range(3):
+                u=.4+.106*index
+                crest.panel('Crown louver','shade',u,u+.026,.252,.343,.006)
+            eye(sign)
             rod('Mandible',(-.191,.091*sign,1.932),(-.353,.051*sign,1.834),.056,'accent',8,.004)
-            rod('Antenna',(-.134,.098*sign,2.074),(.224,.198*sign,2.24),.056,'accent',8,.003)
         return
     oval((-.181,0,1.963),(.141,.117,.143),'dark',-.097,16)
     shell([(-.207,0,1.824,.067,.062),(-.215,0,1.846,.089,.083),(-.221,0,1.905,.097,.104),(-.231,0,1.94,.101,.101)],'shade')
@@ -165,6 +238,17 @@ def torso(faction,role,bulk):
         shell([(x,0,z,.146,.164),(x,0,z+.022,.152,.174),(x-.013,0,z+.088,.158,.179)],'body')
     shell([(-.063,0,1.413,.151,.178),(-.078,0,1.493,.17,.204),(-.09,0,1.594,.181,.224),(-.082,0,1.671,.154,.229),(-.103,0,1.737,.122,.142)],'dark')
     shell([(-.149,0,1.424,.081,.132),(-.159,0,1.491,.114,.181),(-.172,0,1.578,.119,.209),(-.158,0,1.66,.104,.193),(-.159,0,1.701,.079,.147)],'body',0,.56)
+    if faction=='AX':
+        chest=ShellPanels(12)
+        for sign in (-1,1):
+            chest.side=sign
+            chest.panel('Chest webbing','rubber',.079,.92,.36,.413,.012)
+            chest.panel('Harness rib','shade',.104,.901,.369,.404,.016,.009)
+            chest.panel('Retention clasp','metal',.371,.487,.355,.422,.022,.011)
+            chest.panel('Catch','signal',.398,.464,.366,.41,.027,.02)
+            for i in range(3):
+                u=.53+.091*i
+                chest.panel('Sternal scale','shade',u,u+.066,.42,.491,.011)
     shell([(.008,0,1.108,.16,.194),(.004,0,1.132,.169,.196),(.002,0,1.197,.163,.194)],'dark')
     box('Buckle',(-.166,0,1.154),(.037,.108,.067),'metal',.01)
     for sign in (-1,1):
@@ -228,8 +312,6 @@ def arm(sign,faction,role,hand):
         box('Patch stripe',(pad.x+i*.027,sign*.383,1.645),(.011,.006,.047),'accent',0,(0,.278,0))
     sweep(shoulder,elbow,[(.55,.096,.089),(.602,.101,.093),(.621,.097,.087)],'dark')
     sweep(shoulder,elbow,[(.702,.087,.079),(.732,.094,.082),(.773,.085,.074)],'shade')
-    if faction=='AX':
-        rod('Crest',pad,pad+Vector((.276,.106*sign,.186)),.09,'accent',10,.002)
     oval(elbow,(.08,.079,.077),'fabric')
     sweep(elbow,hand,[(.191,.076,.071),(.241,.083,.081),(.466,.08,.076),(.744,.061,.064),(.78,.053,.057)],'body')
     sweep(elbow,hand,[(.69,.065,.066),(.744,.064,.064)],'dark')
@@ -246,6 +328,9 @@ def arm(sign,faction,role,hand):
 
 
 def pack(role,alien):
+    if alien:
+        mantle(role)
+        return
     width=.147 if role=='I1' else .184
     if role=='I4':
         for side in (-1,1):
@@ -269,9 +354,69 @@ def pack(role,alien):
     if role=='I3':
         for sign in (-1,1):
             shell([(.371,.124*sign,.639,.042,.129),(.284,.139*sign,1.119,.049,.121),(.233,.149*sign,1.349,.069,.135),(.159,.128*sign,1.661,.126,.141),(.047,.114*sign,1.788,.084,.071)],'shade')
-    if alien:
-        for row in range(3):
-            rod('Spur',(.183,0,1.31+.126*row),(.442,0,1.513+.136*row),.086,'accent',8,.004)
+
+def mantle(role):
+    from air import spline
+    shell([(.102,0,1.21,.085,.124),(.137,0,1.427,.154,.185),(.103,0,1.634,.154,.203),
+           (.063,0,1.776,.107,.131)],'shade',curve=.92)
+    for sign in (-1,1):
+        def plate(profile,key='body'):
+            spline([(x,y*sign,z,w,h) for x,y,z,w,h in profile],key,12,4)
+            if profile[0][2]<1.3:
+                return
+            armor=ShellPanels(12,sign)
+            if key=='signal':
+                armor.panel('Mantle piping','metal',.18,.81,.08,.107,.006)
+                for u in (.325,.614):
+                    armor.panel('Crest subdivision','shade',u,u+.019,-.13,.074,.004)
+            else:
+                armor.panel('Shoulder recess','dark',.215,.83,.082,.324,.005)
+                for i in range(4):
+                    u=.226+i*.151
+                    armor.panel('Overlapping scute','body' if i%2 else 'shade',
+                                u,u+.138,.096,.31,.014,.002)
+                    armor.panel('Rolled edge','metal',u+.109,u+.137,.105,.301,.018,.011)
+                armor.panel('Mantle binding','light',.225,.822,.319,.337,.009)
+        if role=='I1':
+            plate([(-.256,.221,1.653,.053,.069),(-.087,.329,1.737,.164,.124),
+                   (.127,.355,1.724,.147,.116),(.352,.244,1.615,.016,.042)],'light')
+            plate([(-.214,.276,1.739,.036,.052),(-.051,.346,1.827,.119,.072),
+                   (.207,.343,1.773,.052,.038)],'signal')
+        elif role=='I2':
+            if sign>0:
+                plate([(-.679,.237,1.859,.086,.085),(-.369,.286,1.857,.131,.174),
+                       (.282,.292,1.836,.183,.193),(.536,.26,1.791,.037,.05)],'shade')
+                plate([(-.681,.244,1.916,.074,.074),(-.342,.297,1.981,.107,.099),
+                       (.291,.288,1.994,.159,.109),(.512,.273,1.824,.031,.032)],'signal')
+            else:
+                plate([(-.214,.238,1.638,.078,.093),(-.098,.408,1.726,.202,.198),
+                       (.224,.456,1.791,.188,.194),(.421,.341,1.752,.073,.091)],'body')
+                plate([(-.192,.343,1.782,.062,.052),(-.043,.451,1.897,.141,.097),
+                       (.214,.456,1.945,.151,.089),(.389,.352,1.806,.046,.052)],'signal')
+        elif role=='I3':
+            plate([(-.163,.206,1.658,.116,.074),(.056,.306,1.729,.144,.143),
+                   (.377,.205,1.643,.151,.21),(.644,.108,1.432,.101,.154),
+                   (.879,.039,1.201,.013,.032)],'body')
+            plate([(-.147,.255,1.716,.051,.033),(.079,.344,1.848,.075,.06),
+                   (.443,.194,1.817,.089,.047),(.772,.07,1.389,.031,.029)],'signal')
+        elif role=='I4':
+            plate([(-.178,.221,1.566,.043,.096),(.02,.306,1.721,.119,.122),
+                   (.293,.516,1.757,.137,.158),(.592,.672,1.808,.082,.099),
+                   (.829,.705,1.934,.014,.021)],'dark')
+            plate([(-.161,.235,1.664,.047,.041),(.072,.351,1.829,.099,.077),
+                   (.347,.558,1.877,.112,.091),(.587,.667,1.897,.071,.058),
+                   (.825,.705,1.943,.008,.012)],'signal')
+            plate([(-.562,.343,1.186,.024,.028),(-.711,.431,1.353,.087,.049),
+                   (-.886,.467,1.591,.006,.012)],'signal')
+        else:
+            plate([(-.165,.231,1.635,.069,.103),(-.073,.316,1.747,.149,.164),
+                   (.215,.351,1.794,.117,.137),(.401,.346,1.842,.062,.074)],'light')
+            oval((-.062,.339*sign,1.848),(.167,.129,.127),'signal',-.14,14)
+    if role=='I5':
+        ring('Repair halo',(.456,0,1.843),.331,.09,'dark','Z',32,8)
+        ring('Halo face',(.456,0,1.911),.332,.064,'signal','Z',32,8)
+        for x,y in [(.273,.079),(.079,.273)]:
+            box('Restoration mark',(.786,0,1.973),(x,y,.043),'white',.01)
 
 
 def equipment(role):

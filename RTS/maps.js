@@ -531,7 +531,7 @@ window.buildMap = function (T,theme) {
   }
   obstacles.splice(0).forEach(({x,z,r,kind},i)=>{
     if(wide?kind==='oasis':desert&&[4,5,12,13].includes(i)){
-      obstacles.push({x,z,r:r*.767});oasis(x,z,r);return
+      obstacles.push({x,z,r:r*.767,kind:'oasis'});oasis(x,z,r);return
     }
     const forest=wide?kind==='forest'||kind==='thicket':!desert&&Math.floor(i/2)%3!==1
     if(wide&&forest){

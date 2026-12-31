@@ -859,88 +859,10 @@ def glider(light):
             aerial(1.215,s*.682,2.139)
     linegun(-.342,-2.511 if light else -3.591,0,1.861,.076 if light else .107,'body')
 
-def spine(points,mat='body',ratio=.56,n=10):
-    rings=[]
-    for i,(x,y,z,r) in enumerate(points):
-        tangent=Vector(points[min(i+1,len(points)-1)][:3])-Vector(points[max(i-1,0)][:3])
-        axis=tangent.to_track_quat('X','Z').to_matrix()
-        rings.append(transform([(0,r*cos(tau*j/n),r*ratio*sin(tau*j/n)) for j in range(n)],(x,y,z),axis))
-    loft('Chitin',rings,mat,0,True)
-
-def shell(x,y,z,a,w,h,s=1):
-    pts=[(x-a,y,z-.16,.031),(x-a*.38,y+s*.051,z+.03,w*.674),(x+a*.127,y+s*.078,z+.126,w),(x+a*.671,y+s*.126,z+.153,w*.639),(x+a,y+s*.183,z+.313,.024)]
-    spine(pts,'body',h/w)
-    for i in (-.63,0,.63):
-        spine([(u,v+i*r,t+h*r/w*sqrt(1-i*i),max(.009,r*.048)) for u,v,t,r in pts],'light' if i==0 else 'metal',.916,6)
-
-def alien(k):
-    small=k==2
-    z={1:1.241,2:1.034,3:1.702,4:1.005,6:1.078}[k]
-    a=2.338 if small else 3.181
-    w=1.034 if small else 1.309
-    ball('Heart',(0,0,z),(a,w,.716 if k!=6 else .958),'dark',n=24,rings=12)
-    for i in range(6):
-        x=(i-2.5)*a*.301
-        weight=sqrt(1-(x/a)**2)
-        shell(x,0,z+.57*weight,.929,w*weight,.386*weight)
-        for side in S:
-            y=side*.689*w*weight
-            spine([(x-.564,y*.757,z+.843*weight,.026),(x-.304,y,z+.899*weight,.153),(x+.114,y*1.196,z+1.113*weight,.142),(x+.431,y*1.24,z+1.292*weight,.011)],'light',.615,8)
-        if k==6:
-            ball('Fold',(x,0,z-.138),(.608,w*weight+.195,.911*weight),'shade')
-            ring('Seam',(x,0,z-.158),weight*.816,.05,'glow','X')
-        for s in S:
-            ball('Pearl',(x,s*w*weight,z+.048),(.321,.174,.144),'glow',(0,-.326,0),12,6)
-    for s in S:
-        spine([(-a-.337,0,z-.41,.019),(-a+.056,s*.541,z+.033,.246),(-a*.49,s*w,z+.216,.327),(.178,s*(w+.101),z+.278,.286),(a*.73,s*w*.848,z+.231,.319),(a+.386,s*.476,z-.386,.031)],'metal')
-        spine([(-a-.232,0,z-.418,.024),(-a+.066,s*.552,z+.012,.048),(-a*.49,s*w,z+.336,.048),(.162,s*(w+.101),z+.419,.036),(a*.73,s*w*.847,z+.392,.039),(a+.246,s*.476,z-.297,.012)],'glow')
-        if k in (1,2,4):
-            for j in ((0,) if small else S):
-                x=j*a*.533
-                p=[(x-.986,s*1.464,z-.851,.022),(x-.827,s*1.839,z-.267,.261),(x-.438,s*1.848,z+.041,.496),(x+.111,s*1.73,z+.296,.772),(x+.731,s*1.378,z+.311,.678),(x+1.263,s*1.349,z+.033,.062)]
-                if small:p=[(u*1.83,v,t,r) for u,v,t,r in p]
-                spine(p,'shade',.611)
-                for i in range(4):
-                    shell(x-.142+i*.241,s*(1.724-.092*i),z+.263+.063*i,1.49 if small else .97,.752-.062*i,.297,s)
-                spine([(u,v+s*r*.942,t+.044,.034) for u,v,t,r in p],'accent',1,7)
-        if k in (3,6):
-            for x in (-1.922,0,1.922):
-                p=[(x-.076,s*.734,z,.411),(x+.195,s*1.33,z+.016,.536),(x+.326,s*1.812,z-.326,.441),(x+.219,s*2.113,.479,.338),(x-.367,s*2.303,.326,.49),(x-.696,s*2.364,.093,.016)]
-                if k==6:
-                    p=[(x-.473,s*.834,z+.186,.332),(x-.386,s*1.409,.931,.406),(x+.186,s*1.691,.546,.389),(x+.859,s*1.81,.145,.043)]
-                spine(p,'metal',.652)
-                spine([(u,v,t+.244*r,r*.809) for u,v,t,r in p],'body',.662)
-                spine([(u,v+s*r*.901,t,.033) for u,v,t,r in p],'light',1,6)
-                if k==3:ball('Pad',(x-.321,s*2.258,.151),(.421,.394,.151),'dark')
-        if k==4:
-            y=s*1.321
-            for i in S:
-                spine([(-.991,y,z+.382,.028),(-.026,y+i*.538,z+.725,.428),(.712,y+i*.653,z+1.017,.387),(1.751,y+i*.561,z+1.381,.318),(2.087,y+i*.676,z+1.843,.029)],'body',.893)
-            for i in range(3):
-                for j in S:
-                    ball('Seed',(-.071+i*.592,y+.274*j,z+1.053+i*.301),(.461,.24,.249),'glow',(0,-.627,0))
-            marker('Fire_'+('L' if s<0 else 'R'),(-.653,y,z+1.223))
-    if k in (1,2,3):
-        group('Turret',(0,0,z+.71))
-        if k==3:
-            for i in range(7):
-                x=.166-i*.521
-                zz=z+.627+i*.228
-                r=.844-i*.052
-                ball('Bud',(x,0,zz),(.721,r,r),'body',(0,.371,0))
-                ring('Lip',(x-.214,0,zz+.131),r*.934,.064,'light','X')
-            ball('Core',(-3.523,0,z+2.197),(.25,.35,.38),'glow')
-            marker('Fire_Main',(-3.821,0,z+2.245))
-        else:
-            shell(.027,0,z+.936,1.483,1.002,.409)
-            ball('Eye',(-1.049,0,z+.883),(.364,.354,.224),'glow')
-            points=[(-a-1.041,0,z+.51,.021),(-a+.316,0,z+.413,.171),(-1,0,z+.491,.354),(-.147,0,z+1.189,.374),(.852,0,z+1.493,.044)]
-            spine(points,'metal',1)
-            spine([(x,y,t+.833*r,r*.63) for x,y,t,r in points],'glow',.583)
-            marker('Fire_Main',points[0][:3])
-
 def models(f,k):
-    if f=='AX':return alien(k)
+    if f=='AX':
+        import alien_ground
+        return alien_ground.build(f'{k:02}')
     if k in (4,6):return truck(f,k==6)
     if k==3:return artillery(f)
     if f=='JP':return glider(k==2)

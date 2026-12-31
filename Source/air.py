@@ -187,41 +187,87 @@ def drone_finish():
             beam('Trim',(-.337,s*.276,1.443),(.217,s*.316,1.318),.047,.036,'metal',.008)
             box('Band',(-.176,s*.933,1.045),(.08,.256,.248),'shade',.029)
 
+def iris_mount(x,y,z,r):
+    for offset,width,depth,key in [(-.21,1.07,.52,'dark'),(.052,.945,.10,'metal'),
+                                   (.104,.833,.065,'black'),(.146,.698,.035,'glass')]:
+        cyl('Lens seat',(x,y,z+offset*r),width*r,depth*r,key,'Z',20,.023*r)
+    ring('Aperture bezel',(x,y,z+.193*r),r*.612,r*.063,'light','Z',20,6)
+    ball('Receiver',(x,y,z+.19*r),(.52*r,.52*r,.212*r),'glow',n=20,rings=8)
+    for j in range(6):
+        a=tau*j/6
+        cyl('Dog',(x+r*.88*cos(a),y+r*.88*sin(a),z+.108*r),.048*r,.054*r,'black','Z',6,0)
+
+def conduit(a,b,r):
+    start,end=Vector(a),Vector(b)
+    rod('Coupling',start,end,r*.72,'metal',8)
+    for lo,hi,rad,key in [(0,.243,1.23,'dark'),(.243,.315,1.08,'light'),
+                          (.699,.78,1.12,'black'),(.78,1,1.29,'shade')]:
+        rod('Seal',start.lerp(end,lo),start.lerp(end,hi),r*rad,key,10)
+
 def bio_finish(number):
     if number=='07':
-        for s in both:
-            for k in both:
-                spline([(-.364,.327*s,1+.237*k,.118,.085),(.087,.524*s,1+.327*k,.09,.067),(.532,.63*s,1+.377*k,.134,.107),(1.231,.742*s,1+.442*k,.009,.011)],'metal',8,4)
-                ball('Facet',(.614,.674*s,1+.397*k),(.183,.061,.057),'glow',n=10,rings=6)
-        for i in range(12):
-            a=tau*i/12
-            p=(-1.161,.302*cos(a),1+.302*sin(a))
-            q=(-1.206,.222*cos(a),1+.222*sin(a))
-            rod('Iris filament',p,q,.015,'glass',6,.004)
-        for k in range(4):
-            a=k*pi/2
-            for i in range(4):
-                x=-.849+.141*i
-                r=.727+.082*i-.012*i*i
-                p=(x,r*cos(a),1+r*sin(a))
-                ball('Pearl',p,(.049,.047,.047),'glow' if i==1 else 'accent',n=8,rings=4)
+        # A dorsal eye and open loop read as one circular scout at field scale.
+        ring('Orbital rim',(.286,0,1.06),1.018,.171,'body','Z',48,10)
+        ring('Inlaid rim',(.286,0,1.188),1.05,.074,'signal','Z',48,8)
+        ball('Crown socket',(-.419,0,1.735),(.521,.469,.204),'dark',n=24,rings=10)
+        cyl('Dorsal rim',(-.419,0,1.83),.399,.102,'signal','Z',24)
+        ring('Washer',(-.419,0,1.875),.344,.018,'light','Z',24,6)
+        iris_mount(-.419,0,1.91,.265)
+        ring('Fore seal',(-1.137,0,1),.357,.062,'black','X',24,6)
+        ring('Fore retainer',(-1.158,0,1),.351,.037,'metal','X',24,6)
+        ring('Fore iris',(-1.212,0,1),.223,.021,'dark','X',24,6)
+        ring('Rim joint',(.286,0,1.154),1.155,.016,'black','Z',48,5)
+        ring('Conductive edge',(.286,0,.949),.889,.024,'light','Z',48,5)
+        for sign in both:
+            conduit((.049,sign*.667,.92),(.277,sign*.199,.998),.064)
+            for angle in (.31,.977,1.676):
+                center=(.286+1.024*cos(angle),sign*1.024*sin(angle),1.063)
+                for offset,tube,key in [(0,.038,'black'),(.039,.018,'metal')]:
+                    loops=[]
+                    for step in (-tube,tube):
+                        rim=[(.18*cos(i*tau/16),offset+step,.164*sin(i*tau/16)) for i in range(16)]
+                        loops.append(transform(rim,center,(0,0,sign*angle)))
+                    loft('Shell clasp',loops,key,0,True)
+            for k in range(3):
+                a=.572+k*.107
+                center=(.286+1.026*cos(a),sign*1.026*sin(a),1.255)
+                box('Charge pad',center,(.118,.055,.026),'shade',.005,(0,0,sign*a))
+            spline([(-.786,.528*sign,1.15,.14,.147),(-.427,.815*sign,1.135,.215,.212),
+                    (.01,1.043*sign,1.056,.224,.193),(.627,1.063*sign,1.017,.11,.122),
+                    (1.015,.838*sign,1.117,.014,.021)],'metal',12,4)
         return
     if number=='08':
-        for s in both:
-            spline([(.09,.48*s,1.625,.22,.163),(.972,1.296*s,1.536,.351,.197),(1.383,1.895*s,1.472,.166,.088),(2.143,2.239*s,1.561,.011,.015)],'body',9,4)
-            spline([(.23,.48*s,1.723,.043,.034),(1.122,1.307*s,1.712,.073,.053),(1.48,1.948*s,1.539,.023,.017),(2.148,2.239*s,1.561,.009,.008)],'glow',6,4)
-            for i in range(4):
-                x=-2.767+i*.306
-                spline([(x,s*.369,2.073,.023,.023),(x-.136,s*.671,2.082,.037,.037),(x-.224,s*.821,1.751,.008,.008)],'shade',6)
+        # A split, upturned tail leaves the tail rotor visible from above.
+        for x,height,radius in [(2.053,1.496,.166),(2.798,1.519,.142),
+                                (3.676,1.491,.172),(4.206,1.484,.195)]:
+            ring('Boom seal',(x,0,height),radius,.038,'black','X',12,5)
+            ring('Boom lock',(x+.056,0,height),radius,.024,'metal','X',12,5)
+        cyl('Bearing',(0,0,2.485),.283,.178,'dark','Z',16)
+        ring('Swash ring',(0,0,2.524),.31,.034,'metal','Z',16,6)
+        for sign in both:
+            for m in both:
+                conduit((m*.458,sign*.326,2.044),(m*.187,sign*.169,2.517),.046)
+                conduit((m*.48,sign*.876,1.139),(m*.54,sign*1.016,.37),.062)
+            spline([(-1.154,sign*1.031,.523,.016,.014),(-.736,sign*1.023,.363,.099,.072),
+                    (.551,sign*1.013,.345,.086,.061),(.847,sign*1.009,.44,.014,.011)],'metal',8,3)
+            for j in range(3):
+                x=-1.471+j*.715
+                box('Gill bed',(x,sign*.964,2.113),(.399,.442,.132),'black',.034,(-sign*.33,0,0))
+                for k in range(4):
+                    box('Cooler vane',(x-.146+k*.095,sign*.964,2.172),(.036,.383,.054),'metal',.005,(-sign*.33,.38,0))
+            spline([(1.928,0,1.469,.169,.132),(2.514,.464*sign,1.482,.24,.133),
+                    (3.382,.974*sign,1.677,.296,.146),(4.624,1.117*sign,1.973,.017,.043)],'body',12,5)
+            spline([(2.269,.24*sign,1.561,.036,.047),(2.694,.552*sign,1.601,.169,.072),
+                    (3.407,.968*sign,1.789,.196,.081),(4.32,1.143*sign,1.934,.018,.023)],'signal',10,4)
         return
-    for s in both:
-        offset=1.036 if number=='10' else .589
-        spline([(1.234,offset*s,1.68,.175,.131),(1.94,(offset+.087)*s,2.012,.138,.297),(2.826,(offset+.439)*s,2.281,.096,.313),(3.493,(offset+.896)*s,2.793,.004,.008)],'metal',10,4)
-        spline([(1.381,offset*s,1.873,.028,.028),(1.951,(offset+.082)*s,2.273,.057,.047),(2.837,(offset+.441)*s,2.578,.032,.028),(3.493,(offset+.896)*s,2.793,.004,.008)],'light',6,4)
-        for j in range(4):
-            x=.497+j*.591
-            spline([(x-.314,s*offset,1.97,.039,.041),(x,s*(offset+.32),1.947,.078,.061),(x+.22,s*(offset+.556),1.688,.063,.045),(x+.537,s*(offset+.461),1.069,.005,.005)],'metal' if j%2 else 'light',7)
-            ball('Aurora',(x,s*offset,2.003+j*.041),(.164,.079,.063),'glow',n=10,rings=5)
+    strike=number=='10'
+    for sign in both:
+        offset=1.036 if strike else .589
+        raked=1.58 if strike else 1.07
+        spline([(1.094,offset*sign,1.648,.129,.183),(1.996,offset*sign,1.96,.219,.341),
+                (2.879,raked*sign,2.298,.206,.332),(3.981,(raked+.216)*sign,2.774,.013,.023)],'body',12,5)
+        spline([(1.787,offset*sign,2.178,.037,.045),(2.236,(offset+.152)*sign,2.358,.139,.121),
+                (2.937,raked*sign,2.566,.162,.091),(3.961,(raked+.216)*sign,2.783,.008,.009)],'light',10,4)
 
 
 def emitter(x,y,z,r):
@@ -465,6 +511,7 @@ def spline(seq,key='body',n=9,detail=3):
         up=axis.cross(side).normalized()
         loops.append([Vector((x,y,z))+side*(max(.004,a)*sin(j*tau/n))+up*(max(.004,b)*cos(j*tau/n)) for j in range(n)])
     loft('Filament',loops,key,0,True)
+    return loops
 
 def spine(a,b,z,w,h):
     d=b-a
@@ -493,16 +540,25 @@ def iris():
         loft('Carapace',loops,'body' if i%2==0 else 'shade',0,True)
         spline([(x,(r+h)*c*scale,1+(r+h)*s*scale,.017,.018) for x,r,w,h in seq],'light',6)
         spline([(-.48,.46*c,1+.46*s,.104,.113),(.02,.343*c,1+.343*s,.067,.085),(.503,.118*c,1+.118*s,.03,.028),(.669,0,1,.021,.021)],'metal',7)
-    for s in both:
-        spline([(-.11,.13*s,1,.12,.12),(.62,0,1,.047,.047),(1.13,s*.267,1+.176*s,.018,.019),(1.68,s*.344,1+.109*s,.01,.011)],'shade')
-        ball('Spark',(1.68,s*.344,1+.109*s),(.055,.027,.032),'glow')
+    spline([(1.089,0,1.062,.056,.087),(1.314,0,1.074,.219,.167),(1.581,0,1.085,.136,.109),
+            (1.73,0,1.079,.023,.031)],'light',10,4)
     emitter(-1.038,.44,.802,.096)
 
 def whorl():
     spine(-3.87,2.35,1.48,1.028,.792)
     for s in both:
         ball('Facet',(-2.11,s*.452,1.71),(.982,.394,.562),'glass',(0,-.355,.19*s),20,10)
-        ball('Lumen',(-2.282,s*.513,1.76),(.758,.348,.498),'glow',(0,-.355,.17*s),20,10)
+        ball('Lumen',(-2.282,s*.513,1.76),(.749,.346,.48),'glass',(0,-.355,.17*s),20,10)
+        for pos in (-.388,.218):
+            rim=[]
+            for index in range(17):
+                angle=index*pi/8
+                rim.append((pos,.409*cos(angle),.571*sin(angle)))
+            points=transform([(u,v*sqrt(1.-u*u),w*sqrt(1.-u*u)) for u,v,w in rim],
+                             (-2.11,s*.452,1.71),(0,-.355,.19*s))
+            spline([(*point,.032,.029) for point in points],'metal',6,1)
+        spline([(-2.975,s*.659,1.621,.016,.013),(-2.632,s*.83,1.767,.039,.063),
+                (-2.243,s*.913,1.789,.038,.046),(-1.756,s*.912,1.883,.014,.013)],'light',7,3)
         spline([(-3.58,0,1.29,.02,.021),(-2.725,s*.251,2.154,.083,.089),(-1.59,s*.439,2.288,.185,.116),(-.541,s*.402,2.27,.14,.178),(.364,s*.735,2.348,.004,.004)],'metal')
         for j in range(4):
             x=-1.74+j*.715
@@ -518,39 +574,120 @@ def whorl():
     rotor(2.714,3.638,4)
     emitter(-2.865,1.128,.711,.174)
 
+def alien_membrane(sign,anchors,strike):
+    stations=curve(anchors,5)
+    loops=[]
+    for y,nose,tail,z,height in stations:
+        loops.append([((nose+tail)*.5+.5*(tail-nose)*cos(t*tau/16),sign*y,z+height*sin(t*tau/16)) for t in range(16)])
+    loft('Carapace wing',loops,'body',0,True)
+    # Curved insets track the wing surface, widening toward the shoulder.
+    def panel(start,end,near,far,key):
+        loops=[]
+        for i in range(start,end+1):
+            y,nose,tail,z,height=stations[i]
+            t=(i-start)/(end-start)
+            width=(far-near)*(.08+.92*sin(pi*t)**.57)
+            mid=(near+far)*.5+(.09 if strike else -.06)*(t-.5)
+            strip=[]
+            for j in range(7):
+                u=mid+width*(j/6-.5)
+                strip.append((nose+(tail-nose)*u,sign*y,z+height*2*sqrt(u*(1-u))+.012+.018*sin(pi*j/6)))
+            loops.append(strip+[(x,y,h-.052) for x,y,h in reversed(strip)])
+        loft('Inset',loops,key,0,True)
+    panel(7,len(stations)-3,.155,.591,'signal')
+    panel(6,len(stations)-4,.704,.855,'shade')
+    def surface(i,t,depth):
+        y,nose,tail,z,height=stations[i]
+        return (nose+(tail-nose)*t,sign*y,z+2*height*sqrt(t*(1.-t))+depth)
+    for k in (12,20,26):
+        sections=[]
+        for j in range(17):
+            t=.024+.934*j/16
+            x,y,z=surface(k,t,.037 if .13<t<.89 else .01)
+            sections.append([(x,y-.017,z-.062),(x,y+.017,z-.062),
+                             (x,y+.017,z+.012),(x,y-.017,z+.012)])
+        loft('Expansion joint',sections,'dark',0,True)
+    for near,far,lo,hi in [(13,19,.674,.857),(21,25,.664,.826)]:
+        def patch(name,left,right,lift,paint):
+            strips=[]
+            for i in range(near,far+1):
+                ta=.022 if i in (near,far) else 0
+                row=[surface(i,left+ta,lift),surface(i,right-ta,lift)]
+                strips.append(row+[(x,y,z-.073) for x,y,z in reversed(row)])
+            loft(name,strips,paint,0,True)
+        patch('Service hatch seal',lo-.013,hi+.012,.048,'black')
+        patch('Removable fairing',lo,hi,.064,'shade')
+        for j in range(near+1,far):
+            a,b=surface(j,lo+.017,.07),surface(j,hi-.018,.072)
+            beam('Chord rib',a,b,.042,.033,'metal',.004)
+        for i in (near,far):
+            cyl('Latch',surface(i,(lo+hi)/2,.059),.034,.033,'light','Z',8,0)
+    for t,thick,key in [(.622,.012,'dark'),(.649,.007,'metal')]:
+        spline([(*surface(i,t,.009),thick,thick) for i in range(9,29)],key,6,1)
+    for j in (14,15,16):
+        beam('Index mark',surface(j,.313,.029),surface(j,.457 if j==14 else .394,.036),.036,.019,'light',0)
+    spline([(nose,sign*y,z,.03+height*.19,.025+height*.36) for y,nose,tail,z,height in stations],'light',10,1)
+
 def alienjet(strike):
     spine(-4.722,3.864,1.371,1.283 if strike else .882,.836 if strike else .579)
+    if strike:
+        anchors=[(.12,-4.292,3.044,1.381,.207),(.9,-2.899,2.582,1.285,.491),
+                 (1.68,-1.855,2.416,1.28,.482),(2.443,-1.439,1.915,1.304,.342),
+                 (3.23,-2.018,1.201,1.252,.282),(3.982,-3.145,-.111,1.183,.165),
+                 (4.185,-3.706,-1.735,1.104,.103),(4.146,-4.118,-4.061,1.091,.026)]
+    else:
+        anchors=[(.103,-4.616,2.632,1.355,.249),(.866,-2.844,2.665,1.308,.409),
+                 (1.236,-1.943,2.262,1.411,.364),(1.809,-.894,1.93,1.542,.259),
+                 (2.539,.549,2.269,1.597,.198),(3.372,1.887,2.989,1.463,.146),
+                 (4.112,3.133,3.875,1.18,.082),(4.529,4.239,4.314,.859,.027)]
     for s in both:
-        anchors=[(.05,-4.557,3.603,1.385,.241),(.949,-2.435,2.268,1.316,.509),(1.831,-1.819,1.597,1.284,.46),(2.733,-1.149,1.368,1.406,.276),(3.527,.124,2.146,1.242,.147),(4.082,1.492,2.586,1.246,.012)] if strike else [(.083,-4.5,3.571,1.393,.21),(.979,-2.493,2.118,1.239,.375),(1.383,-1.612,1.212,1.454,.271),(1.982,-.318,1.263,1.668,.23),(2.716,.467,1.703,1.724,.168),(3.437,.558,1.875,1.509,.099),(4.115,.012,1.411,.936,.074),(4.58,-.927,-.879,.119,.015)]
-        loops=[]
-        rows=curve(anchors,6)
-        for y,x1,x2,z,h in rows:
-            loops.append([((x1+x2)*.5+.5*(x2-x1)*cos(t*tau/12),s*y,z+h*sin(t*tau/12)) for t in range(12)])
-        loft('Membrane',loops,'body',0,True)
-        for t in (.16,.625,.796):
-            spline([((1-t)*x1+t*x2,s*y,z+h*(2*sqrt(t*(1-t))),.024,.023) for y,x1,x2,z,h in rows],'light' if t!=.16 else 'glow',6,1)
-        spline([(x1,s*y,z,max(.009,h*.37),max(.01,h*.42)) for y,x1,x2,z,h in rows],'shade',8,1)
-        for i in range(6):
-            y,x1,x2,z,h=rows[i*3+5]
-            spline([(x1-.28,y*s,z,.017,.017),(x1+.28,(y+.108)*s,z+h*.69,.239,.097),(x1+.953,(y+.297)*s,z+h*.78,.219,.112),(x1+1.731,(y+.623)*s,z+h*1.283,.008,.007)],'metal' if i%2 else 'body',8,2)
+        alien_membrane(s,anchors,strike)
         if strike:
             for i in range(3):
                 y=(1.534+i*.481)*s
                 ball('Prism',(.328,y,.976),(.68,.236,.428),'glow',(0,.636,0))
                 spline([(-.876,y,1.228,.12,.103),(-.346,y,.855,.241,.176),(.208,y,.47,.09,.094),(.948,y,.51,.003,.008)],'shade',8,3)
-            spline([(.28,s*2.81,1.484,.14,.106),(.585,s*3.639,1.433,.132,.156),(1.027,s*3.97,1.31,.128,.088),(2.679,s*4.124,1.157,.011,.009)],'metal')
+            spline([(-3.963,s*4.111,1.083,.043,.052),(-2.842,s*4.011,1.164,.218,.215),
+                    (-.728,s*3.991,1.175,.347,.336),(.816,s*3.898,1.278,.156,.179),
+                    (1.713,s*3.433,1.442,.014,.019)],'shade',12,4)
+            spline([(-2.332,s*4.076,1.414,.022,.021),(-.871,s*4.045,1.495,.209,.097),
+                    (.115,s*3.97,1.509,.145,.093),(1.511,s*3.571,1.472,.023,.036)],'light',10,4)
         else:
-            spline([(-2.492,s*.578,1.311,.041,.056),(-1.518,s*.748,1.528,.191,.194),(.102,s*1.269,1.677,.301,.231),(1.671,s*1.879,1.893,.016,.021)],'metal')
+            spline([(-3.357,s*.34,1.285,.089,.076),(-2.67,s*.914,1.373,.254,.198),
+                    (-1.915,s*1.743,1.543,.309,.162),(-1.502,s*2.337,1.807,.131,.116),
+                    (-1.209,s*2.718,2.181,.015,.021)],'light',12,4)
+            spline([(-2.887,s*.618,1.507,.026,.03),(-2.633,s*.964,1.531,.139,.082),
+                    (-1.944,s*1.751,1.671,.208,.078),(-1.545,s*2.287,1.881,.013,.027)],'signal',10,4)
         y=1.035 if strike else .59
         spline([(-1.716,s*.64,1.489,.134,.116),(.089,s*y,1.442,.627,.483),(2.487,s*y,1.388,.601,.663),(3.564,s*y,1.385,.472,.478)],'shade')
         for k in both:
-            spline([(.216,s*y,1.399,.437,.111),(1.473,s*y,1.392+.536*k,.582,.212),(2.689,s*y,1.392+.647*k,.486,.153),(4.501,s*y,1.349+.281*k,.006,.009)],'body')
-        ball('Drive',(3.534,s*y,1.375),(.679,.364,.462),'glow')
+            shroud=spline([(.216,s*y,1.399,.437,.111),(1.473,s*y,1.392+.536*k,.582,.212),(2.689,s*y,1.392+.647*k,.486,.153),(4.501,s*y,1.349+.281*k,.006,.009)],'body',14,7)
+            for j in (-1,1):
+                spline([(*loop[(0 if k>0 else 7)+j],.017,.018) for loop in shroud[3:16]],'dark',6,1)
+            if k>0:
+                for loop in shroud[4:10]:
+                    a,b=loop[-1],loop[1]
+                    beam('Dorsal vane',a,b,.108,.097,'dark',.012)
+                    beam('Dorsal edge',a+Vector((0,0,.051)),b+Vector((0,0,.051)),.034,.047,'metal',.004)
+        ball('Drive',(3.534,s*y,1.375),(.585,.373,.423),'dark')
+        cyl('Intake seal',(4.021,s*y,1.375),.337,.184,'metal','X',16,.021)
+        cyl('Inlet',(4.109,s*y,1.375),.294,.07,'black','X',16)
+        ring('Exhaust lip',(4.148,s*y,1.375),.249,.027,'light','X',16,6)
+        ball('Plasma',(4.141,s*y,1.375),(.085,.221,.221),'glow')
         for j in range(4):
             ring('Rib',(3.239+.182*j,s*y,1.375),.49-j*.027,.038,'metal','X',16,5)
+        for k in both:
+            conduit((3.026,s*y+k*.395,1.624),(3.924,s*y+k*.294,1.486),.049)
+        conduit((.479,s*(y+.278),1.025),(1.988,s*(y+.478),.811),.087)
+        ring('Flex joint',(2.358,s*y,1.39),.612,.052,'dark','X',24,6)
+        ring('Tail lock',(2.428,s*y,1.39),.615,.029,'metal','X',24,6)
     if strike:
-        ball('Heart',(3.751,0,1.405),(.754,.58,.646),'glow')
+        ball('Heart',(3.751,0,1.405),(.718,.58,.646),'glass')
         ring('Collar',(3.665,0,1.412),.609,.128,'body','X')
+        for j in range(3):
+            ring('Core seal',(3.828+j*.193,0,1.405),.612-j*.065,.044,'metal' if j==0 else 'dark','X',20,6)
+        ball('Core',(4.352,0,1.405),(.144,.304,.327),'glow')
+    iris_mount(-2.089,0,2.24 if strike else 1.991,.297 if strike else .223)
     emitter(-2.983 if strike else -3.052,.942 if strike else .902,1.244,.222)
 
 
@@ -637,8 +774,12 @@ def drone():
 def rotor(z,r,n,idx=1):
     group('Rotor' if idx==1 else 'Rotor_2',(0,0,z))
     cyl('Head',(0,0,z),.34,.21,'dark')
-    cyl('Cap',(0,0,z+.106),.266,.08,'body')
+    cyl('Cap',(0,0,z+.106),.266,.08,'signal' if faction=='AX' else 'body')
     ring('Crown',(0,0,z-.113),.244,.042,'metal')
+    if faction=='AX':
+        cyl('Boss',(0,0,z+.149),.188,.059,'metal','Z',16)
+        ring('Inner sleeve',(0,0,z+.184),.133,.022,'black','Z',16,6)
+        cyl('Spindle',(0,0,z+.191),.071,.034,'shade','Z',8,.004)
     for i in range(n):
         a=i*tau/n+(.78 if n==4 else 0)+(idx-1)*.4
         c,s=cos(a),sin(a)
@@ -648,10 +789,17 @@ def rotor(z,r,n,idx=1):
                 t=(j+.03)/16.06
                 w=sin(pi*t)**.77*t**.53
                 u=r*t
-                v=t*t*.6
-                blade.append((u*c-v*s,u*s+v*c,z+.3*sin(t*2.4),.67*w+.02,.063*w+.028))
-            spline(blade,'light')
-            spline([(x,y,h+.044,.049,.022) for x,y,h,_,_ in blade],'glow')
+                v=t*t*1.018
+                blade.append((u*c-v*s,u*s+v*c,z+.3*sin(t*2.4),.79*w+.02,.087*w+.028))
+            spline(blade,'body',12,2)
+            inlay=spline([(x,y,h+b*.78,width*.74,b*.45) for x,y,h,width,b in blade[4:]],'signal',12,2)
+            for edge in (3,-3):
+                spline([(*loop[edge],.014,.013) for loop in inlay[:-1]],'dark',6,1)
+            for index in (3,13,20):
+                spline([(*inlay[index][j],.017,.018) for j in range(-3,4)],'shade',6,1)
+            conduit((.242*c,.242*s,z+.078),(*blade[4][:2],blade[4][2]+.033),.066)
+            cyl('Hinge',(*blade[3][:2],blade[3][2]+.074),.086,.075,'dark','Z',10)
+            cyl('Hinge cap',(*blade[3][:2],blade[3][2]+.115),.045,.03,'metal','Z',6,0)
             continue
         for u,v,w,key in [(.16,.86,.12,'metal'),(.78,r-.72,.295,'dark'),(r-.72,r-.21,.295,'accent'),(r-.21,r,.295,'light')]:
             beam('Blade',(u*c,u*s,z),(v*c,v*s,z),w,.059,key)

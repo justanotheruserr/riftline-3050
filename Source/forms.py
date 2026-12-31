@@ -9,15 +9,22 @@ paints = {
  'RU': '576171 89919d 373c47 f27426 ffa435 714223',
  'CN': '335a51 618273 223a36 e63c34 ffe8ad 172327',
  'JP': 'eae8e3 fffdf7 a0a3ab d92b39 42f7fa 153143',
- 'AX': '582f85 a06cc2 30194f 9748bb c5ff22 618500'}
+ 'AX': '514e62 9a9da6 313443 6c5d89 98dcaf 1c4048'}
+alien_signal={
+ '01':'C69B50','02':'48A7A4','03':'C96D3A','04':'B34561',
+ '05A':'C58943','05B':'8DA855','05C':'AF588E','05D':'457DA9','05F':'409977','06':'B5ADA0',
+ '07':'91A95E','08':'BB813C','09':'4E97B3','10':'BC584A','11':'B6A580',
+ 'I1':'C69B50','I2':'C96D3A','I3':'4E97B3','I4':'AF588E','I5':'409977'}
+alien=False
 def reset(faction):
-    global buckets, pivots, markers, palette
+    global buckets, pivots, markers, palette, alien
+    alien=faction=='AX'
     buckets=defaultdict(list)
     pivots={'Body':(0,0,0)}
     markers={}
     palette=dict(zip(('body','light','shade','accent','glow','glass'),paints[faction].split()))
     palette.update(dark='252935', black='10141c', rubber='1a1d23', metal='697783', silver='bfccd1', white='f9f9f6',red='ff362c',mint='53ffc2', gold='ffad31', shield='22b6f1')
-    if faction=='AX': palette.update(dark='231432',black='120926',metal='694289',rubber='321e4b')
+    if alien:palette.update(dark='24262f',black='12151b',metal='777982',rubber='27282e',silver='bac1c5')
     group('Body')
 
 def group(name='Body',pivot=(0,0,0)):
@@ -53,13 +60,20 @@ def material(key):
         'metal':(.41,.78),'dark':(.53,.47),'black':(.62,.16),
         'rubber':(.84,0.),'fabric':(.91,0.),'body':(.54,.19),'shade':(.59,.29),
         'light':(.47,.21),'accent':(.49,.18),'white':(.48,.11),
-        'safety':(.53,.11),'glow':(.21,.03)
+        'safety':(.53,.11),'glow':(.21,.03),'signal':(.36,.16)
     }.get(key,(.61,.09))
+    if alien:
+        roughness,metallic={
+            'body':(.405,.63),'light':(.355,.75),'shade':(.52,.49),'accent':(.385,.57),
+            'metal':(.31,.85),'dark':(.495,.6),'black':(.67,.25),'signal':(.455,.46),
+            'glow':(.17,.17),'glass':(.12,.37),'rubber':(.76,.04)
+        }.get(key,(roughness,metallic))
     mat.roughness=shader.inputs['Roughness'].default_value=roughness
     mat.metallic=shader.inputs['Metallic'].default_value=metallic
-    if key in ('glow','mint','red','shield','gold','glass'):
+    if key in ('glow','mint','red','shield','gold','glass','signal'):
         shader.inputs['Emission Color'].default_value=rgba
-        shader.inputs['Emission Strength'].default_value={'glass':.055,'shield':.47,'glow':1.55}.get(key,1.1)
+        shader.inputs['Emission Strength'].default_value={'glass':.055,'shield':.47,'glow':1.55,'signal':.25}.get(key,1.1)
+        if alien:shader.inputs['Emission Strength'].default_value={'glass':.013,'signal':0.,'glow':.65}.get(key,.48)
     if key=='shield':
         shader.inputs['Alpha'].default_value=.39
         mat.diffuse_color=rgba[:3]+[.39]
@@ -76,6 +90,21 @@ def transform(verts,pos,rot):
 def loft(name,sections,mat='body',bevel=0,smooth=False):
     """List of matching polygon loops in 3D, with caps."""
     n=len(sections[0])
+    if alien and n>=10 and bevel>0 and not smooth:
+        # Roll just the ends on curved shells. Beveling every longitudinal
+        # edge breaks the normal field into flat strips along the whole hull.
+        def rolled_lip(end,neighbor):
+            center=sum((Vector(p) for p in end),Vector())/n
+            radius=min((Vector(p)-center).length for p in end)
+            shrink=min(.21,bevel/max(.0001,radius))
+            inset=[Vector(p).lerp(center,shrink) for p in end]
+            lip=[Vector(a).lerp(Vector(b),min(.2,bevel/max(.0001,(Vector(b)-Vector(a)).length)))
+                 for a,b in zip(end,neighbor)]
+            return [inset,lip]
+        sections=(rolled_lip(sections[0],sections[1])+sections[1:-1]+
+                  rolled_lip(sections[-1],sections[-2])[::-1])
+        bevel=0
+        smooth=True
     faces=[tuple(reversed(range(n))),tuple(range(n*(len(sections)-1),n*len(sections)))]
     for j in range(len(sections)-1):
         for i in range(n):

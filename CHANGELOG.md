@@ -1,6 +1,16 @@
 # Riftline 3050 · 1.0.0
 December 31, 2026
 
+## Units and battlefield feedback
+
+- Rebuilt the 20 Alien units with distinct profiles, fitted armor, recessed machinery, optical assemblies and worn materials. Updated the gallery, overhead guide and four-view sheets.
+- Open US and Japanese jeeps carry seated crews. Shield generators and interceptors have new mounts, visible range indicators, active effects and cooldown readouts.
+- Interceptors prioritize lethal projectiles. A shield field responds to incoming fire and covers eligible arrivals while active. The field remembers how much each unit has absorbed.
+- Selecting a production building reveals its exit or rally point on the battlefield and minimap.
+- Troops use cover, respond to threats against allies and account for damage already on the way. Engineers prioritize urgent repairs.
+- Raised health across all 20 mobile classes and 13 structures. Older saves preserve health percentages.
+- Impact sounds vary with the shot and terrain. Distance and zoom affect stereo playback, muffling, echoes and arrival time.
+
 ## Play together
 
 - Added a portable Windows x64 Electron app and host manager. Create temporary internet links, host a private LAN game on a chosen port, or run two local seats. Private LAN hosts can request a Windows firewall exception for that session.

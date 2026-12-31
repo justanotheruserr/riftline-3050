@@ -410,6 +410,8 @@ function setupNetwork({launch,log,options,paused=()=>false}){
     allies:room.rules.allies,factions:[room.sides[room.seat],room.rules.factions[1-team]]},
    visible:(u,viewer=0)=>{const unit=native(u);return !!unit&&sim.visible(unit,team^viewer)},
    sight:u=>{const unit=native(u);return unit?sim.sight(unit):0},
+   cover:sim.cover,
+   exitPoint:u=>sim.exitPoint(native(u)),
    contacts:(viewer=0)=>sim.contacts(team^viewer),
    canDoctrine:id=>sim.canDoctrine(id,team),
    chooseDoctrine:id=>sim.canDoctrine(id,team)||queue({op:'doctrine',code:id}),

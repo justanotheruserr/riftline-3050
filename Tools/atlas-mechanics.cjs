@@ -25,13 +25,19 @@ for(let index=0;index<base.cols*base.rows;index++){
   if(Math.abs(x)>165||Math.abs(z)>150)continue
   cells[base.kind(x,z)]??={x,z}
 }
+function cruisingSpeed(sim,agent,point){
+  sim.order([agent],point.x+4,point.z)
+  sim.step(.24)
+  const startX=agent.x
+  sim.step(.08)
+  assert.equal(base.kind(agent.x,agent.z),base.kind(point.x,point.z))
+  return (agent.x-startX)/(.08*sim.defs[agent.code].speed)
+}
 function speed(kind,code,storm=false){
   const sim=start(base,storm)
   if(storm)sim.step(90)
   const point=cells[kind],agent=place(unit(sim,code),point)
-  sim.order([agent],point.x+1,point.z)
-  sim.step(.08)
-  return (agent.x-point.x)/(.08*sim.defs[code].speed)
+  return cruisingSpeed(sim,agent,point)
 }
 close(speed('road','02'),1.32)
 close(speed('forest','02'),.56)
@@ -146,11 +152,9 @@ console.log('Power, workshop, contested suspension, scaled income, depletion and
   assert.equal(scar.level,3)
   assert.equal(scar.salvage,12)
   const traveler=place(unit(sim,'02'),point)
-  sim.order([traveler],point.x+1,point.z)
-  sim.step(.08)
-  close(traveler.x-point.x,.08*sim.defs['02'].speed*1.32/1.51)
   const player=sim.players[0],credits=player.credits,bounty=scar.salvage
-  sim.step(1)
+  close(cruisingSpeed(sim,traveler,point),1.32/1.51)
+  sim.step(.68)
   close(player.credits-credits,player.income+bounty)
   assert.equal(scar.salvage,0)
   place(unit(sim,'I5'),point,-1)
