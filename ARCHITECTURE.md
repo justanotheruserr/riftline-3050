@@ -108,7 +108,7 @@ The UI validates the envelope, map and roster. Simulation restore validates the 
 
 ## Multiplayer protocol 10
 
-Both clients and the host must run the same preview build. Protocol 10 keeps orbital strike outcomes consistent across peers. The relay rejects protocol 9 clients from the published v1.0.5 before a match starts.
+Both clients and the host must run v1.0.6. Protocol 10 keeps orbital strike outcomes consistent across peers. The relay rejects v1.0.5 clients running protocol 9 before a match starts.
 
 The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 

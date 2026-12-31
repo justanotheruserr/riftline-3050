@@ -11,7 +11,7 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Both players and the host need the same preview build.** The preview uses protocol 10 for the new orbital strike rules. The published v1.0.5 uses protocol 9 and cannot join a preview match. Finish your match, restart the host from the preview folder and reload both clients. Create a new room and share a fresh invite.
+**Both players and the host need v1.0.6.** This release uses protocol 10 for the new orbital strike rules. Players running v1.0.5 use protocol 9 and cannot join. Finish your match, restart the host from the v1.0.6 folder and reload both clients. Create a new room and share a fresh invite.
 
 ## Co-op
 

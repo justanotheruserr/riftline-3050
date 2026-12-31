@@ -1,3 +1,10 @@
+# Riftline 3050 · 1.0.6
+December 31, 2026
+
+- A voice warning explains why a build, training or research order was blocked. Hover over a card or focus it with Tab to see exact credit and power shortfalls, missing prerequisites and queue limits. Adjust voice volume with Effects.
+- Orbital Strike gives all exposed enemy mobile units a 50% chance to escape together. Otherwise it destroys half of them at random, rounding up. Enemy buildings take damage either way. A single notice reports allied and visible enemy units that escaped.
+- Multiplayer uses protocol 10 to keep strike outcomes in sync. Update both players and restart the host with v1.0.6 before creating a new room. Players on v1.0.5 cannot join.
+
 # Riftline 3050 · 1.0.5
 December 31, 2026
 
