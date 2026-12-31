@@ -2,7 +2,7 @@
 
 All 20 mobile units gained 16.3% to 26.4% base HP. All 13 structures gained 21.0% to 31.0%. The command center rose from 2,900 to 3,800 HP, rocket defense from 570 to 745, and laser defense from 509 to 665. A basic fighter survives two launcher volleys and falls on the third.
 
-An orbital strike gives both teams six seconds to react. At impact, one roll covers all enemy mobile units whose footprints touch the 10-unit blast radius. There is a 50% chance they all escape. Otherwise the strike destroys half of them at random, rounding up. For five exposed units, either all five escape or three are destroyed. Shields and cover do not change these odds. Enemy buildings take 480 base damage either way, or 384 with Fortification. Friendly forces are unaffected.
+An orbital strike gives both teams six seconds to react. At impact, human defenders lose every mobile unit whose footprint intersects the 10-unit blast radius. This applies in solo, co-op and versus. Only AI defenders get a single 50% chance for all exposed mobile units to escape together. Otherwise the strike destroys half of them at random, rounding up. For example, a human defender loses all five exposed units while an AI defender loses either zero or three. Shields and cover do not change the outcome. Enemy buildings take 480 base damage, or 384 with Fortification. The attacking team is unaffected.
 
 The first orbital strike requires 20 powered seconds. Further strikes require 120 powered seconds each. The Citadel cooldown starts on purchase and lasts 90 seconds. A Rookie shield jeep has a 16-second interval between activations, shortened by promotions. A dreadnought begins regenerating 18 shield points per second after 12 seconds without damage, provided it is free of jamming.
 

@@ -156,8 +156,8 @@ window.createOrbit=function(T,scene,c,elevation=()=>0){
    halo(x,y,r*(.12+t*.65),'#177bff',t**5)
    halo(x,y,r*1.8,'#64edff',t**9,.036)
   }else{
-   const power=exp(-age*2.75),wave=1-exp(-age*3.5)
-   const radius=r*(.12+1.64*wave)
+   const power=exp(-age*2.75),wave=1-(1-sat(age/.58))**3
+   const radius=r*(.12+.88*wave)
    if(age<1.5){
     c.save();c.translate(x,y);c.scale(1,aspect)
     const g=c.createRadialGradient(0,0,0,0,0,radius)

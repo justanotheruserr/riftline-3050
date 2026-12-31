@@ -11,7 +11,7 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Both players and the host need v1.0.6.** This release uses protocol 10 for the new orbital strike rules. Players running v1.0.5 use protocol 9 and cannot join. Finish your match, restart the host from the v1.0.6 folder and reload both clients. Create a new room and share a fresh invite.
+**Both players and the host must use v1.0.7.** The new orbital strike rules require protocol 11. Players running v1.0.6 use protocol 10 and cannot join. Finish your match, restart the host from the v1.0.7 folder and reload both clients. Create a new room and share a fresh invite.
 
 ## Co-op
 
@@ -39,7 +39,7 @@ Select units and press **Shift + 1–9** or **Ctrl + 1–9** to save a group on 
 
 For **War assets**, choose the action and left-click either the battlefield or minimap. Right-click or press **Esc** to cancel.
 
-Both teams get six seconds of warning before an **Orbital strike**. Move completely outside the ring to guarantee escape. At impact, the remaining enemy mobile units have a 50% chance to escape together. Otherwise, half of them are destroyed at random, rounded up. If five are still inside, either all five escape or three are destroyed. Enemy buildings always take 480 base damage. A Citadel cannot block the strike. Friendly units and buildings are safe.
+Both teams get six seconds of warning before an **Orbital strike**. Move completely outside the ring. In versus, either player loses every mobile unit inside or touching an enemy strike ring at impact. In co-op, the same rule applies to both partners when the AI attacks. When you strike the AI, all exposed AI mobile units have a 50% chance to escape together. Otherwise the strike destroys half of them at random, rounding up. Enemy buildings take 480 base damage. A Citadel cannot block the strike. The attacking team's units and buildings are safe.
 
 The menu keeps the match running. If network contact drops briefly, leave the page open while it retries. After about 24 seconds without contact, the server marks the disconnected player as gone. Closing or refreshing the page abandons your seat. Multiplayer has no persistent saves or late joins.
 

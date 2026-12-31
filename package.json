@@ -1,7 +1,7 @@
 {
   "name": "riftline-3050",
   "productName": "Riftline 3050",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "description": "Riftline 3050 strategy game for Windows",
   "main": "desktop/main.cjs",

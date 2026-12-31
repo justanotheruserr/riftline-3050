@@ -1455,7 +1455,7 @@ async function boot(){
   const cooldown=Math.ceil(p.cooldowns.orbital)
   const lock=!uplink?'Build an orbital uplink':uplink.jammed?'Uplink jammed':p.power<0?'Restore grid power':cooldown?'Charging for '+cooldown+'s':''
   assetStatus('orbital',!uplink?'Needs uplink':uplink.jammed?'Jammed':p.power<0?'Low power':cooldown?cooldown+'s':'Ready',lock,
-   'After '+window.orbitalRules.warning+'s, there is a 50% chance all exposed enemy mobile units escape. Otherwise half are destroyed at random, rounded up. Enemy buildings take damage either way. Recharges in '+window.orbitalRules.cooldown+' powered seconds.')
+   'After '+window.orbitalRules.warning+'s, an enemy strike destroys every player-controlled mobile unit still touching the ring or inside it. Against AI defenders, there is a 50% chance all exposed mobile units escape. Otherwise half are destroyed at random, rounded up. Enemy buildings take damage. Recharges in '+window.orbitalRules.cooldown+' powered seconds.')
   const rules=window.citadelRules,cost=rules.cost.toLocaleString('en-US'),dome=p.citadel
   const charging=Math.ceil(p.cooldowns.citadel),reason=sim.canCitadel(0,0)
   let status=charging?charging+'s':reason?'Need '+cost:'Ready · '+cost
@@ -1672,14 +1672,11 @@ async function boot(){
   }
  }
  function processEvents(){
-  let alliedEscapes=0,enemyEscapes=0
+  let incomingStrike=null,enemyEscapes=0
   for(let i=volley.length-1;i>=0;i--)if(volley[i].at<=clock)fireFrame(volley.splice(i,1)[0])
   for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0,citadelHit} of sim.events.splice(0)){
    if(type==='evade'){
-    if(a.hp>0&&visible(a)){
-     if(a.team)enemyEscapes++
-     else alliedEscapes++
-    }
+    if(a.team&&a.hp>0&&visible(a))enemyEscapes++
     continue
    }
    pilot.event(type,a,b)
@@ -1735,6 +1732,7 @@ async function boot(){
     continue
    }
    if(type==='orbital'){
+    if(a.team&&b.result)incomingStrike=b.result
     spawnFx('orbital',b,3.85,'#c6f8ff',window.orbitalRules.radius)
     orbit.mark(b,8.9,102)
     orbit.flash(b,groundY(b)+6,0x72ddff,1380,35,1.18)
@@ -1776,12 +1774,15 @@ async function boot(){
     orbit.flash(b,elevation(b.x,b.z)+y+1.2,0xff9d3b,b.building?345:125,b.building?16:10,.74,delay)
    }
   }
-  if(alliedEscapes||enemyEscapes){
-   const groups=[]
-   if(alliedEscapes)groups.push(alliedEscapes+' allied unit'+(alliedEscapes===1?'':'s'))
-   if(enemyEscapes)groups.push(enemyEscapes+' visible enemy unit'+(enemyEscapes===1?'':'s'))
-   log(groups.join(' and ')+' evaded the orbital strike',false,null,null)
+  if(incomingStrike){
+   const {lost,buildings,buildingDamage}=incomingStrike
+   const report=['Enemy orbital strike']
+   if(lost)report.push(lost+' unit'+(lost===1?'':'s')+' lost')
+   if(buildings)report.push(buildings+' building'+(buildings===1?'':'s')+' lost '+Math.ceil(buildingDamage)+' HP')
+   if(!lost&&!buildings)report.push('No allied targets in the ring')
+   log(report.join(' · '),lost>0||buildingDamage>0,null,null)
   }
+  if(enemyEscapes)log(enemyEscapes+' visible enemy unit'+(enemyEscapes===1?'':'s')+' evaded the orbital strike',false,null,null)
  }
  function ring(p,r,color,fill=false,amount=1){
   c.beginPath();c.ellipse(p.x,p.y,r,r*shrink,0,-PI/2,tau*amount-PI/2)
@@ -1799,7 +1800,7 @@ async function boot(){
   message.textContent=incoming?'Incoming orbital strike':'Allied orbital strike'
   if(incoming){
    const action=document.createElement('span')
-   action.textContent='Move outside the ring'
+   action.textContent='Move clear! Your units inside will be destroyed.'
    message.append(action)
   }
   jump.textContent='Locate'

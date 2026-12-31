@@ -1,3 +1,11 @@
+# Riftline 3050 · 1.0.7
+December 31, 2026
+
+- Enemy Orbital Strikes now destroy every player-controlled mobile unit inside or touching the warning ring at impact. You have six seconds to move clear. This applies in solo, co-op and versus.
+- The bright impact wave stops at the warning ring. A single report shows allied units lost and building HP lost, or confirms that the ring was clear of allied targets.
+- AI defenders retain their 50% chance for all exposed mobile units to escape together. Otherwise the strike destroys half of them at random, rounding up.
+- Multiplayer now uses protocol 11. Update both players to v1.0.7 and restart the host before creating a new room. Players on v1.0.6 cannot join.
+
 # Riftline 3050 · 1.0.6
 December 31, 2026
 

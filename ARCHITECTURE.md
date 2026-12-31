@@ -98,17 +98,17 @@ The simulation converts delay into an absolute launch time. Plans contain 1 to 4
 
 `snapshot()` emits state version 3. Restoring older versions scales health to the revised maximum without changing the damage fraction. Active shield fields retain their timers and each ally's remaining allocation. Serialize it immediately for an independent copy because some fields reference live arrays. The state includes players, troops and queues, relay state in map order, rules, contact memory, timers, AI, objective progress, operations, history and results. Unit targets become IDs. Restore derives each rank from stored XP, defaults older units to zero XP, clears former airstrip reservations and resumes interrupted flight orders in the air. The outer envelope uses `relayVersion` 2 for new classic fields. A missing value preserves the previous layout. The timer tuple is next AI decision, wave, patrol, trained counter, wave index, unit serial and world revision.
 
-War asset timers use simulation seconds. `player.descent.arrives` preserves the absolute impact time across saves. After a six-second warning, one roll per orbital strike gives all living enemy mobile units still touching the ring a 50% chance to escape together. Otherwise the simulation selects half of them at random without replacement, rounding up. Each selected unit is destroyed. Each survivor in the ring emits an `evade` event. Both outcomes bypass Citadel, apply 480 base damage to enemy buildings and preserve the normal terrain effects. Friendly units and buildings are exempt.
+War asset timers use simulation seconds. `player.descent.arrives` preserves the absolute impact time across saves. After the six-second warning, the simulation checks which defending mobile units overlap the blast radius. Human defenders lose every exposed mobile unit, including both co-op armies and either side in versus. Only AI defenders receive a single 50% chance for all exposed mobile units to escape together. Otherwise the simulation destroys half of them at random without replacement, rounding up. Each surviving exposed AI unit emits an `evade` event. All strikes bypass Citadel, apply 480 base damage to enemy buildings and preserve the normal terrain effects. The attacking team's units and buildings are exempt.
 
-Each team initializes `player.orbitalState` from the shared map seed and team index. Saves and multiplayer checksums include this state. Older saves initialize it from the map on load. Both peers use the same sequence to resolve the impact and select casualties.
+Each team initializes `player.orbitalState` from the shared map seed and team index. Saves and multiplayer checksums include this state. Older saves initialize it from the map on load. Both co-op peers use the same sequence to resolve strikes against AI defenders and select casualties.
 
 `player.citadel` stores the center, HP, maximum HP and absolute arrival and expiry times. `unit.warp` stores the destination, arrival and end of recovery. `unit.warpReadyAt` records the next legal jump. Older saves start without an active dome or jumps, with the three tier V projects locked.
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 10
+## Multiplayer protocol 11
 
-Both clients and the host must run v1.0.6. Protocol 10 keeps orbital strike outcomes consistent across peers. The relay rejects v1.0.5 clients running protocol 9 before a match starts.
+Both players and the host must run v1.0.7. Protocol 11 keeps orbital strike outcomes consistent across peers. The relay rejects v1.0.6 clients running protocol 10.
 
 The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 

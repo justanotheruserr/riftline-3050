@@ -123,7 +123,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     [380,8,2,745,5,'Prioritizes aircraft. Weak against infantry.'],
     [345,7,2,665,5,'Rapid anti-infantry defense. Cannot target air.'],
     [395,8,3,750,5,'Surveys a radius of 84 and boosts attack range by 8%.'],
-    [1050,22,3.5,1100,13,'Charges every '+window.orbitalRules.cooldown+' powered seconds. Damages enemy buildings. Mobile enemies have a 50% chance to all escape. Otherwise half are destroyed, rounded up.'],
+    [1050,22,3.5,1100,13,'Charges every '+window.orbitalRules.cooldown+' powered seconds. Damages enemy buildings. Human opponents must move units clear or lose them, including in 1 vs 1. AI units have a 50% chance to all escape. Otherwise half are destroyed, rounded up.'],
     [760,15,7.8,1700,9,'Builds aircraft. Set a rally point to deploy them.'],
     [310,6,3,840,3,'Trains infantry, including engineers and medics.'],
     [510,10,4,1240,6,'Produces light tanks, jeeps and APCs.'],
@@ -1030,17 +1030,25 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     if(!target||sim.time+1e-8<target.arrives)return
     player.descent=null
     const source={team:player.team,code:'B7',x:target.x,z:target.z}
-    emit('orbital',source,target)
+    const result={lost:0,escaped:0,buildings:0,buildingDamage:0}
+    emit('orbital',source,{...target,result})
     world?.damage(target,3)
     const exposed=[]
     for(const unit of units){
       if(unit.hp<=0||unit.team===player.team||dist(unit,target)>window.orbitalRules.radius+unit.r)continue
-      if(unit.building)hurt(unit,480,source)
-      else exposed.push(unit)
+      if(unit.building){
+        const before=unit.hp
+        hurt(unit,480,source)
+        result.buildings++
+        result.buildingDamage+=before-unit.hp
+      }else exposed.push(unit)
     }
-    const hits=orbitalDraw(player)<.5?0:ceil(exposed.length/2)
+    const humanDefenders=pvp||player.team===1
+    const hits=humanDefenders?exposed.length:orbitalDraw(player)<.5?0:ceil(exposed.length/2)
+    result.lost=hits
+    result.escaped=exposed.length-hits
     for(let index=0;index<hits;index++){
-      const pick=index+Math.floor(orbitalDraw(player)*(exposed.length-index))
+      const pick=humanDefenders?index:index+Math.floor(orbitalDraw(player)*(exposed.length-index))
       const unit=exposed[pick]
       exposed[pick]=exposed[index]
       hurt(unit,unit.hp+unit.shield+1,source,1)
