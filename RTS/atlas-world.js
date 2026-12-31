@@ -160,7 +160,7 @@ window.makeAtlasWorld = function(T,theme,atlas){
     grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.generateMipmaps=true
     grain.minFilter=T.LinearMipmapLinearFilter;grain.magFilter=T.LinearFilter;grain.needsUpdate=true
     floorMat.addEventListener('dispose',()=>grain.dispose())
-    window.terrainSurfaces(T,theme,floorMat,mountain,grain,[],width,height,pixels,true,breeze,mask)
+    window.terrainSurfaces(T,theme,floorMat,mountain,grain,urban?[]:atlas.roads||[],width,height,pixels,true,breeze,mask)
   }
   function bedHeight(x,z){
     const edge=max(abs(x)-halfX,abs(z)-halfZ)
@@ -193,9 +193,9 @@ window.makeAtlasWorld = function(T,theme,atlas){
   const local=new T.Matrix4(),point=new T.Vector3(),orientation=new T.Quaternion(),spin=new T.Euler()
   const cube=new T.BoxGeometry(),boulder=new T.IcosahedronGeometry(1,0)
   const shapes=new Map()
-  function cylinder(taper,sides){
-    const tag=taper+'-'+sides
-    if(!shapes.has(tag))shapes.set(tag,new T.CylinderGeometry(taper,1,1,sides))
+  function cylinder(taper,sides,rings){
+    const tag=taper+'-'+sides+'-'+rings
+    if(!shapes.has(tag))shapes.set(tag,new T.CylinderGeometry(taper,1,1,sides,rings))
     return shapes.get(tag)
   }
   function template(name,model){
@@ -211,7 +211,7 @@ window.makeAtlasWorld = function(T,theme,atlas){
     }
     const box=(...args)=>part(cube,...args)
     const rock=(...args)=>part(boulder,...args)
-    const post=(tone,x,y,z,r,h,taper=1,sides=8,...angles)=>part(cylinder(taper,sides),tone,x,y,z,r,h,r,...angles)
+    const post=(tone,x,y,z,r,h,taper=1,sides=8,...angles)=>part(cylinder(taper,sides,name==='Escarpment'?3:1),tone,x,y,z,r,h,r,...angles)
     model(box,rock,post)
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(position,3))
@@ -219,123 +219,47 @@ window.makeAtlasWorld = function(T,theme,atlas){
     geometry.computeVertexNormals()
     templates.set(name,geometry)
   }
-  const branchSheet=document.createElement('canvas')
-  branchSheet.width=768;branchSheet.height=384
-  const fronds=branchSheet.getContext('2d')
-  function twig(x,y,u,v,size,tone){
-    fronds.strokeStyle=tone;fronds.lineWidth=size
-    fronds.beginPath();fronds.moveTo(x,y);fronds.lineTo(u,v);fronds.stroke()
-  }
   const crowns=['Fir','Alder','Fan palm']
-  for(const [idx,name] of crowns.entries()){
-    const evergreen=idx===0,palm=idx===2
-    const hues=evergreen?(polar?['#476265','#89a5b0','#b7ccd5','#e0ebee']:['#234333','#385d42','#4b7446','#618348']):
-      palm?['#365c39','#48723d','#5c8a43','#88a852']:['#385733','#567832','#688638','#8f9f4c']
-    fronds.save();fronds.translate(256*idx,0)
-    fronds.lineCap='round'
-    twig(128,380,128,12,6,palm?'#83834a':'#715138')
-    const stems=evergreen?39:palm?53:18
-    for(let j=0;j<stems;j++)for(const side of [-1,1]){
-      const t=(j+random())/stems,root=364-t*329
-      const reach=sin(.28+2.74*t)**.56*rand(.68,1)*(palm?115:91)
-      const drop=min(root-10,reach*rand(.23,palm?.53:.91))
-      const leaf=()=>hues[min(3,floor(t*1.5+random()*2.7))]
-      twig(128,root,128+side*reach,root-drop,palm?rand(4.1,7.1):3.3,leaf())
-      if(palm)continue
-      for(let n=0;n<(evergreen?19:10);n++){
-        const along=random(),x=128+side*reach*along,y=root-drop*along
-        if(evergreen){
-          twig(x,y,x+side*rand(-9,18),max(3,y-rand(5,21)),rand(2,5.8),leaf())
-        }else{
-          fronds.fillStyle=leaf()
-          fronds.beginPath()
-          fronds.ellipse(x,max(18,y+rand(-15,15)),rand(8,17),rand(10,19),rand(-1,1),0,turn)
-          fronds.fill()
+  const trees=window.treeCanopy(T,polar,breeze)
+  const foliage=trees.material
+  for(const [kind,name] of crowns.entries()){
+    templates.set(name,trees.model(kind))
+    templates.set('Distant '+name,trees.model(kind,0,true))
+  }
+  function riverReeds(){
+    const coords=[],colors=[],normals=[],indices=[]
+    for(let clump=0;clump<5;clump++){
+      const centerX=.31*cos(clump*2.4),centerZ=.27*sin(clump*2.4)
+      const size=.56+.25*cos(clump*3.57)
+      for(let spur=0;spur<12;spur++){
+        const phase=spur*2.4+clump,dx=cos(phase),dz=sin(phase)
+        const tip=size*(.65+.42*cos(spur*1.74)),reach=.13+.1*sin(phase*3.2)
+        const green=new T.Color(spur%5?0x7d8b45:0xb49957)
+        const start=coords.length/3
+        for(let ring=0;ring<=3;ring++){
+          const ratio=ring/3,offset=.048+reach*ratio*ratio
+          const light=.34+.79*ratio
+          for(const side of [-1,1]){
+            const width=(.016+.006*sin(phase))*(1.-ratio*.96)*side
+            coords.push(centerX+dx*offset+dz*width+.065*ratio,tip*ratio-.04,centerZ+dz*offset-dx*width)
+            colors.push(green.r*light,green.g*light,green.b*light)
+            normals.push(dx*.62,.78,dz*.62)
+          }
+          if(ring){
+            const left=start+ring*2
+            indices.push(left-2,left-1,left,left,left-1,left+1,left,left-1,left-2,left+1,left-1,left)
+          }
         }
       }
     }
-    fronds.restore()
-    template(name,(box,rock,post)=>{
-      post(palm?0x907351:0x6b5542,0,.395,0,palm?.038:.035,.91,palm?.56:.41,6,palm?-.11:.025)
-    })
-    const geometry=templates.get(name),position=[...geometry.attributes.position.array],color=[...geometry.attributes.color.array]
-    const uv=Array(position.length/3*2).fill(.006)
-    const count=evergreen?33:palm?16:26
-    for(let j=0;j<count;j++){
-      const t=j/count,angle=j*2.4+rand(-.18,.18),dx=cos(angle),dz=sin(angle)
-      const height=palm?.79+.045*t:evergreen?.32+.595*t:.41+.431*t
-      const length=rand(.77,1.16)*(palm?.58-.18*t:evergreen?.37-.275*t:.49-.23*t*t)
-      const arch=palm?.138:evergreen?.058:.092
-      const slope=rand(-.051,.051)+(palm?-.31+.57*t:evergreen?-.115+.151*t:.023+.11*t)
-      const breadth=rand(.85,1.11)*(palm?.112:evergreen?.159-.101*t:.219-.068*t)
-      const shade=rand(.74,1.09)*(.62+.65*t)
-      function vertex(d,s){
-        const side=s*breadth*(d===.5?1:.74)
-        position.push((palm?.043:-.012)+dx*d*length+dz*side,height+slope*d+4*arch*d*(1-d)-abs(side)*.51,dz*d*length-dx*side)
-        const light=shade*(.48+.73*d)
-        color.push(light,light,light)
-        uv.push((idx+.5+s*.49)/3,.01+.98*d)
-      }
-      for(const d of [0,.5])for(const s of [-1,0]){
-        vertex(d,s);vertex(d+.5,s);vertex(d+.5,s+1)
-        vertex(d,s);vertex(d+.5,s+1);vertex(d,s+1)
-      }
-    }
-    geometry.setAttribute('position',new T.Float32BufferAttribute(position,3))
-    geometry.setAttribute('color',new T.Float32BufferAttribute(color,3))
-    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    geometry.deleteAttribute('normal')
-    geometry.computeVertexNormals()
-    const normals=geometry.attributes.normal
-    for(let i=0;i<normals.count;i++){
-      if(uv[2*i]===.006)continue
-      const target=normal.set(position[i*3],palm?.34:.22,position[i*3+2]).normalize()
-      point.fromBufferAttribute(normals,i)
-      if(point.y<0)target.negate()
-      point.lerp(target,palm?.39:.73).normalize()
-      normals.setXYZ(i,point.x,point.y,point.z)
-    }
+    const model=new T.BufferGeometry()
+    model.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+    model.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    model.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+    model.setIndex(indices)
+    return model
   }
-  fronds.fillStyle='#ffffff';fronds.fillRect(0,376,12,8)
-  const spray=new T.CanvasTexture(branchSheet)
-  spray.colorSpace=T.SRGBColorSpace;spray.anisotropy=2
-  const foliage=new T.MeshStandardMaterial({map:spray,vertexColors:true,alphaTest:.26,side:T.DoubleSide,roughness:.92})
-  foliage.onBeforeCompile=shader=>{
-    shader.uniforms.windTime=breeze
-    shader.vertexShader='uniform float windTime; varying vec3 barkPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nbarkPoint=position; float gust=windTime*1.8+dot(instanceMatrix[3].xz,vec2(.25,-.08));'+
-      'transformed.x+=.018*position.y*position.y*(sin(gust)+.35*sin(gust*2.3+position.z*5.));')
-    shader.fragmentShader='varying vec3 barkPoint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      if(vMapUv.x<.009&&vMapUv.y<.009){
-        float cut=barkPoint.y*17.+barkPoint.z*4.+barkPoint.x*2.;
-        float scar=1.-smoothstep(.015,.17,abs(fract(cut)-.5));
-        float grain=sin(barkPoint.x*217.+barkPoint.z*132.+sin(cut*1.9));
-        float light=.47+.53*smoothstep(.01,.51,barkPoint.y);
-        diffuseColor=vec4(vec3(light*(.92+.15*grain-.34*scar)),1.);
-      }
-    `)
-  }
-  for(const name of crowns){
-    const pine=name==='Fir',palm=name==='Fan palm'
-    template('Distant '+name,(box,rock,post)=>{
-      const low=polar?0x4c6361:pine?0x244435:palm?0x315630:0x354e26
-      const high=polar?0xc0d2d4:pine?0x547740:palm?0x709947:0x739143
-      if(pine){
-        post(low,0,.42,0,.37,.55,.27,7)
-        post(high,0,.72,0,.26,.54,.026,7)
-      }else{
-        rock(low,0,.52,0,.385,.25,.37,.04,.15)
-        for(let i=0;i<3;i++){
-          const angle=i*2.4
-          rock(i===2?low:high,cos(angle)*.223,.71+.051*i,sin(angle)*.216,palm?.352:.316,palm?.127:.208,.233,.16,angle)
-        }
-      }
-    })
-  }
-  template('Rushes',(box,rock,post)=>{
-    for(let i=0;i<8;i++)box(i%3?0x7a8b44:0xb8a453,cos(i*2.4)*.23,.37,sin(i*2.4)*.23,.06,.6+i*.05,.045,.25*sin(i),i)
-  })
+  templates.set('Rushes',riverReeds())
   template('Saguaro',(box,rock,post)=>{
     post(0x6d863f,0,.43,0,.083,.96,.86,7)
     for(const side of [-1,1]){
@@ -348,10 +272,9 @@ window.makeAtlasWorld = function(T,theme,atlas){
     const cap=polar?0xd5e3e6:id==='caldera'?0x68605b:arid?0xc48f65:0x908971
     for(let i=0;i<6;i++){
       const t=i*2.4,r=i?.32:0,h=i?.35+.18*cos(i):.82,w=i?.21:.325,x=cos(t)*r,z=sin(t)*r
-      post(stone,x,h*.5-.28,z,w,h+.64,.76,7,.15*sin(i),t)
-      rock(cap,x+.026,h-.03,z,w*.97,.185,w*.83,.24*sin(i),t)
-      rock(stone,x-.074,h*.54,z+.04,w*.98,h*.57,w*.9,.19*cos(i),t)
-      rock(i%2?stone:cap,x*1.25,.02,z*1.21,w*.91,.116,w*.74,.27,t)
+      post(stone,x,h*.5-.28,z,w*1.06,h+.59,.68,7,.13*sin(i),t)
+      rock(cap,x+.018,h-.051,z,w*.9,.168,w*.83,.24*sin(i),t)
+      rock(i%2?stone:cap,x*1.26,.029,z*1.23,w*.89,.153,w*.74,.27,t)
     }
   })
   const wall=templates.get('Escarpment')
@@ -359,11 +282,27 @@ window.makeAtlasWorld = function(T,theme,atlas){
   for(let i=0;i<wallPositions.count;i++){
     const x=wallPositions.getX(i),y=wallPositions.getY(i),z=wallPositions.getZ(i)
     const fault=nois(x*5.4+y*2.9,z*5.4-y*3.2),split=nois(x*11+y*2,z*9)
-    wallPositions.setXYZ(i,x+.052*fault,y+.073*split-.06*abs(fault),z+.056*split)
-    const light=(.56+.54*clamp(y*2.7))*(1+.18*fault)
+    const cleft=max(0,1-4.7*abs(nois(5*x+1.1*y,5*z-.43*y)))
+    const inset=1-.13*cleft
+    wallPositions.setXYZ(i,x*inset+.052*fault,y+.073*split-.06*abs(fault)-.071*cleft,z*inset+.056*split)
+    const light=(.56+.54*clamp(y*2.7))*(1+.18*fault-.31*cleft)
     wallColors.setXYZ(i,wallColors.getX(i)*light,wallColors.getY(i)*light,wallColors.getZ(i)*light)
   }
   wall.computeVertexNormals()
+  // Blend the shared corners on one template. Keep the sharpest changes in slope.
+  const corners=new Map(),cornerNormals=[],faces=wall.attributes.normal
+  for(let i=0;i<wallPositions.count;i++){
+    point.fromBufferAttribute(wallPositions,i).multiplyScalar(10000).round()
+    const key=point.x+32768*(point.y+32768*point.z)
+    if(!corners.has(key))corners.set(key,new T.Vector3())
+    cornerNormals.push(corners.get(key).add(point.fromBufferAttribute(faces,i)))
+  }
+  for(const average of corners.values())average.normalize()
+  for(let i=0;i<faces.count;i++){
+    const average=cornerNormals[i]
+    point.fromBufferAttribute(faces,i).lerp(average,.77*clamp(point.dot(average))).normalize()
+    faces.setXYZ(i,point.x,point.y,point.z)
+  }
   template('Rubble',(box,rock)=>{
     for(let i=0;i<7;i++)rock(i%2?stone:0x978677,cos(i*2.4)*.36,.09,sin(i*2.4)*.31,.17,.11+.033*i,.19,.45,i)
     box(0xbbad92,-.17,.245,0,.58,.62,.16)
@@ -493,7 +432,7 @@ window.makeAtlasWorld = function(T,theme,atlas){
     if(!bins.has(bin(x,z)))bins.set(bin(x,z),[])
     bins.get(bin(x,z)).push(prop)
     entry.prop=prop
-    entry.visible=true;entry.angle=0;entry.scale=1
+    entry.visible=true;entry.scale=1
     props.set(prop,entry)
   }
   function nearby(x,z,r){
@@ -570,13 +509,18 @@ window.makeAtlasWorld = function(T,theme,atlas){
   function transform(item){
     const {x,y,z,width,height,rotation,index,batch}=item
     const factor=item.prop?(item.visible?item.scale:0):1
-    orientation.setFromEuler(spin.set(0,rotation,item.angle||0,'ZXY'))
+    orientation.setFromEuler(spin.set(0,rotation,0))
+    if(item.prop)orientation.premultiply(item.prop.group.quaternion)
     local.compose(base.set(x,y,z),orientation,size.set(width*factor,height*factor,width*factor))
     batch.setMatrixAt(index,local)
   }
   for(const {name,items} of sectors.values()){
     const mesh=new T.InstancedMesh(templates.get(name),name==='Escarpment'?mountain:solid,items.length)
-    if(crowns.includes(name)){treeBatches.push(mesh);mesh.material=foliage}
+    if(crowns.includes(name)){
+      treeBatches.push(mesh)
+      mesh.material=foliage
+      mesh.customDepthMaterial=trees.depth
+    }
     mesh.name=name;mesh.castShadow=mesh.receiveShadow=true
     if(items[0].prop)mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     for(const item of items){
@@ -632,8 +576,7 @@ window.makeAtlasWorld = function(T,theme,atlas){
     drawScars(sim?.environment?.scars||[])
     for(const item of changes){
       const pivot=item.prop.group
-      if(item.visible===pivot.visible&&item.angle===pivot.rotation.z&&item.scale===pivot.scale.x)continue
-      item.visible=pivot.visible;item.angle=pivot.rotation.z;item.scale=pivot.scale.x
+      item.visible=pivot.visible;item.scale=pivot.scale.x
       transform(item)
       item.batch.instanceMatrix.needsUpdate=true
     }
@@ -646,11 +589,12 @@ window.makeAtlasWorld = function(T,theme,atlas){
     context.fillStyle='#0817226e';context.fillRect(0,0,w,h)
     context.restore()
   }
-  const groundCover=raw&&window.makeGroundCover?.(T,{group,theme,terrainHeight:elevation,breeze,nois,mapSeed:spec.seed,
-    halfX,halfZ,width,height,pixels,relays,canvas,traffic:mask,atlas})
+  const groundCover=raw&&window.makeGroundCover?.(T,{group,theme,terrainHeight:elevation,breeze,nois,mapSeed:spec.seed,crowns:trees,
+    halfX,halfZ,width,height,pixels,relays,canvas,traffic:mask,atlas,detailStone:floorMat.userData.detailStone,
+    homes:[{x:-baseX,z:baseZ},{x:baseX,z:-baseZ}]})
   solid.addEventListener('dispose',()=>{
     for(const geometry of templates.values())geometry.dispose()
-    spray.dispose();foliage.dispose()
+    foliage.map.dispose();foliage.dispose()
   })
   let distant=false
   function vegetation(x,z,zoom,units,visible,elapsed){
@@ -658,11 +602,11 @@ window.makeAtlasWorld = function(T,theme,atlas){
       distant=zoom>140
       for(const mesh of treeBatches){
         mesh.geometry=templates.get(distant?'Distant '+mesh.name:mesh.name)
-        mesh.material=distant?solid:foliage
       }
     }
     groundCover?.(x,z,zoom,units,visible,elapsed)
   }
+  if(groundCover)Object.assign(vegetation,groundCover)
   return {atlas,group,obstacles,relays,groundColor,destructibles,drawTerrain,nearby,breeze,vegetation,
     elevation,hardstand:floorMat.userData.hardstand,updateWorld,dirtyProp}
 }

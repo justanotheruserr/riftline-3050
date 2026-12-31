@@ -11,7 +11,7 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Upgrading to 1.0.3** requires both players to use multiplayer protocol 8. Finish your match before updating. The host stops the old hosting service, starts it again from the updated release, and opens the newly hosted game. They create a new room and send a fresh invite. The friend opens that invite, chooses a faction and selects **Join**. An old room code or an already open game tab can point to the previous version.
+**Version 1.0.4** keeps multiplayer protocol 8 from 1.0.3. For both players to see the new terrain and cleared paths through forests, finish your match, update both clients and restart the host from the new release. Create a new room and share a fresh invite. If a browser tab still shows the previous version, reload it before joining.
 
 ## Co-op
 

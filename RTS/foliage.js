@@ -43,26 +43,30 @@ window.makeGroundCover=function(T,field){
   function roll(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
   function tussock(){
     const position=[],hue=[],normals=[]
-    for(let i=0;i<10;i++){
+    const indices=[]
+    for(let i=0;i<15;i++){
       const azimuth=i*2.4+roll()*.91,dx=cos(azimuth),dz=sin(azimuth)
-      const s=sqrt(roll()),width=.058+roll()*.067
-      const length=(.79+roll()*.47)*(1.33-.58*s)
-      const curl=(.14+.92*s*s)*(.67+roll()*.3)
-      const base=.32*s
-      const bright=.87+roll()*.4
-      const blade=new T.Color(roll()<.21?0xffd59b:0xffffff)
+      const s=sqrt(roll()),width=.028+roll()*.037
+      const length=(.67+roll()*.57)*(1.21-.49*s)
+      const curl=(.16+.73*s*s)*(.54+roll()*.54)
+      const base=.31*s
+      const bright=.85+roll()*.41
+      const blade=new T.Color(roll()<.13?0xf5d49b:i%3?0xf6ffed:0xd9efda)
+      const drift=.22*sin(i*4.783)
       function point(offset,y,w,lum){
-        position.push((base+offset)*dx+dz*w*width,y*length,(base+offset)*dz-dx*w*width)
+        const cross=w*width+drift*y*y
+        position.push((base+offset)*dx+dz*cross,y*length,(base+offset)*dz-dx*cross)
         hue.push(bright*lum*blade.r,bright*lum*blade.g,bright*lum*blade.b)
-        normals.push(dx*.38,.93,dz*.38)
+        normals.push(dx*.58,.81,dz*.58)
       }
-      const root=w=>point(0,-.13,w,.44)
-      const mid=w=>point(curl*.21,.56,w,1.04)
-      root(-1);mid(1);root(1)
-      root(-1);mid(-1);mid(1)
-      mid(-1);point(curl,1-.19*curl,0,1.48);mid(1)
+      const start=position.length/3
+      for(const sign of [-1,1])point(0,-.11,sign,.56)
+      for(const sign of [-1,1])point(curl*.23,.57,.54*sign,.97)
+      point(curl,1-.18*curl,0,1.12)
+      indices.push(start,start+2,start+1,start+2,start+3,start+1,start+2,start+4,start+3)
     }
     const mesh=new T.BufferGeometry()
+    mesh.setIndex(indices)
     mesh.setAttribute('position',new T.Float32BufferAttribute(position,3))
     mesh.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
     mesh.setAttribute('color',new T.Float32BufferAttribute(hue,3))
@@ -80,7 +84,7 @@ window.makeGroundCover=function(T,field){
       if(unit.building||unit.air||unit.hp<=0||!(visible?visible(unit):!unit.team))continue
       const u=unit.x-x+63.5,v=unit.z-z+63.5
       if(u<0||v<0||u>127||v>127)continue
-      const radius=(unit.r||.45)+2.6
+      const radius=(unit.r||.45)+.85
       for(let j=floor(v-radius);j<=v+radius;j++){
         for(let i=floor(u-radius);i<=u+radius;i++){
           if(i<0||j<0||i>127||j>127)continue
@@ -109,7 +113,7 @@ window.makeGroundCover=function(T,field){
         float reach=distance(center.xz,understoryView.xy);
         float amount=1.-smoothstep(${large?'43.,53.':distant?'19.,26.':'8.,12.'},reach);
         amount*=1.-smoothstep(${large?'90.,128.':distant?'48.,78.':'19.,32.'},understoryView.z);
-        ${large?`amount*=1.-.985*texture2D(coverOccupancy,.5+(center.xz-coverOrigin)/128.).r;`:''}
+        ${grass&&!large?`transformed.y*=1.-.48*texture2D(coverOccupancy,.5+(center.xz-coverOrigin)/128.).r;`:''}
         ${grass?`
           float gust=understoryTime*1.7-.29*center.x+.09*center.z;
           float bend=max(position.y,0.);
@@ -122,14 +126,14 @@ window.makeGroundCover=function(T,field){
       if(grass)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\nnormal*=faceDirection;')
         .replace('#include <opaque_fragment>',`
-          outgoingLight+=diffuseColor.rgb*.22+vec3(.016,.022,.011);
-          ${map?'outgoingLight/=max(.54,diffuseColor.a);':''}
+          outgoingLight+=diffuseColor.rgb*${map?'.26':'.19'};
+          ${map?'outgoingLight/=max(.55,diffuseColor.a);':''}
           #include <opaque_fragment>`)
       if(shadow){
         shader.vertexShader='varying vec2 patchUV;\n'+shader.vertexShader.replace('#include <uv_vertex>',
           '#include <uv_vertex>\npatchUV=uv-.5;')
         shader.fragmentShader='varying vec2 patchUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',
-          'diffuseColor.a='+(large?'.46':'.24')+'*(1.-smoothstep(.02,.5,length(patchUV)));')
+          'diffuseColor.a='+(large?'.38':'.13')+'*(1.-smoothstep(.02,.5,length(patchUV)));')
       }
     }
     material.customProgramCacheKey=()=>'ground-cover-'+grass+'-'+distant+'-'+shadow+'-'+large
@@ -163,26 +167,27 @@ window.makeGroundCover=function(T,field){
       brush.ellipse(x,z,len,span,angle,0,6.284)
       brush.fillStyle=color;brush.fill()
     }
-    for(let quadrant=0;quadrant<4;quadrant++){
+    for(let quadrant=0;quadrant<3;quadrant++){
       brush.save()
       brush.translate((quadrant%2)*256,floor(quadrant/2)*256)
       brush.beginPath();brush.rect(4,4,248,248);brush.clip()
       const fern=quadrant===1,flower=quadrant===2
-      for(let i=0;i<(fern?1:7);i++){
-        const x=fern?128:31+roll()*194
-        const z=fern?14:22+Math.abs(x-128)*.72+roll()*64
-        stem(128,256,x,z,fern?7:5,'#ada17c')
-        for(let step=0;step<(fern?12:8);step++){
-          const t=.13+(fern?.07:.12)*step
-          const len=fern?15+37*sin(t*3.15):8+roll()*11
+      for(let i=0;i<(fern?1:8);i++){
+        const x=fern?128:34+roll()*188
+        const z=fern?14:20+Math.abs(x-128)*.72+roll()*59
+        stem(128,256,x,z,fern?3:2.7,'#9a906e')
+        for(let step=0;step<(fern?14:7);step++){
+          const t=.12+(fern?.061:.136)*step
+          const len=fern?11+39*sin(t*3.15):8+roll()*13
           const alongX=128+(x-128)*t,alongZ=256+(z-256)*t
           for(const sign of [-1,1]){
-            const reach=fern?len*.92:6+roll()*16,angle=.28+roll()*.47
-            const bright=116+72*t+65*roll()
-            const tone='rgb('+bright+','+bright+','+(bright*.88)+')'
-            const a=alongX+sign*reach,b=alongZ-reach*sin(angle)
-            leaf(a,b,-angle*sign,len,fern?6:len*(dry?.28:.55),tone)
-            if(!fern)leaf(a+3,b-4,-angle*sign+.3,len*.67,len*.19,'#e3edc9')
+            const angle=.29+roll()*.59
+            const bright=151+46*t+58*roll()
+            const tone='rgb('+bright+','+(bright*1.025)+','+(bright*.89)+')'
+            const a=alongX+sign*len*cos(angle),b=alongZ-len*sin(angle)
+            const half=fern?3.9:len*(dry?.19:.41)
+            leaf(a,b,-angle*sign,len,half,tone)
+            stem(alongX,alongZ,a,b,1.3,'#eff9bd54')
           }
         }
         if(flower){
@@ -192,45 +197,43 @@ window.makeGroundCover=function(T,field){
       }
       brush.restore()
     }
-    brush.fillStyle='#fff';brush.fillRect(0,0,6,6)
     const texture=new T.CanvasTexture(sheet)
     texture.colorSpace=T.SRGBColorSpace
     return texture
   }
   function shrub(type){
     const vertices=[],normals=[],colors=[],uv=[],indices=[]
-    const tree=type===3,fern=type===1
-    function card(angle,radius,y,width,span,rise,light,wood=false){
+    const fern=type===1
+    function card(angle,radius,y,width,span,rise,light){
       const dx=cos(angle),dz=sin(angle)
       const start=vertices.length/3
-      const tilt=wood?.04:.46
-      for(const t of [0,1]){
+      const tilt=.54
+      const curl=span*(.11+.15*cos(7*angle))
+      const sweep=span*.17*sin(5*angle)
+      const rows=2
+      for(let row=0;row<=rows;row++){
+        const t=row/rows
         const along=radius+t*span
-        const shade=light*(t?1.67:.39)
+        const shade=light*(.49+.77*t)
         for(const sign of [-1,1]){
-          const side=sign*width*(wood?1-t*.76:1)
-          vertices.push(dx*along-dz*side,y+t*rise,dz*along+dx*side)
-          normals.push(dx*tilt-.25*dz*sign,.91,dz*tilt+.25*dx*sign)
-          if(wood){
-            colors.push(.5,.26,.21)
-            uv.push(.005,.995)
-          }else{
-            colors.push(shade,shade,shade)
-            uv.push((type%2)*.5+.25+.245*sign,.5-floor(type/2)*.5+.49*t)
-          }
+          const side=sign*width+sweep*t*t
+          const height=y+t*rise+4*curl*t*(1-t)+sign*width*sin(5*angle)*.44
+          vertices.push(dx*along-dz*side,height,dz*along+dx*side)
+          normals.push(dx*tilt-.25*dz*sign,.86,dz*tilt+.25*dx*sign)
+          colors.push(shade,shade,shade)
+          uv.push((type%2)*.5+.25+.245*sign,.5-floor(type/2)*.5+.49*t)
         }
+        const a=start+row*2
+        if(row<rows)indices.push(a,a+1,a+2,a+1,a+3,a+2)
       }
-      indices.push(start,start+1,start+2,start+1,start+3,start+2)
     }
-    if(tree)for(let i=0;i<3;i++)card(i*1.047,0,-.09,.049,0,1.02,1,true)
-    const count=tree?26:fern?11:16
+    const count=fern?11:16
     for(let i=0;i<count;i++){
       const t=i/count,angle=i*2.4+roll()*.6
-      const length=(.75+.49*roll())*(tree?.62+.43*sin(t*3.55):1-t*.52)
+      const length=(.75+.49*roll())*(1-t*.52)
       const width=length*(fern?.24:.35+.13*roll())
-      const rise=tree?.15+.23*roll():.24+t*.54+roll()*.36
-      const y=tree?.31+.58*t+roll()*.085:-.027
-      card(angle,.01,y,width,length*(1-t*.72),rise,(.7+.49*roll())*(.8+t*.38))
+      const rise=.24+t*.54+roll()*.36
+      card(angle,.01,-.027,width,length*(1-t*.72),rise,(.7+.49*roll())*(.8+t*.38))
     }
     const geometry=new T.BufferGeometry()
     geometry.setIndex(indices)
@@ -240,17 +243,25 @@ window.makeGroundCover=function(T,field){
   }
   function boulder(){
     const geometry=new T.IcosahedronGeometry(1,1)
-    const points=geometry.attributes.position,colors=[]
+    const points=geometry.attributes.position,colors=[],smooth=geometry.attributes.normal.clone()
     for(let i=0;i<points.count;i++){
       const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
-      const scale=1+.14*sin(13*x+11*z-5*y)+.075*cos(x*4+10*y)
-      points.setXYZ(i,x*scale+y*.15,min(.78,y*scale)+.17*x+.13*z,z*scale)
+      const cut=max(0,1-4.8*Math.abs(x+.42*z+.22*y-.18))
+      const scale=1+.09*sin(13*x+11*z-5*y)+.065*cos(x*4+10*y)-.15*cut
+      points.setXYZ(i,x*scale+y*.17,min(.78,y*scale)+.19*x+.12*z-.14*cut,z*scale)
       geometry.attributes.uv.setXY(i,.5+x*.33-y*.16,.5+z*.34+y*.15)
-      const light=(.44+.81*clamp(y+.15))*(.72+.27*scale)
+      const light=(.46+.73*clamp(y+.15))*(.72+.27*scale-.23*cut)
       colors.push(light,light,light)
     }
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geometry.computeVertexNormals()
+    const surface=new T.Vector3(),round=new T.Vector3()
+    for(let i=0;i<points.count;i++){
+      surface.fromBufferAttribute(geometry.attributes.normal,i)
+      round.fromBufferAttribute(smooth,i)
+      surface.lerp(round,.65*clamp(surface.dot(round))).normalize()
+      geometry.attributes.normal.setXYZ(i,surface.x,surface.y,surface.z)
+    }
     return geometry
   }
   function stoneSurface(){
@@ -287,24 +298,79 @@ window.makeGroundCover=function(T,field){
   const longContact=makeBatch(contactPlane,18600,true,false,true)
   const shortContact=makeBatch(contactPlane,13300,false,false,true)
   const sheet=leafSheets()
-  const plants=['Bramble','Bracken','Yarrow','Saplings'].map((name,index)=>{
-    const batch=makeBatch(shrub(index),index===3?500:3300,true,true,false,true,sheet)
+  const plants=['Bramble','Bracken','Yarrow'].map((name,index)=>{
+    const batch=makeBatch(shrub(index),3300,true,true,false,true,sheet)
     batch.name=name
     return batch
   })
+  const sapling=field.crowns.model(frost?0:1,4,false,true)
+  sapling.scale(1.85,1.24,1.85)
+  const young=makeBatch(sapling,500,true,true,false,true,field.crowns.material.map)
+  young.name='Saplings'
+  plants.push(young)
   const ledges=makeBatch(boulder(),1900,true,false,false,true,stoneSurface())
   ledges.name='Weathered stone'
+  field.detailStone?.(ledges.material)
   const shadePatch=makeBatch(contactPlane,12300,true,false,true,true)
   shadePatch.material.addEventListener('dispose',()=>occupancy.dispose())
   const broad=[...plants,ledges,shadePatch]
   const batches=[meadow,lawn,gravel,...broad]
-  const moss=new T.Color(dry?0x887044:frost?0x786f59:0x586532)
-  const straw=new T.Color(dry?0xc4a467:frost?0xb9ad99:0xb2a76a)
+  const moss=new T.Color(dry?0x907649:frost?0x857b60:0x627541)
+  const straw=new T.Color(dry?0xad905f:frost?0xb1a890:0xa0925d)
   const rock=new T.Color(dry?0x896345:frost?0x6a717c:0x655e51)
   const brightRock=new T.Color(dry?0xcdab7d:frost?0xe1edfa:0xaca18a)
   const matrix=new T.Matrix4(),tint=new T.Color(),scales=new T.Vector3()
+  // Plants stream in around the camera. Record the swept ground in half-metre
+  // cells, including off-screen paths, and index just the currently drawn stems.
+  const cols=Math.ceil(4*halfX)+1,rows=Math.ceil(4*halfZ)+1
+  const paths=new Uint32Array(Math.ceil(cols*rows/32))
+  const stems=new Map()
+  function hidePlant(batch,index,contact){
+    for(const [mesh,slot] of [[batch,index],[shadePatch,contact]]){
+      const offset=slot*16+13
+      mesh.instanceMatrix.array[offset]=-8192
+      mesh.instanceMatrix.addUpdateRange(offset,1)
+      mesh.instanceMatrix.needsUpdate=true
+    }
+  }
+  function registerStem(x,z,batch,index,contact){
+    const id=floor((z+halfZ)*2)*cols+floor((x+halfX)*2)
+    if(paths[id>>>5]&(1<<(id&31))){
+      hidePlant(batch,index,contact)
+      return
+    }
+    stems.set(id,{batch,index,contact,next:stems.get(id)})
+  }
+  function clearPath(fromX,fromZ,toX,toZ,radius){
+    const dx=toX-fromX,dz=toZ-fromZ,lengthSq=dx*dx+dz*dz
+    if(!(lengthSq>0&&radius>0))return
+    const reach=radius+Math.SQRT1_2*.5
+    const left=max(0,floor((min(fromX,toX)-reach+halfX)*2))
+    const right=min(cols-1,floor((max(fromX,toX)+reach+halfX)*2))
+    const top=max(0,floor((min(fromZ,toZ)-reach+halfZ)*2))
+    const bottom=min(rows-1,floor((max(fromZ,toZ)+reach+halfZ)*2))
+    for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
+      const id=row*cols+col,word=id>>>5,bit=1<<(id&31)
+      if(paths[word]&bit)continue
+      const x=col*.5+.25-halfX-fromX,z=row*.5+.25-halfZ-fromZ
+      const t=clamp((dx*x+dz*z)/lengthSq)
+      if((x-dx*t)**2+(z-dz*t)**2>reach*reach)continue
+      paths[word]|=bit
+      let stem=stems.get(id)
+      if(!stem)continue
+      stems.delete(id)
+      for(;stem;stem=stem.next)hidePlant(stem.batch,stem.index,stem.contact)
+    }
+  }
   function place(batch,x,z,w,h,d,hue,large=false){
     if(batch.count===batch.instanceMatrix.count)return
+    if(large&&field.homes){
+      for(const home of field.homes){
+        const margin=clamp((Math.hypot(x-home.x,z-home.z)-23)/10)
+        const size=(batch===young||batch===ledges)?.13+.87*margin:.49+.51*margin
+        w*=size;d*=size;h*=size*size
+      }
+    }
     const idx=batch.count++
     const y=terrainHeight(x,z)
     matrix.makeRotationY(roll()*6.283).scale(scales.set(w,h,d))
@@ -321,11 +387,13 @@ window.makeGroundCover=function(T,field){
       matrix.elements[9]=terrainHeight(centerX,centerZ+depth*.5)-terrainHeight(centerX,centerZ-depth*.5)
     }
     shade.setMatrixAt(shade.count++,matrix)
+    if(large&&batch!==ledges)registerStem(x,z,batch,idx,shade.count-1)
   }
   const foliage=(dry?[0x887a45,0x958957,0x706b3e,0xb8a560]:
     frost?[0x626d56,0x809081,0x808b7a,0xa69970]:
-    [0x4a783d,0x629447,0x79943b,0x38673d,0x829348,0x81a654,0xa19246,0xb98044,0x438251]).map(hex=>new T.Color(hex))
-  const blossom=new T.Color(0xcabe7e)
+    [0x657e53,0x6a8755,0x84935b,0x537854,0x849550,0x84985d,0x9a915e,0x9a8858,0x627d56]).map(hex=>new T.Color(hex))
+  const youngTips=new T.Color(0xf4ffe7)
+  const blossom=new T.Color(0x9c9955)
   const palette=()=>foliage[floor(roll()*foliage.length)]
   function grow(x,z,active,backdrop){
     const damp=.61*nois(x*.136,z*.136)+.39*nois(x*.38+18,z*.48)
@@ -364,6 +432,7 @@ window.makeGroundCover=function(T,field){
         const w=spread*(tree?1.23:.59+.36*roll())
         const h=tree?size*(1.73+roll()*.93):w*(species===1?.54:.7+roll()*.37)
         tint.copy(species===2?blossom:leafy).lerp(palette(),roll()*.46).multiplyScalar(.9+roll()*.46)
+        if(tree)tint.lerp(youngTips,.84)
         place(plants[species],u,v,w,h,w*(.71+roll()*.44),tint,true)
       }
     }
@@ -410,7 +479,7 @@ window.makeGroundCover=function(T,field){
         place(batch,u,v,size,size*(.28+.39*roll()),size*(.38+.48*roll()),tint)
       }else{
         const h=(near?.116:.258)*life*(.56+.83*roll())
-        tint.copy(moss).lerp(straw,clamp(shade+.26*roll()-.13)).multiplyScalar(.58+.78*roll())
+        tint.copy(moss).lerp(straw,clamp(shade+.26*roll()-.13)).multiplyScalar(.78+.53*roll())
         place(batch,u,v,h*spread,h,h*.81*spread,tint)
       }
     }
@@ -436,6 +505,7 @@ window.makeGroundCover=function(T,field){
     }
     if(stable)return
     oldX=tileX;oldZ=tileZ;foundationKey=key;detail=close;span=extent;mid=medium
+    stems.clear()
     const active=[...buildings,...relays].map(u=>({x:u.x,z:u.z,limit:((u.r||1.65)+(u.building?1.24:.26))**2}))
     longContact.count=shortContact.count=0
     for(const batch of batches)batch.count=0
@@ -451,9 +521,9 @@ window.makeGroundCover=function(T,field){
         const backdrop=lobby&&dist>(right?35:14)&&dist<113&&a-b>4?(right?1.6:2.08):0
         grow(4*i+(roll()-.5)*4,4*j+(roll()-.5)*4,nearby,backdrop)
       }
-      if(dist>64||!medium)continue
+      if(dist>60||!medium)continue
       for(let layer=0;layer<3;layer++){
-        if(layer===1&&(!close||dist>20))continue
+        if(layer===1&&(!close||dist>18))continue
         const batch=batches[layer],count=layer===0?23:layer===1?140:14
         const tileSeed=Math.imul(i,1597334677)^Math.imul(j,3812015801)^Math.imul(layer+1,2246822519)^mapSeed
         for(let k=0;k<count;k++){
@@ -473,6 +543,21 @@ window.makeGroundCover=function(T,field){
       refresh(batch.instanceMatrix,batch.count)
       if(batch.instanceColor)refresh(batch.instanceColor,batch.count)
     }
+  }
+  vegetation.clearPath=clearPath
+  vegetation.snapshotPaths=()=>{
+    const saved=[]
+    for(let i=0;i<paths.length;i++)if(paths[i])saved.push(i,paths[i])
+    return saved
+  }
+  vegetation.resetPaths=saved=>{
+    paths.fill(0)
+    if(Array.isArray(saved))for(let i=0;i+1<saved.length;i+=2){
+      const word=saved[i]
+      if(Number.isInteger(word)&&word>=0&&word<paths.length)paths[word]=saved[i+1]
+    }
+    stems.clear()
+    oldX=undefined
   }
   if(habitats)vegetation.shallows=(x,z)=>{
     const index=floor(x*pixels*.5+width*.25)+floor(z*pixels*.5+height*.25)*(width/2)

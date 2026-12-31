@@ -1,3 +1,12 @@
+# Riftline 3050 · 1.0.4
+December 31, 2026
+
+- All ground vehicles, including jeeps, topple trees in their direction of travel and clear saplings and shrubs. Infantry and aircraft leave trees standing.
+- Clearings persist offscreen and in solo saves. A fresh match restores the forest. Atlas forest tiles keep their terrain modifiers.
+- Forests have more varied crowns, textured bark, windblown branches, winter foliage and leaf litter. Roads have wheel ruts, rivers have ripples and gravel banks, and wind shapes the sand and snow.
+- All 13 buildings gained details such as roof equipment, lighting and signs. Units gained new materials, window reflections and infantry equipment in both the game and model gallery.
+- Multiplayer continues to use protocol 8.
+
 # Riftline 3050 · 1.0.3
 December 31, 2026
 

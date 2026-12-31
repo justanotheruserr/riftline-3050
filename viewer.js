@@ -36,7 +36,7 @@ async function start(){
   }
   urls[key]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
  }
- const [T,{GLTFLoader},{OrbitControls},{RoomEnvironment}]=await Promise.all(['three.module','GLTFLoader','OrbitControls','RoomEnvironment'].map(k=>import(urls[k])))
+ const [T,{GLTFLoader},{OrbitControls},{RoomEnvironment},{mergeGeometries}]=await Promise.all(['three.module','GLTFLoader','OrbitControls','RoomEnvironment','BufferGeometryUtils'].map(k=>import(urls[k])))
  const loader=new GLTFLoader(),scene=new T.Scene(),stage=el('stage'),cam=new T.OrthographicCamera(-1,1,1,-1,.01,180)
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
  stage.appendChild(renderer.domElement)
@@ -182,6 +182,8 @@ async function start(){
    const model=await loader.parseAsync(data,'')
    finish(model.scene,id)
    if(ticket!==request)return
+   if(id.startsWith('B'))window.detailStructures(T,model.scene,id,mergeGeometries)
+   else window.detailUnits(T,model.scene,id,mergeGeometries)
    motion(false);clearShots()
    if(ship){scene.remove(ship);ship.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}
    selected=entry;ship=model.scene;scene.add(ship);ship.updateMatrixWorld(true)

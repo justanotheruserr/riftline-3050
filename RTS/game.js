@@ -88,6 +88,7 @@ async function boot(){
   if(saved&&!mission)selectedAtlas=atlas
   bounds.atlas=atlas
   falling.clear()
+  splinters.visible=false
   if(atlas){
    const {halfX,halfZ,baseX,baseZ}=atlas
    Object.assign(bounds,{halfX,halfZ,baseX,baseZ,scale:atlas.spec.scale,seed:atlas.spec.seed,extraSites:atlas.relays.length===5})
@@ -326,8 +327,10 @@ async function boot(){
    articulate(obj,id.slice(3))
    finish(obj,id)
    gear.prepare(obj,id)
-   obj.traverse(n=>{if(n.isMesh)n.castShadow=n.receiveShadow=true})
    const box=new T.Box3().setFromObject(obj,true),size=box.getSize(vec())
+   if(id.startsWith('B'))window.detailStructures(T,obj,id,mergeGeometries)
+   else window.detailUnits(T,obj,id,mergeGeometries)
+   obj.traverse(n=>{if(n.isMesh)n.castShadow=n.receiveShadow=true})
    const ground=id.startsWith('B')||/^\w\w-0[1-6]/.test(id)
    return {obj,size,base:box.min.y,mid:box.getCenter(vec()),shadow:ground?contactShadow(T,obj,box):null}
   })()
@@ -382,7 +385,7 @@ async function boot(){
    }
    for(const tree of map.destructibles)if(tree.age!=null||!tree.group.visible){
     tree.age=null;tree.group.visible=true
-    tree.group.rotation.z=0;tree.group.scale.setScalar(1)
+    tree.group.quaternion.identity();tree.group.scale.setScalar(1)
     map.dirtyProp?.(tree)
    }
   }else{
@@ -1051,14 +1054,69 @@ async function boot(){
     if(u.hp<u.maxHp*.34&&u.progress===1&&u.r>.8&&random()<dt*5)spawnFx('smoke',u,1.7,'#34302c',1,u.alt+e.height*.66)
     if(u.progress<1&&random()<dt*7)spawnFx('dust',u,1,'#e2d6bd',u.r*.5)
    }
-   if(e.seen&&((u.moving&&!u.air&&u.r>=1.25)||(u.building&&u.progress<1)))fell(u,u.r)
+   if(e.seen&&u.building&&u.progress<1)fell(u,u.r)
+  }
+ }
+ // Online catch-up can advance several times between frames. Follow the
+ // authoritative match so foliage does not depend on camera or model loading.
+ function followVehicles(match){
+  const advance=match.step,starts=new WeakMap()
+  const viewer=online?.team??0
+  match.step=dt=>{
+   for(const unit of match.units){
+    if(unit.building||unit.air||unit.code[0]==='I'||unit.hp<=0||unit.warp)continue
+    let from=starts.get(unit)
+    if(!from){from={};starts.set(unit,from)}
+    from.x=unit.x;from.z=unit.z
+    from.driving=unit.moving||unit.direct||unit.path.length>0
+   }
+   advance(dt)
+   for(const unit of match.units){
+    const from=starts.get(unit)
+    if(!from||unit.warp||(!from.driving&&!unit.moving))continue
+    const dx=unit.x-from.x,dz=unit.z-from.z
+    const distance=hypot(dx,dz),def=match.defs[unit.code]
+    if(distance<.00001||distance>dt*def.speed*2.1+.25)continue
+    const ux=dx/distance,uz=dz/distance
+    const radius=unit.r*.76
+    const nose=max(0,def.span*.46-radius),rear=max(0,def.span*.35-radius)
+    const x=from.x-ux*rear,z=from.z-uz*rear,length=distance+nose+rear
+    map.vegetation?.clearPath?.(x,z,x+ux*length,z+uz*length,radius)
+    for(const item of map.nearby(x+ux*length*.5,z+uz*length*.5,radius+length*.5)){
+     if(item.age!=null||!item.group.visible)continue
+     if(unit.r<1.25&&/Boulder|Rubble/.test(item.group.name))continue
+     const px=item.x-x,pz=item.z-z,along=clamp(px*ux+pz*uz,0,length)
+     if((px-ux*along)**2+(pz-uz*along)**2>(radius+.34*item.r)**2)continue
+     topple(item,ux,uz,unit.team===viewer||match.visible(unit,viewer,false))
+    }
+   }
+  }
+ }
+ const splinters=new T.InstancedMesh(new T.CylinderGeometry(.48,1,1,5),new T.MeshStandardMaterial({roughness:.92}),192)
+ splinters.name='Broken branches';splinters.frustumCulled=false;splinters.visible=false
+ splinters.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ const chip=new T.Object3D(),chipColor=new T.Color()
+ scene.add(splinters)
+ function topple(tree,dx,dz,seen=true){
+  if(!seen){
+   tree.group.visible=false
+   map.dirtyProp?.(tree)
+   return
+  }
+  falling.add(tree)
+  tree.age=0;tree.axis=vec(dz,0,-dx)
+  tree.timber=/Fir|Alder|Pine|[Pp]alm/.test(tree.group.name)
+  const dust=climate==='snow'?'#f3fcff':climate==='desert'?'#eec293':'#998360'
+  spawnFx('dust',tree,.78,dust,min(.93,tree.r+.15))
+  if(tree.timber&&!reduced()){
+   const reach=tree.r*3.15
+   spawnFx('dust',{x:tree.x+dx*reach,z:tree.z+dz*reach},1.14,dust,min(1.45,tree.r*1.33),.13,null,.5)
   }
  }
  function fell(p,r){
   for(const tree of map.nearby(p.x,p.z,r))if(tree.group.visible&&tree.age==null){
-   falling.add(tree)
-   tree.age=0;tree.sign=p.x>tree.x?1:-1
-   spawnFx('dust',tree,.9,'#ba9a64',1.2)
+   const angle=Math.atan2(tree.z-p.z,tree.x-p.x)
+   topple(tree,cos(angle),sin(angle))
   }
  }
  function log(msg,bad=false,location,cue=bad?'cancel':'confirm'){
@@ -1654,12 +1712,36 @@ async function boot(){
   }
  }
  function particles(dt){
+  let count=0
   for(const tree of falling){
-   tree.age+=dt;tree.group.rotation.z=tree.sign*min(1,tree.age*2)**2*1.5
-   if(tree.age>.6)tree.group.scale.setScalar(max(0,1-(tree.age-.6)))
-   if(tree.age>=1.6){tree.group.visible=false;falling.delete(tree)}
+   tree.age+=dt
+   const t=min(1,tree.age/.54),impact=max(0,tree.age-.54)
+   const bend=1.52*t*(.3+.7*t)-.13*sin(min(PI,impact*15))
+   tree.group.quaternion.setFromAxisAngle(tree.axis,bend)
+   const remaining=clamp(1-(impact-.43)*.83,0,1)
+   if(remaining<1)tree.group.scale.setScalar(remaining)
+   if(remaining>0&&tree.timber&&!reduced()){
+    for(let i=0;i<7&&count<splinters.instanceMatrix.count;i++){
+     const phase=tree.x+tree.z*.76+i*2.4
+     const flight=min(1,tree.age/(.46+.035*i)),travel=flight*tree.r
+     const x=tree.x+(cos(phase)*1.58-tree.axis.z*.72)*travel
+     const z=tree.z+(sin(phase)*1.58+tree.axis.x*.72)*travel
+     const lift=(.42+flight*(1.9+.37*i))*(1-flight)
+     chip.position.set(x,elevation(x,z)+.027+lift,z)
+     chip.rotation.set(0,phase,PI*(1.5+2*flight))
+     const size=(.7+.35*tree.r)*remaining
+     chip.scale.set(.044*size,(.15+.044*i)*size,.025*size)
+     chip.updateMatrix()
+     splinters.setMatrixAt(count,chip.matrix)
+     splinters.setColorAt(count++,chipColor.setHex(i%3===0?0xb18353:i%3===1?0x523c28:0x686239))
+    }
+   }
+   if(!remaining){tree.group.visible=false;falling.delete(tree)}
    map.dirtyProp?.(tree)
   }
+  splinters.visible=count>0
+  splinters.count=count
+  if(count)splinters.instanceMatrix.needsUpdate=splinters.instanceColor.needsUpdate=true
   c.save()
   for(const f of fx){
    if(f.t<0){
@@ -2461,6 +2543,8 @@ async function boot(){
   terrain()
   const rules=saved?(saved.state.rules||{...ui.rules(theme,true),classic:true}):restartRules||ui.rules(theme,mission)
   sim=online?network.connect(map,online):createMatch(map,difficulty,mission,rules)
+  followVehicles(online?.base||sim)
+  map.vegetation?.resetPaths?.(saved?.paths)
   ui.reset()
   selectedGroup='';lastGroup='';lastTap=0
   $('liveObjective').hidden=!sim.mission
@@ -2509,6 +2593,7 @@ async function boot(){
   try{
    const felled=map.destructibles.flatMap((tree,i)=>tree.age!=null||!tree.group.visible?[i]:[])
    const data={scale:bounds.scale,seed:bounds.seed,state:sim.snapshot(),side:$('side').value,enemy:$('enemy').value,theme,difficulty,felled,camera:[focusX,focusZ,zoom]}
+   data.paths=map.vegetation?.snapshotPaths?.()
    if(bounds.atlas)data.atlas=bounds.atlas.spec
    else data.relayVersion=bounds.relayVersion
    data.groups=Object.fromEntries(Object.entries(groups).map(([k,group])=>[k,group.filter(u=>u.hp>0).map(u=>u.id)]))

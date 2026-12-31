@@ -17,7 +17,7 @@ The client is a set of ordered browser scripts. [Play.html](Play.html) loads the
 | Shared commands | [operations.js](RTS/operations.js) | Formation slots, stance updates, route validation and execution, blueprint previews and commits |
 | Transport | [net.js](RTS/net.js), [LAN.py](LAN.py) | Room setup, ordered commands, readiness, comparison checkpoints and local team mapping |
 | Analysis | [history.js](RTS/history.js), [review.js](RTS/review.js), review.css | Facility counters, spatial samples and events, postgame playback and charts |
-| Rendering | optics.js, surfaces.js, finish.js, foliage.js, construction.js, tracers.js, vapor.js, plumes.js, orbit.js, citadel.js, warp.js, vitals.js | Shading, effects, construction stages, health and progress overlays |
+| Rendering | optics.js, surfaces.js, finish.js, architecture-detail.js, unit-detail.js, foliage.js, construction.js, tracers.js, vapor.js, plumes.js, orbit.js, citadel.js, warp.js, vitals.js | Shading, model details, effects, construction stages, health and progress overlays |
 | Audio | audio.js, soundbank.js, foley.js | Browser audio graph, bundled score, ambience and effects |
 
 Play.html sets `window.FIELD` before loading game code. The scripts install factories, then `boot()` imports bundled Three.js r180 and GLTFLoader from module blobs. A local file launch uses embedded GLBs in vendor/offline.js. HTTP launches load individual GLBs. The [asset workflow](README.md#models-and-source) describes regeneration and credits.
@@ -90,7 +90,7 @@ The simulation converts delay into an absolute launch time. Plans contain 1 to 4
 
 | Browser key | Contents |
 |---|---|
-| `riftline.match.1` | Single solo envelope with side, enemy, theme, difficulty, scale, seed, classic relay layout version or Atlas recipe, camera, felled tree indices, group ID lists and `state` |
+| `riftline.match.1` | Single solo envelope with side, enemy, theme, difficulty, scale, seed, classic relay layout version or Atlas recipe, camera, felled tree indices, cleared undergrowth in optional `paths`, group ID lists and `state` |
 | `riftline.victories` | Completed campaign mission IDs |
 | `riftline.client.1` | Graphics, interface, motion, palette, sound and seven rebindable actions |
 | `riftline.rules.1` | Lobby preferences for new matches |
@@ -105,6 +105,8 @@ The UI validates the envelope, map and roster. Simulation restore validates the 
 ## Multiplayer protocol 8
 
 The relay rejects earlier clients before a match starts. Version 1.0.3 changes formation slots, automatic repairs, responses to incoming fire and ability timers. All clients and the relay must use the same protocol for the simulation to stay in sync.
+
+Version 1.0.4 keeps protocol 8. The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 
 The host serves the client and accepts JSON at `POST /lan`. The four actions are `create`, `join`, `sync` and `leave`. The relay keeps rooms in memory. Classic fields use the room code as their base 36 seed. For a generated region, the host supplies the normalized version 1 recipe in `rules.atlas`. The relay validates its region, theme, seed, scale, season and simulation parameters. It rejects sandbox maps, edits, custom economy settings and triggers. Only loading clients receive the recipe. Each browser generates its own terrain.
 

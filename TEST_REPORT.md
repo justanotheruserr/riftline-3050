@@ -1,3 +1,13 @@
+# Riftline 3050 · 1.0.4 test record
+
+Local checks on December 31, 2026
+
+- All 24 simulation scripts passed. The relay and hosted game checks, five Windows host checks and four desktop routing checks passed.
+- The Chrome forest check covered 12 vehicle crossings across Grassland, Canopy and a simulated US and Japan co-op match. It checked manual steering, movement orders, offscreen enemies, fall direction, debris, saving during a fall and restarting on the same terrain. Infantry, aircraft, stationary vehicles and teleports left the trees standing.
+- All 100 units and 13 buildings retained their model bounds. Construction clipping was checked on three buildings.
+- Sixteen WebGL views rendered on Grassland, Desert, Tundra and Canopy. The zoom check switched classic forests to simpler geometry at strategic scale and restored full detail on return.
+- Multiplayer checks used local and simulated connections. These checks do not measure performance on a physical GPU.
+
 # Riftline 3050 · 1.0.3 test record
 
 Local checks on December 31, 2026

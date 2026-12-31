@@ -18,6 +18,8 @@ Extract the whole folder and open **[Play.html](Play.html)** in a current deskto
 
 On **Grassland**, follow the blue streams on the minimap to find shallow crossings. All of these streams are passable. In Map Studio, deep rivers still require a bridge or ford. Zoom in to see which way the wind moves the trees, or enable **Reduce motion** to freeze the wind and hide the flocks.
 
+**Drive through a forest** with any ground vehicle, including a jeep, to knock down trees and clear shrubs. Infantry and aircraft leave the trees standing. Cleared paths persist in solo saves. On Atlas maps, forest tiles keep their movement, cover and sight modifiers. [Terrain details](RTS/Terrain.md)
+
 ## Unit gallery
 
 [Alien recognition guide](Screenshots/Alien-roster.jpg) · [Alien armor in play](Screenshots/Alien-close.jpg) · [Full formation](Screenshots/Alien-field.jpg)
