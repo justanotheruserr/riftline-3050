@@ -1,0 +1,52 @@
+{
+  "timestamp": "2026-12-31T06:29:08.776Z",
+  "node": "v24.22.3",
+  "cpu": "AMD Ryzen 9 5900HX with Radeon Graphics        ",
+  "scenario": "PVP on a 1120 x 756 flat field, five relays, 100 distant scenery blockers and 10 initial buildings. Inject N riflemen using the snapshot API. Two teams advance on opposite goals. One warmup and three measured orders per side, then six warmup steps and 30 measured 50ms steps. Command time per team. Process memory sampled at end of each run. No rendering, AI or networking.",
+  "results": [
+    {
+      "count": 100,
+      "moved": 58,
+      "fired": 116,
+      "remaining": 100,
+      "stepMedianMs": 0.812,
+      "stepP95Ms": 1.594,
+      "commandMedianMs": 0.183,
+      "heapMiB": 7.441,
+      "rssMiB": 46.883
+    },
+    {
+      "count": 500,
+      "moved": 390,
+      "fired": 226,
+      "remaining": 498,
+      "stepMedianMs": 6.072,
+      "stepP95Ms": 11.05,
+      "commandMedianMs": 0.69,
+      "heapMiB": 10.485,
+      "rssMiB": 57.691
+    },
+    {
+      "count": 1000,
+      "moved": 885,
+      "fired": 231,
+      "remaining": 999,
+      "stepMedianMs": 8.731,
+      "stepP95Ms": 24.84,
+      "commandMedianMs": 0.73,
+      "heapMiB": 13.864,
+      "rssMiB": 66.117
+    },
+    {
+      "count": 2000,
+      "moved": 1879,
+      "fired": 237,
+      "remaining": 1998,
+      "stepMedianMs": 15.883,
+      "stepP95Ms": 68.307,
+      "commandMedianMs": 1.594,
+      "heapMiB": 18.783,
+      "rssMiB": 85.445
+    }
+  ]
+}

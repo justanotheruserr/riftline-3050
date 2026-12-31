@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riftline 3050</title><link rel="stylesheet" href="RTS/game.css"><link rel="stylesheet" href="RTS/command-ui.css"><link rel="stylesheet" href="RTS/review.css"><link rel="stylesheet" href="RTS/atlas-ui.css"></head>
+<body>
+<link rel="stylesheet" href="RTS/net.css">
+<link rel="stylesheet" href="RTS/interface.css">
+<main id="field"><canvas id="world"></canvas><canvas id="fx"></canvas></main>
+<section id="lobby">
+<div class="intro">
+<h1><svg aria-hidden="true" viewBox="0 0 54 48"><path fill="currentColor" d="M0 11 11 0h43L43 11H0Zm4 5h34L27 27H17L3 42zM30 28 43 15l-1 28H31z"/></svg>RIFTLINE <span>3050</span></h1>
+<nav id="modes" aria-label="Game mode"><button id="solo" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5m8 0h5M12 3v5m0 8v5M5 12a7 7 0 1 0 14 0 7 7 0 0 0-14 0"/></svg>Skirmish</button><button id="campaign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3m0 1c5-4 8 4 15 0v10c-7 4-10-4-15 0"/></svg>Campaign</button><button id="multi" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8a4 4 0 1 0 8 0 4 4 0 0 0-8 0M2 20c0-8 14-8 14 0m0-16a4 4 0 0 1 0 8m2 3q4 1 4 5"/></svg>Multiplayer</button></nav>
+<section id="skirmish">
+<p id="winText">Capture relays for income. Destroy the enemy command center to win.</p>
+<div class="tag">BATTLEFIELD <span id="mapSize">1120 × 756 &nbsp;·&nbsp; 5 relays</span></div>
+<nav id="theater" aria-label="Battlefield">
+<button data-id="grass" class="active"><img src="RTS/regions/grass.jpg" alt="">Grassland</button>
+<button data-id="desert"><img src="RTS/regions/desert.jpg" alt="">Desert</button>
+<button data-id="snow"><img src="RTS/regions/snow.jpg" alt="">Tundra</button>
+</nav>
+<button id="openAtlas" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg><b id="atlasPick">Map Studio</b><span id="atlasSummary">12 maps &amp; editor</span> →</button>
+</section>
+<div class="tag" id="factionTitle">FACTIONS</div>
+<div class="duo rivals"><label>Your command<select id="side"></select></label><label>Opposing force<select id="enemy"></select></label></div>
+<div id="factionTrait"></div>
+<button id="rulesButton" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h10m5 0h3M8 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0m5 10a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0"/></svg>Match rules <span id="rulesSummary"></span></button>
+<section id="campaignInfo" hidden>
+<div class="tag" id="arc"></div>
+<nav id="chapters" aria-label="Campaign chapter"></nav>
+<h3 id="missionName"></h3>
+<div class="mapInfo">1120 × 756 &nbsp;·&nbsp; 3 relays</div>
+<p id="briefing"></p>
+<p id="goal"></p>
+<label id="campaignLink" hidden>Relay link · 35% toward capture<select id="campaignDirection" aria-label="Optional relay link from the previous act" title="The relay stays neutral until your troops finish capturing it."></select></label>
+</section>
+<div class="challenge"><div class="tag">DIFFICULTY</div>
+<nav id="levels" aria-label="Difficulty"><button data-id="easy">Easy</button><button data-id="normal" class="active">Normal</button><button data-id="hard">Hard</button></nav></div>
+<button class="primary" id="start" disabled>Preparing battlefield…</button>
+<button id="load" hidden>Resume saved match</button>
+<div id="saveNotice" role="status" hidden></div>
+<div class="duo support"><button id="guide" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-2 9 1q4-3 9-1v15q-5-2-9 1q-4-3-9-1ZM12 5v15"/></svg>Field manual</button>
+<button id="options" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.5 2.5L7 6l-2.5-.5L2 10l2 1.5v2L2 15l2.5 4 2.5-.5 2.5 1.2.5 2.3h4l.5-2.3 2.5-1.2 2.5.5 2.5-4-2-1.5v-2l2-1.5-2.5-4.5L17 6l-2.5-1.5L14 2zM9 12a3 3 0 1 0 6 0 3 3 0 0 0 -6 0"/></svg>Settings</button>
+<a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12l9-5m-9 5L3 7"/></svg>Model gallery ↗</a></div>
+</div>
+<div class="caption"><small id="terrainName"></small><b id="heroName"></b><span>MAIN BATTLE TANK</span></div>
+</section>
+<dialog id="atlasStudio" aria-labelledby="studioTitle">
+<div class="studioBar">
+ <h2 id="studioTitle"><i></i> Map Studio</h2>
+ <span id="studioSaveState" role="status"></span>
+ <button id="studioUndo" aria-keyshortcuts="Control+Z">Undo</button><button id="studioRedo" aria-keyshortcuts="Control+Y">Redo</button>
+ <button id="studioClose" aria-label="Close Map Studio" title="Return without selecting this draft">×</button>
+</div>
+<div class="studioGrid">
+ <section class="studioBrowse"><div class="tag">REGIONS <span>1 v 1</span></div>
+ <div id="studioGallery" role="group" aria-label="Available regions"></div></section>
+ <section class="studioCenter">
+  <div class="studioInfo"><div><h3 id="regionTitle"></h3><small id="regionMeta"></small></div>
+   <select id="studioLayer" aria-label="Map preview layer">
+    <option value="terrain">Terrain</option><option value="heights">Elevation</option><option value="access">Movement</option><option value="build">Foundations</option>
+   </select>
+  </div>
+  <p id="regionBrief"></p>
+  <div id="studioFrame">
+   <canvas id="studioPreview" width="960" height="648" tabindex="0" aria-label="Map preview. Use arrows to explore, Enter to apply a selected brush."></canvas>
+   <canvas id="studioInk" width="960" height="648" aria-hidden="true"></canvas>
+  </div>
+  <div id="studioLegend"></div><div id="studioReadout"></div>
+ </section>
+ <section class="studioTools">
+  <nav id="studioTabs" aria-label="Map tools"><button data-pane="world" class="active">World</button><button data-pane="paint">Brush</button><button data-pane="events">Events</button><button data-pane="files">Files</button></nav>
+  <div id="studioInspector">
+   <section data-page="world">
+    <div class="tag">GENERATOR</div>
+    <div class="duo"><label>World seed<input data-param="seed" id="seedValue" type="number" min="1" max="2147483647" step="1"></label><button id="rollAtlas">New seed</button></div>
+    <label>Map size<select data-param="scale" id="studioSize"><option value="4">Compact · 640 × 432</option><option value="7">Standard · 1120 × 756</option><option value="10">Continental · 1600 × 1080</option></select></label>
+    <div id="studioSliders"></div>
+    <div class="duo"><label>Neutral sites<select data-param="sites"><option value="3">3 relays</option><option value="5">5 relays</option></select></label>
+    <label id="studioSeason">Season<select data-param="season"><option value="native">Native</option><option value="wet">Wet</option><option value="winter">Winter</option></select></label></div>
+    <div class="tag">LIGHT &amp; WEATHER</div>
+    <label>Lighting<select data-param="day"><option value="day">Daylight</option><option value="dusk">Dusk</option><option value="cycle">Day and night</option></select></label>
+    <div class="duo"><label>Front strength<select data-param="intensity"><option value="0.5">Mild</option><option value="1">Normal</option><option value="1.5">Severe</option></select></label>
+     <label>Timing<select data-param="volatility"><option value="fixed">Fixed</option><option value="seeded">Seeded</option></select></label></div>
+    <label class="studioCheck"><input type="checkbox" id="studioWeather"> Weather fronts in Match rules</label>
+   </section>
+   <section data-page="paint" hidden>
+    <div class="tag">PAINT THE FIELD</div>
+    <label class="studioCheck"><input type="checkbox" id="studioMirror" checked> Mirror edits across the center</label>
+    <label class="studioCheck"><input type="checkbox" id="studioSnap" checked> Snap to grid</label>
+    <label class="slider">Radius <output id="brushSize"></output><input type="range" id="studioRadius" min="4" max="80" step="2" value="24"></label>
+    <div id="studioBrushes" role="group" aria-label="Terrain brush"></div>
+    <label>Relocate a site<select id="studioSite"></select></label>
+    <p id="brushHint"></p>
+    <button id="studioClear">Clear edits</button>
+   </section>
+   <section data-page="events" hidden>
+    <div class="tag">SOLO ECONOMY</div>
+    <div class="duo">
+     <label>Credits per team<select data-custom="funds"><option>1500</option><option selected>2500</option><option>4000</option></select></label>
+     <label title="Bonus credits available at the central exchange">Exchange reserve<select data-custom="reserve"><option>90</option><option selected>180</option><option>360</option></select></label>
+    </div>
+    <div class="duo">
+     <label>Rare deposits<select data-custom="deposits"><option>0</option><option>2</option><option>4</option></select></label>
+     <button id="studioEconomyReset">Reset economy</button>
+    </div>
+    <label class="studioCheck"><input type="checkbox" data-custom="damage" checked> Ground damage and wreck salvage</label>
+    <p>Scout deposits to reveal them. Move a ground unit within 5 units to claim 150 credits while uncontested.</p>
+    <div class="tag">SCENARIO TIMELINE</div>
+    <p>Each event runs once, at a time you choose. Add up to eight per skirmish.</p>
+    <label>Seconds after start<input id="eventTime" type="number" min="5" max="1800" step="1" value="60"></label>
+    <label>Action<select id="eventAction"><option value="message">Display message</option><option value="storm">Weather front · 25 s</option><option value="grant">Both teams receive 200 credits</option></select></label>
+    <label id="eventLabel">Message<input id="eventText" type="text" maxlength="90" placeholder="Secure the exchange"></label>
+    <button id="eventAdd">Add event</button>
+    <div id="eventList"></div>
+   </section>
+   <section data-page="files" hidden>
+    <div class="tag">ON THIS DEVICE</div>
+    <label>Map name<input id="studioName" maxlength="36" placeholder="Name this version"></label>
+    <div class="duo"><button id="studioSave">Save version</button><button id="studioRecover">Load draft</button></div>
+    <p>Edits autosave as a draft. Save a version to keep it when you try a different region.</p>
+    <div class="duo"><button id="studioImport">Import JSON</button><button id="studioExport">Export JSON</button></div>
+    <input type="file" id="studioFile" accept=".json,application/json" hidden>
+    <div class="tag">SAVED MAPS</div><div id="studioFiles"></div>
+   </section>
+  </div>
+ </section>
+</div>
+<div class="studioBar studioBottom">
+ <div id="studioValidation" role="status"></div>
+ <button id="studioTest" title="Start a skirmish with these settings">Playtest</button>
+ <button id="studioApply" class="primary">Use map →</button>
+</div>
+</dialog>
+<dialog id="rulesDialog" aria-labelledby="rulesTitle">
+<div class="tag">SKIRMISH &nbsp; / &nbsp; MULTIPLAYER</div>
+<h2 id="rulesTitle">Match rules</h2>
+<div id="matchTraits"></div>
+<label>Opponent strategy · Skirmish<select id="personality"></select></label>
+<p id="aiTrait"></p>
+<label>Victory<select id="victory"><option value="hq">Destroy enemy HQ</option><option value="control">Relay control or destroy HQ</option></select></label>
+<p id="victoryTip"></p>
+<label class="optionRow"><input id="weather" type="checkbox">Weather fronts</label>
+<p>Conditions change during the match. Watch the forecast for effects on visibility.</p>
+<label class="optionRow"><input id="logistics" type="checkbox">Supply links</label>
+<p id="supplyTip">Keep outposts connected to your supply network.</p>
+<p>In multiplayer the host sets shared rules. Campaigns use their own objectives.</p>
+<div class="duo"><button id="rulesCancel">Cancel</button><button class="primary" id="rulesApply">Apply rules</button></div>
+</dialog>
+<div id="hud" hidden>
+<header aria-label="Match resources"><strong><i></i> RIFTLINE</strong><span id="time" title="Elapsed time"></span><span id="money" title="Credits and income per second"></span><span id="energy" title="Available power"></span><span id="forces" title="Active and queued units"></span><button id="pause" title="Menu [Space]" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>Menu</button></header>
+<aside>
+<div id="sectorRow"><div class="tag" id="sector"></div><select id="mapLayer" aria-label="Tactical map layer" hidden></select></div><canvas id="mini" width="480" height="324" aria-label="Minimap" title="Click to move the camera. Right-click to send an order."></canvas>
+<div id="control"><span id="relayCount"></span><button id="mapToggle" aria-keyshortcuts="M" title="Toggle full map (M)">Map · M</button><span id="intel"></span></div>
+<section id="operations" hidden aria-label="Operations">
+<div id="opTabs"><button data-tool="orders">Orders</button><button data-tool="plans">Plans</button><button data-tool="layouts">Layouts</button><button data-tool="doctrine">Doctrine</button></div>
+<div id="toolBody"></div>
+<div class="duo"><button id="closeOps">Return to production</button><button id="toolMore" hidden>More ↓</button></div>
+</section>
+<nav id="tabs" aria-label="Command panel"><button data-id="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13Zm5 0v-9h8v9M8 16h8"/></svg>Build</button><button data-id="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-6 9 6M3 18l9-6 9 6"/></svg>Units</button><button data-id="tech"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v7L4 20q-1 1 1 1h14q2 0 1-1l-6-10V3M7 15h10"/></svg>Research</button></nav>
+<nav id="producers" aria-label="Filter by production building" hidden></nav>
+<div id="catalog" role="group" aria-label="Available orders"></div><div id="tip"></div>
+<button id="strike" hidden>Orbital strike</button>
+</aside>
+<div id="liveObjective" hidden><b id="liveTitle"></b><span id="progress"></span></div>
+<div id="fieldStatus" hidden></div>
+<div id="mapKey" hidden></div><div id="groundIntel" hidden></div>
+<div id="log" role="log"></div><div id="mode" role="status" hidden></div>
+<footer><img id="selectedModel" alt="" hidden><div id="selection"></div><div id="actions">
+<button id="army" title="Select all mobile units" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3H3Zm12 0h6V3h-6ZM3 21h6v-6H3Zm12 0h6v-6h-6Z"/></svg>Army <small>F</small></button>
+<button id="attack" title="Advance and engage along the way" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m8-14 7 7-7 7"/></svg>Advance <small>Q</small></button>
+<button id="halt" title="Stop and hold position" aria-keyshortcuts="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>Stop <small>X</small></button>
+<button id="home" title="Center camera on your base" aria-keyshortcuts="H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 10-9 10 9M5 10v11h5v-7h4v7h5V10"/></svg>Base <small>H</small></button>
+<button id="ops" aria-expanded="false" aria-controls="operations" aria-keyshortcuts="O" title="Formations, plans, layouts and doctrine"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="6" r="3"/><path d="M9 17h7a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7"/></svg>Orders <small>O</small></button>
+</div></footer>
+</div>
+<dialog id="panel" aria-labelledby="heading">
+<div class="tag">RIFTLINE &nbsp; / &nbsp; 3050</div>
+<h2 id="heading">Field manual</h2>
+<div id="panelTabs" class="duo"><button id="overviewTab" hidden>Overview</button><button id="manualTab" class="active">Field manual</button><button id="optionsTab">Settings &amp; hotkeys</button></div>
+<section id="overview" hidden>
+<div class="tag" id="frontName"></div>
+<p id="frontGoal"></p>
+<dl>
+<div><dt>Relays</dt><dd id="frontRelays"></dd></div>
+<div><dt>Units</dt><dd id="frontUnits"></dd></div>
+<div><dt>Promotions</dt><dd id="frontRanks"></dd></div>
+<div><dt>Upgrades</dt><dd id="frontTech"></dd></div>
+</dl>
+</section>
+<div id="manual">
+<section>
+<h3>Controls</h3>
+<div class="row"><b>Left click / drag</b> Select one or many</div>
+<div class="row"><b>Shift / double click</b> Toggle / select same type</div>
+<div class="row"><b>Right click</b> Move, attack or repair</div>
+<div class="row"><b data-combo="attack"></b> Advance, then click a destination</div>
+<div class="row"><b data-combo="halt"></b> Stop and hold position</div>
+<div class="row"><b data-combo="army home"></b> Select army / center base</div>
+<div class="row"><b data-combo="ops mapToggle"></b> Operations / full map</div>
+<div class="row"><b>Shift + right click</b> Add a waypoint</div>
+<div class="row"><b>WASD / wheel</b> Pan / zoom at cursor</div>
+<div class="row"><b>Ctrl + 1–9 / 1–9</b> Save / recall group</div>
+<div class="row"><b>Space / Esc</b> Pause / cancel</div>
+<p>Click the minimap to jump, or right-click a relay diamond to send troops to its center. Middle drag pans the camera. Press a control group key twice to center it.</p>
+<p>To set a rally point, select a production building and right-click the ground. Right-click a queued card to cancel it and recover unspent credits.</p>
+</section>
+<section>
+<h3>Battlefield</h3>
+<p><b>Map Studio.</b> Pick a region, change its seed or paint terrain before a skirmish. In the match, choose a layer above the minimap and hover over the field to inspect it.</p>
+<p>In skirmish, destroy the enemy command center and defend yours. Campaigns have individual objectives.</p>
+<p><b>Income.</b> Send ground units or aircraft to a relay and hold it until the ring fills. Contested relays stop paying. Base rates are 7 credits per second per relay and 6 per depot.</p>
+<p><b>Promotions.</b> Earn XP in battle to reach Veteran at 100, Elite at 250 and Ace at 500. Each rank improves damage, support and survivability. Select a unit to track its progress.</p>
+<p><b>Orders.</b> Auto grid places units by role. A group moves at the pace of its slowest member. Right-click to move and return fire, even while retreating. Passive holds fire unless you give a target. Advance pauses the group to fight. Plans can coordinate several routes. Direct orders override a plan.</p>
+<p><b>Intel.</b> Radar reveals a local area. Dashed amber marks show the last reported position of a lost contact for up to 12 seconds.</p>
+<p><b>Doctrine.</b> Open Orders to choose a lasting specialization for your force. Each stage locks in one choice.</p>
+<p><b>Defense.</b> Rocket towers cover 38 units and laser towers cover 36. Radar and optics extend their reach. Keep enough power available for both.</p>
+<p><b>Research.</b> Build a lab to unlock four tiers of upgrades. Follow each column from top to bottom. Hover over a project for its benefits and prerequisites.</p>
+<p><b>Aircraft.</b> Airstrips produce aircraft. Once deployed, aircraft stay airborne, even if the airstrip is lost. They can hold relays and fight without returning to base.</p>
+</section>
+</div>
+<div id="stats"></div>
+<div id="settings" hidden>
+<label>Graphics<select id="graphics"><option value="fast">Performance</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select></label>
+<label>Interface size<select id="interfaceSize"><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option></select></label>
+<label>Reduce motion<input type="checkbox" id="motion"></label>
+<label>Colorblind palette<input type="checkbox" id="palette"></label>
+<label>Score<input type="range" id="score" value="34"></label>
+<label>Environment<input type="range" id="ambience" value="52"></label>
+<label>Effects<input type="range" id="effects" value="80"></label>
+<label>Mute all<input type="checkbox" id="mute"></label>
+<div id="bindings"></div>
+<div id="keysNotice" role="status">Choose a key, then press a letter. Esc cancels.</div>
+<button id="resetKeys">Default hotkeys</button>
+</div>
+<button class="primary" id="resume">Close</button>
+<button class="primary" id="nextMission" hidden>Next mission</button>
+<button id="save">Save match on this device</button>
+<div class="duo" id="reset"><button id="restart">Restart match</button><button id="quit">New skirmish</button></div>
+</dialog>
+<script>
+for(const group of document.querySelectorAll('nav')){
+ const syncSelection=()=>{
+  for(const button of group.querySelectorAll('button:not(#multi)')){
+   button.setAttribute('aria-pressed',String(button.classList.contains('active')))
+  }
+ }
+ syncSelection()
+ new MutationObserver(syncSelection).observe(group,{childList:true,attributes:true,attributeFilter:['class'],subtree:true})
+}
+</script>
+<script>window.FIELD={scale:7,halfX:560,halfZ:378,baseX:406,baseZ:147,extraSites:true}</script>
+<script src="roster.js"></script><script src="RTS/catalog.js"></script>
+<script src="vendor/three-r180.js"></script>
+<script>if(location.protocol==='file:')document.write('<script src="vendor/offline.js"><\/script>')</script>
+<script src="RTS/soundbank.js"></script><script src="RTS/audio.js"></script>
+<script src="RTS/atmosphere.js"></script>
+<script src="RTS/foliage.js"></script>
+<script src="RTS/daylight.js"></script>
+<script src="RTS/scans.js"></script><script src="RTS/surfaces.js"></script>
+<script src="RTS/atlas.js"></script><script src="RTS/atlas-world.js"></script><script src="RTS/atlas-ui.js"></script>
+<script src="RTS/relay-art.js"></script>
+<script src="RTS/maps.js"></script><script src="RTS/routes.js"></script><script src="RTS/strategy.js"></script><script src="RTS/operations.js"></script>
+<script src="RTS/history.js"></script><script src="RTS/world-sim.js"></script><script src="RTS/sim.js"></script>
+<script src="RTS/net.js"></script>
+<script src="RTS/campaign.js"></script><script src="RTS/campaign-links.js"></script><script src="RTS/finish.js"></script>
+<script src="RTS/construction.js"></script><script src="RTS/tracers.js"></script><script src="RTS/vapor.js"></script>
+<script src="RTS/plumes.js"></script><script src="RTS/orbit.js"></script><script src="RTS/optics.js"></script>
+<script src="RTS/running-gear.js"></script><script src="RTS/vitals.js"></script><script src="RTS/command-ui.js"></script><script src="RTS/review.js"></script><script src="RTS/game.js"></script></body></html>

@@ -1,0 +1,86 @@
+#hud :is(header,aside,footer){zoom:var(--interface,1)}
+#hud header,#hud footer{max-width:calc((100vw - var(--gutter)*2)/var(--interface,1) - var(--rail))}
+aside:has(#operations:not([hidden])) :is(#tabs,#catalog,#tip){display:none}
+#operations{min-height:0;display:flex;flex:1;flex-direction:column;gap:7px}
+#operations :is(button,select,input){font-size:13px;line-height:1.25;padding:8px 5px}
+#operations :is(button:disabled){cursor:default;color:var(--dim)}
+#operations label{font-size:12px;display:block}
+#operations input{margin-top:5px;font:600 13px 'Segoe UI',sans-serif;line-height:1.25;width:100%;border:1px solid var(--edge);background:var(--back);border-radius:4px}
+#operations :is(select,input):focus-visible{outline-color:var(--lime)}
+#toolBody{overflow:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#446370 transparent;overscroll-behavior:contain;padding-right:3px}
+#toolBody>*+*,.opEntry>*+*{margin-top:7px}
+#toolBody h4{margin:12px 0 6px;color:var(--cyan);text-transform:uppercase;font:600 12px var(--mono);letter-spacing:.5px}
+#toolBody h4:first-child{margin-top:4px}
+#toolBody p{margin:5px 0 8px;font-size:13px;line-height:1.36;color:#bacdd2}
+#toolBody .duo{gap:4px}
+#toolBody .opAction,#closeOps{color:var(--lime);border-color:#6f8e5b;background-color:#20392b;width:100%}
+#toolBody .opAction:hover,#closeOps:hover{background:#345338}
+#closeOps{padding:7px;flex:1}
+#operations #toolMore{flex:0 0 65px;color:var(--cyan);font-size:12px}
+#operations[data-tab="plans"] :is(button,select,input){padding-block:5px;font-size:12px}
+#operations[data-tab="plans"] #toolBody>*+*{margin-top:5px}
+@media(max-height:820px){
+ aside:has(#operations:not([hidden])) #mini{width:min(100%,30vh)}
+ #operations[data-tab="plans"] select,#operations[data-tab="plans"] input{margin-top:3px}
+}
+#toolBody .chips{display:flex;gap:4px;flex-wrap:wrap}
+#toolBody .chips button{padding:5px;font:12px var(--mono)}
+#toolBody .opEntry{border-left:2px solid var(--cyan);background:#19313b96;padding:7px 6px;margin:8px 0}
+#toolBody .opEntry b{font:600 12px var(--mono)}
+#toolBody .opEntry>button{width:100%}
+#toolBody [data-doctrine]{display:block;width:100%;text-align:left;padding:9px 10px;line-height:1.32}
+#toolBody [data-doctrine] span{display:block;font-weight:400;font-size:13px;color:var(--dim);margin-top:3px}
+#toolBody :is([data-doctrine] strong,.opPrereq){font-size:12px;color:var(--lime);margin-top:5px;display:block}
+#layoutName{margin-bottom:6px}
+#toolBody .duo>button[title]{flex:2;overflow-wrap:anywhere}
+#opTabs{display:flex;gap:2px}
+#operations #opTabs button{padding:8px 1px;flex:1;font-size:12px;border-inline:0;border-top:0;border-radius:0;border-bottom-width:2px}
+#operations #opTabs button:last-child{flex:1.15}
+#operations #opTabs button.active{border-bottom-color:var(--lime)}
+#ops{color:var(--lime)}
+#fieldStatus{position:absolute;right:calc(var(--rail)*var(--interface,1) + var(--gutter));bottom:calc(77px*var(--interface,1));pointer-events:auto;padding:6px 10px;background:var(--surface);font:12px var(--mono);color:var(--cyan);border:1px solid var(--edge);border-radius:4px;max-width:calc(100vw - var(--rail)*var(--interface,1) - 30px)}
+#fieldStatus.warn,#saveNotice{color:#ffc581}
+#mode{bottom:calc(118px*var(--interface,1))}
+#hud #log{max-width:min(425px,calc(100% - var(--rail) - 30px))}
+#log div{font-weight:500}
+#factionTrait{color:var(--dim);font-size:13px;margin-top:6px}
+#rulesButton{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px}
+#rulesSummary{font:12px var(--mono);color:var(--cyan);min-width:0;max-width:72%;text-align:right}
+#panelTabs{margin-bottom:10px}
+#panelTabs button{padding:7px}
+#rulesDialog .primary{margin:0;padding:9px;font-size:14px}
+#rulesDialog .tag{margin-top:0}
+#rulesDialog label{font-weight:600;color:#f2fbff}
+#rulesDialog .optionRow{display:flex;align-items:center;gap:6px}
+#rulesDialog input{margin:0}
+#rulesDialog p{font-size:13px;margin:5px 0 11px;line-height:1.36}
+#rulesDialog #matchTraits{padding:8px 10px;border-left:2px solid var(--cyan);background:#18323b;margin-bottom:12px}
+#matchTraits b{color:var(--cyan)}
+#rulesDialog #matchTraits p:last-child{margin-bottom:0}
+#panel:has(#settings:not([hidden])){width:min(660px,95vw)}
+#settings select{padding:6px;margin:0;width:58%;font-size:13px}
+#bindings{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:9px 0}
+#bindings button{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:12px;padding:7px}
+#bindings kbd{font:600 13px var(--mono);color:var(--lime);border:1px solid var(--edge);border-radius:3px;padding:3px 6px;background:var(--back)}
+#keysNotice{color:var(--dim);font-size:13px;align-self:center}
+#resetKeys{font-size:13px;padding:8px}
+#manual{max-height:calc(94vh - 256px);overflow:auto;scrollbar-width:thin;padding-right:5px}
+#saveNotice{margin-bottom:8px;font-size:13px}
+#log button{display:inline-block;padding:3px;margin-left:5px;font-size:12px}
+@media(max-height:810px){
+ .intro{padding:9px 0}.intro h1{font-size:50px}
+ .intro button:not(#theater button),.intro select,.support a{padding-block:7px}
+ .intro>.tag,.intro #skirmish .tag{margin:10px 0 5px}
+ .intro p{margin:6px 0 10px;font-size:14px}
+ #modes{margin:8px 0}
+ .intro .primary{margin:10px 0 7px}
+ #rulesSummary{font-size:11px}
+ #factionTrait{font-size:12px}
+}
+@media(max-height:700px){#panel #manual{max-height:42vh}}
+@media(max-width:1330px){#actions button{padding-inline:7px;gap:4px}#actions{gap:5px}}
+@media(max-width:1200px){#actions svg{display:none}#selection{width:157px}}
+@media(max-width:1100px){#actions small{display:none}#hud footer{gap:6px}#selection{width:141px}}
+@media(max-width:1010px){#operations #opTabs button{font-size:11px}#toolBody .duo{flex-wrap:wrap}#toolBody .duo label{min-width:85px}}
+@media(max-width:880px){#fieldStatus{bottom:105px}#mode{bottom:140px}#bindings{grid-template-columns:repeat(2,1fr)}#hud footer{width:fit-content}#selection{width:100%}}
+@media(max-width:760px){#actions{flex-wrap:wrap}#opTabs{display:grid;grid-template-columns:1fr 1fr}}

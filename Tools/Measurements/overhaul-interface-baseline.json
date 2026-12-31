@@ -1,0 +1,47 @@
+{
+  "chrome": "158.0.8127.110",
+  "os": "10.0.26300",
+  "cpu": "AMD Ryzen 9 5900HX with Radeon Graphics        ",
+  "logicalCPU": 16,
+  "hostGiB": 31,
+  "errors": [],
+  "startup": {
+    "enabledMs": 14544.100000023842,
+    "seed": 3050,
+    "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "width": 1280,
+    "height": 720
+  },
+  "matchStartMs": 6801,
+  "base": {
+    "n": 45,
+    "meanMs": 25.11777777671814,
+    "p50Ms": 26.19999998807907,
+    "p95Ms": 34,
+    "fps": 39.81243917711971,
+    "heapMiB": 1479.9515027999878,
+    "geometry": 323,
+    "textures": 102
+  },
+  "order": {
+    "units": 7,
+    "ordered": 7,
+    "synchronousMs": 1.800000011920929,
+    "nextAnimationMs": 23.69999998807907
+  },
+  "overview": {
+    "n": 30,
+    "meanMs": 44.980000001192096,
+    "p50Ms": 43.799999952316284,
+    "p95Ms": 57.5,
+    "fps": 22.232103156369437,
+    "heapMiB": 1470.5257511138916,
+    "geometry": 932,
+    "textures": 102
+  },
+  "state": {
+    "time": 3.8967000000000005,
+    "zoom": 49,
+    "energy": "⚡ 15 free"
+  }
+}

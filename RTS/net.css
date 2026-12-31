@@ -1,0 +1,10 @@
+#lanDialog select{width:55%}
+#lanCode{font:700 18px Consolas;letter-spacing:2px;color:white;text-transform:uppercase;background:#0b181e;border:1px solid var(--edge);padding:8px 12px}
+#lanError{color:#ffac7b}
+#roomCode{display:block;text-align:center;background:#162821;color:var(--lime);padding:20px;font:700 34px Consolas;letter-spacing:.22em;user-select:text}
+#lanBack{width:100%}
+#lanDialog{max-height:92vh;overflow:auto}
+#lanRules{font-size:13px}
+#lanStatus:not([hidden]){position:fixed;top:16%;left:50%;transform:translateX(-50%);padding:10px 18px;max-width:86vw;z-index:45;text-align:center;font:600 13px/1.4 system-ui;letter-spacing:.2px;background:#0a171eef;border:1px solid #577783;color:#e6f6ef;pointer-events:none;box-shadow:0 8px 25px #0006}
+.intro>#multi{width:100%;margin-bottom:9px}
+

@@ -1,0 +1,54 @@
+{
+  "original": [
+    {
+      "label": "grass-7-3050",
+      "signature": "84ba6b654ec91c4def0f957710abfccfb3d1edbc7dcd02ceda0f028ae6df9bbd",
+      "ms": 3343.42,
+      "geometryMiB": 187.1
+    },
+    {
+      "label": "desert-7-3050",
+      "signature": "4bb90e7a091a3b1f1cd2d0066823a3c04096bc5d42dc0960a98b1ff954a0d288",
+      "ms": 8868.14,
+      "geometryMiB": 664.73
+    },
+    {
+      "label": "snow-7-3050",
+      "signature": "673c4695fe99f7f77d98d86b5fd2745550325d2f7a49f4a4e84e113cc205e5e9",
+      "ms": 4093.96,
+      "geometryMiB": 281.92
+    },
+    {
+      "label": "grass-4-0",
+      "signature": "d70ee16f8d5ff1b3f54e73d5ad03b9f4f4d2e37fa5ad906ad2a9294efd7709e2",
+      "ms": 1922.03,
+      "geometryMiB": 105.52
+    }
+  ],
+  "optimized": [
+    {
+      "label": "grass-7-3050",
+      "signature": "84ba6b654ec91c4def0f957710abfccfb3d1edbc7dcd02ceda0f028ae6df9bbd",
+      "ms": 2649.07,
+      "geometryMiB": 104.91
+    },
+    {
+      "label": "desert-7-3050",
+      "signature": "4bb90e7a091a3b1f1cd2d0066823a3c04096bc5d42dc0960a98b1ff954a0d288",
+      "ms": 3982.89,
+      "geometryMiB": 259.34
+    },
+    {
+      "label": "snow-7-3050",
+      "signature": "673c4695fe99f7f77d98d86b5fd2745550325d2f7a49f4a4e84e113cc205e5e9",
+      "ms": 2290.03,
+      "geometryMiB": 117.94
+    },
+    {
+      "label": "grass-4-0",
+      "signature": "d70ee16f8d5ff1b3f54e73d5ad03b9f4f4d2e37fa5ad906ad2a9294efd7709e2",
+      "ms": 1150.89,
+      "geometryMiB": 68.74
+    }
+  ]
+}

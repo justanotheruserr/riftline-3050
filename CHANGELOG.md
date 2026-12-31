@@ -1,0 +1,47 @@
+# Riftline 3050 · 1.0.0
+December 31, 2026
+
+## Play together
+
+- Added a portable Windows x64 Electron app and host manager. Create temporary internet links, host a private LAN game on a chosen port, or run two local seats. Private LAN hosts can request a Windows firewall exception for that session.
+- Allied commanders choose factions independently. They have their own starting troops and production, a shared command center and common resources. Either player can keep fighting after the other leaves if the server is still available.
+- Added Docker, Caddy and Render deployment files, an HTTPS lobby, invite links and a server health check.
+- Armored vehicles now pivot, pick up speed, brake and reverse. The renderer follows the simulated hull heading and animates the left and right wheels and tracks independently on 16 models. Gold chevrons indicate promotions.
+
+## Relays, progression and controls
+
+- Fresh Grassland, Desert and Tundra battles have distinct five-site layouts. Campaigns use an offset central relay. Older saves keep their original sites. Classic relays have rotating dishes and team lights. Progress rings, percentages and minimap arcs show capture on classic and Atlas maps.
+- Aircraft can take or contest relays. An airstrip produces aircraft without a parking limit. Aircraft deploy airborne and keep fighting after losing the strip. The recall command and its R shortcut are gone. US airstrips gain 15% production speed. Reserves accelerates all mobile production by 20%.
+- Added Rapid assembly, Relay sync, Field service, Grid cores, War academy and Hull weave. The **Research** tab shows all twelve projects in three columns and four tiers.
+- Units earn XP in combat, by supporting allies or by capturing a relay. Veteran, Elite and Ace promotions improve combat and support abilities. Rank progress and group totals appear in the selection panel. Saves preserve XP.
+- Added direct lobby access to Settings and the model gallery, map previews, unit category filters, a match overview in the pause menu and clearer placement controls. Choose the active building card again to cancel placement.
+- Multiplayer protocol 5 keeps clients with different simulation rules out of the same match. Restart the relay and refresh both pages after upgrading.
+
+## Terrain and movement
+
+- Grassland now has winding streams, fords, damp woodland edges and worn road tracks. The streams are passable. Vehicles leave wakes in the shallows. The minimap shows the new channels.
+- Added saplings, ferns, wildflowers, wind, low haze and passing birds. Vegetation recedes around visible ground units. Reduce motion hides birds and falling leaves and freezes wind.
+- The renderer filters invalid bright samples before blurring. Grass uses stable lighting at grazing angles. A formation has one route indicator.
+- Auto grid ranks units by role and puts aircraft on a flank. The slowest member sets the pace. Vehicles and infantry animate at their actual movement speed. Use a regular move to keep going while returning fire or Advance to pause the group on contact.
+
+## Playing a match
+
+- Open **Match rules** to select one of nine opponent strategies. Skirmish and LAN now use five faction profiles. The two stages of exclusive doctrine choices are separate from research.
+- Enable **Relay control** for a second path to victory. Keep a majority of relays uncontested for 90 seconds. Enabling weather adds a scheduled front specific to the field. Supply links make disconnected queues slower. Both options start off.
+- Powered radar now extends local vision. A lost contact marks the last reported location for up to 12 seconds. Headquarters remain public. A contested relay pays neither player.
+- Open **Orders** with **O**. Use one of five formations and four stances, queue points with Shift, or set up a joint plan with a delayed or relay-dependent start. Direct orders take priority.
+- Use **Layouts** to copy, name, rotate and place building groups. All sites must pass the preview and final affordability check. The library is local to the browser.
+- Save and resume now retain command groups and issued plans. Legacy matches keep classic faction rules. Existing mission objectives and individual campaign completions remain available.
+- A new **Match review** offers a historical map, 12 metric views, engagement and research timelines, production and loss reports, and optional coaching. Older saves begin recording on resume.
+
+## Fixes and technical changes
+
+- Simultaneous HQ losses yield a draw. Removed the hidden Easy damage multiplier and equalized opening skirmish funds. Earlier campaign grants and scripted objectives remain specific to each mission.
+- Deferred reactions until target decisions finish and resolved travel speed before movement. The 45 paired lab cases now agree when the side inserted first changes.
+- Fixed stale idle and damaged selections, passive pursuit, cross-group destination changes and two save edge cases involving casualties.
+- Added graphics tiers, reduced motion, alternate colors, interface scaling, key assignments and stored mix levels. Balanced and Performance can reuse the stationary overview terrain while unit markers remain live.
+- Indexed nearby units, cached obstacle data and reduced repeated asset work. Added repeatable simulation, browser and balance tools.
+- Added a LAN readiness barrier, common match settings, retry handling, command checks and periodic comparison of shared simulation state. A target lost to fog before command execution falls back to the selected location.
+
+Use [README.md](README.md) for controls, [TEST_REPORT.md](TEST_REPORT.md) for evidence and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for boundaries.
+

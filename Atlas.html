@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field atlas · Riftline 3050</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#edf4ed;--muted:#aec2c5;--edge:#30454c;--mint:#82ead4;--gold:#ffda8a;--mono:Consolas,monospace}
+body{margin:0;background:#0b141a;color:var(--ink);font:15px/1.48 "Segoe UI",sans-serif}
+header,main,footer{width:min(1450px,93%);margin:auto}
+header,.row,.brand,.key,form{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{padding:17px 0;border-bottom:1px solid var(--edge)}
+.brand{font-size:19px;font-weight:800;letter-spacing:2px;gap:9px}
+.brand span,aside{color:var(--mint)}
+.brand svg{width:34px}
+button,a,input,select{font:inherit;color:inherit;border:1px solid #425960;background:#15252d;border-radius:4px;padding:8px 13px}
+button,a,select{cursor:pointer}
+button,a{font-weight:600;text-decoration:none}
+.primary{background:var(--mint);color:#0a1a20;border-color:var(--mint)}
+button:hover,a:hover{color:#fff;background:#22544f;border-color:var(--mint)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(36px,4vw,56px);letter-spacing:-1.6px;line-height:1.1}
+h2{font-size:29px;line-height:1.2}
+.intro{margin:26px 0 20px;align-items:end}
+.intro p{color:var(--muted);margin-top:6px}
+form{align-items:end;gap:10px}
+label,aside,.tag,.stat,#progress{font:12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:1.2px}
+label{color:var(--muted)}
+input,select{display:block;margin-top:5px;padding:8px 9px;height:40px;color:var(--ink);font:15px "Segoe UI",sans-serif}
+input{width:141px}
+form button{height:40px;color:var(--mint)}
+.key{gap:10px 19px;color:var(--muted);font-size:14px}
+.key b{color:var(--gold);margin-right:4px;font:700 16px var(--mono)}
+.key .home{color:#93faff}
+.key .away{color:#ff9987}
+#progress{color:var(--mint)}
+#sheets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 19px;margin:16px 0 24px}
+.sheet{position:relative;display:flex;flex-direction:column;text-align:left;background:#112029;padding:0;border-color:var(--edge);overflow:hidden;border-radius:6px;font-weight:400}
+.sheet:hover{background:#172c34}
+canvas{width:100%;height:auto;display:block}
+.tag{position:absolute;top:7px;left:9px;background:#07161bea;color:var(--ink);padding:3px 8px;border-radius:3px}
+.info{padding:16px 18px 18px;flex:1;display:flex;flex-direction:column;width:100%;gap:7px}
+.title{font-size:23px;line-height:1.2;letter-spacing:-.3px;display:flex;justify-content:space-between;align-items:center}
+.title::after{content:"↗";color:var(--mint);font-size:18px}
+.notes{font-size:15px;color:#c1cfd1;flex:1}
+.stat{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);border-top:1px solid var(--edge);padding-top:13px;margin-top:7px;letter-spacing:.5px}
+.stat strong{color:var(--mint);margin-left:auto}
+.stat .fail{color:#ff9987}
+dialog{padding:0;background:#112029;width:min(1150px,95%);border:1px solid #4e656c;border-radius:7px}
+dialog::backdrop{background:#03090ded}
+dialog .row{padding:16px 20px;border-bottom:1px solid var(--edge)}
+.actions{display:flex;flex-wrap:wrap;gap:9px}
+.actions button,.actions a{font-size:14px;padding:8px 10px}
+.detail{display:grid;grid-template-columns:1.8fr 1fr}
+.detail>div{padding:20px}
+.detail>div:first-child{background:#0b171f}
+.detail p,footer{color:var(--muted)}
+.detail p{margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 0;border-bottom:1px solid var(--edge)}
+th:first-child,td:first-child{text-align:left}
+#legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0;color:#c7d7d9;font-size:13px}
+#legend span::before{content:"";display:inline-block;background:var(--tone);width:11px;height:11px;margin-right:5px}
+footer{border-top:1px solid var(--edge);padding:18px 0 35px;font-size:14px}
+@media(max-width:1060px){#sheets{grid-template-columns:repeat(2,minmax(0,1fr))}.detail{grid-template-columns:1fr 1fr}}
+@media(max-width:740px){#sheets,.detail{grid-template-columns:1fr}header{gap:8px}.brand{font-size:15px}.key{gap:6px 12px}.detail>div{padding:14px}}
+</style>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 36" fill="none" stroke="#82ead4" stroke-width="3" aria-hidden="true"><path d="M2 31 15 5h10L12 31Z M19 31 29 11l9 20Z M28 25h6"/></svg> RIFTLINE <span>3050</span></div>
+ <a href="Play.html" class="primary">Open game &nbsp; →</a>
+</header>
+<main>
+ <div class="row intro">
+  <div><h1>Field atlas</h1><p>Choose a region to compare starts or download its Map Studio file.</p></div>
+  <form id="settings">
+   <label>World seed<input id="seed" type="number" min="1" max="2147483647" value="3050" required></label>
+   <label>Map size<select id="scale"><option value="4">Compact</option><option value="7" selected>Standard</option><option value="10">Continental</option></select></label>
+   <label>View<select id="view"><option value="terrain">Terrain</option><option value="access">Vehicle speed</option><option value="build">Foundations</option></select></label>
+   <button>Redraw</button>
+  </form>
+ </div>
+ <div class="row">
+  <div class="key"><span><b class="home">A</b><b class="away">B</b> Bases</span><span><b>1</b> Exchange</span><span><b>2 3</b> Power</span><span><b>4 5</b> Workshops</span></div>
+  <span id="progress" role="status"></span>
+ </div>
+ <div id="sheets"></div>
+ <noscript>Enable JavaScript to generate the maps.</noscript>
+</main>
+<footer>Each preview uses native terrain, daylight, five relays and no weather fronts. Open a card for the map key, validation details and export instructions.</footer>
+<dialog aria-labelledby="name" id="panel">
+ <div class="row"><h2 id="name"></h2><button id="close">Close &nbsp; ×</button></div>
+ <div class="detail">
+  <div><canvas id="large" width="1280" height="864" aria-label="Selected field"></canvas><div id="legend"></div></div>
+  <div>
+   <aside id="meta"></aside><p id="brief"></p>
+   <table><thead><tr><th>Opening checks</th><th>Base A</th><th>Base B</th></tr></thead><tbody id="values"></tbody></table>
+   <p>Travel cost uses the fastest terrain route to the exchange. Lower is faster. Build samples count nearby positions that can overlap.</p>
+   <aside id="check"></aside><p id="issues"></p>
+   <div class="actions"><a class="primary" id="play" href="Play.html">Open in game &nbsp; →</a><button id="export">Download map</button></div>
+   <p>To load a downloaded map, choose Skirmish → Map Studio → Files → Import JSON.</p>
+  </div>
+ </div>
+</dialog>
+<script src="RTS/atlas.js"></script>
+<script>
+'use strict'
+const element=id=>document.getElementById(id)
+const descriptions={
+ heartland:['Farmland','The road leads straight to early income. Follow the wooded arc instead to claim a workshop and reach the outer ridge.'],
+ divide:['Alpine passes','Watch the passes from high ground. Keep vehicles on valley roads and use the outer crossing when the middle fills up.'],
+ delta:['River network','Fords offer shortcuts on foot. Send vehicles over the pale spans and watch the forecast before crossing marshland.'],
+ isles:['Archipelago','The exchange sits on its own island. The outer causeways connect the workshops to power sites away from the center.'],
+ city:['Metropolis','Fast avenues run between blocked city blocks. Use the grid to change direction or move on foot through rubble for cover.'],
+ works:['Industrial yards','A short trip to a workshop keeps vehicles near repairs. Foot units can take cover in the yards beside the main road.'],
+ frost:['Frozen sound','Vehicles lose less speed than foot units on ice. Switch to roads before a whiteout makes the frozen channel costly.'],
+ caldera:['Volcanic basin','Narrow crossings cut through the lava ring. Loop around the rim to move between power sites without entering the basin.'],
+ oasis:['Canyon springs','Dunes give scouts longer sight. Cross the gaps between pools on roads or use the shaded banks to approach on foot.'],
+ canopy:['Tropical marsh','Vehicles keep 56% of their speed in the forest. Send them along the tracks while a second group uses cover.'],
+ coast:['Port towns','Coastal roads bypass the central ridge. Hold the high ground for sight or take the waterfront toward the power sites.'],
+ continent:['Mixed regions','Snowfields and dunes meet at a ruined trading district. Use the outer roads to move between climates and bypass the center.']
+}
+const colors={
+ access:{'Road or causeway':'#78d6af','Normal':'#92ae91','Slower':'#cb9d56','Blocked':'#753e47'},
+ build:{'Fits radius 3.5':'#68bc99','Unsuitable':'#443c4a'}
+}
+const terrainKey=Object.fromEntries(Object.values(Atlas.types).map(type=>[type.name,type.color]))
+const panel=element('panel')
+const percent=(count,field)=>(100*count/(field.cols*field.rows)).toFixed(1)+'%'
+function plot(canvas,field,mode){
+ const ctx=canvas.getContext('2d'),size=canvas.width/field.cols
+ const swatches=Object.values(colors[mode]||{})
+ let blocked=0,buildable=0
+ for(let index=0;index<field.cols*field.rows;index++){
+  const {x,z}=field.pos(index),type=field.at(x,z)
+  const fits=field.canBuild(x,z,3.5)
+  if(!type.pass)blocked++
+  if(fits)buildable++
+  const left=index%field.cols*size,top=Math.floor(index/field.cols)*size
+  ctx.fillStyle=mode==='terrain'?type.color:mode==='build'?swatches[fits?0:1]:
+   swatches[!type.pass?3:type.vehicle<1?2:type.vehicle>1?0:1]
+  ctx.fillRect(left,top,size,size)
+  if(mode==='terrain'){
+   const relief=field.height(x,z)-field.height(x-field.cell,z-field.cell)
+   ctx.fillStyle=relief>.5?'#fff2ca':'#00121c'
+   ctx.globalAlpha=Math.min(.41,Math.abs(relief-.5)*.135+.06)
+   ctx.fillRect(left,top,size,size)
+   ctx.globalAlpha=1
+  }
+ }
+ ctx.strokeStyle='#07132030';ctx.lineWidth=1.5;ctx.beginPath()
+ for(let col=10;col<field.cols;col+=10){ctx.moveTo(col*size,0);ctx.lineTo(col*size,canvas.height)}
+ for(let row=4;row<field.rows;row+=10){ctx.moveTo(0,row*size);ctx.lineTo(canvas.width,row*size)}
+ ctx.stroke()
+ function marker(point,label,color,site){
+  ctx.save()
+  ctx.translate(canvas.width/2+point.x/field.cell*size,canvas.height/2+point.z/field.cell*size)
+  const radius=site?18:24
+  if(site)ctx.rotate(Math.PI/4)
+  ctx.fillStyle='#07141d';ctx.strokeStyle=color;ctx.lineWidth=4
+  ctx.fillRect(-radius,-radius,2*radius,2*radius);ctx.strokeRect(-radius,-radius,2*radius,2*radius)
+  if(site)ctx.rotate(-Math.PI/4)
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color
+  ctx.font='bold 29px Consolas, monospace';ctx.fillText(label,0,1);ctx.restore()
+ }
+ marker({x:-field.baseX,z:field.baseZ},'A','#93faff')
+ marker({x:field.baseX,z:-field.baseZ},'B','#ff9987')
+ field.relays.forEach((site,index)=>marker(site,index+1,'#ffe083',true))
+ return {blocked,buildable}
+}
+function details(field,mode){
+ const {spec,validation,layout}=field
+ element('name').textContent=layout.name
+ element('brief').textContent=layout.description
+ element('meta').textContent='1 v 1 · Seed '+spec.seed+' · '+field.signature
+ const canvas=element('large')
+ plot(canvas,field,mode)
+ canvas.setAttribute('aria-label',layout.name+' · '+mode)
+ const legend=element('legend')
+ legend.replaceChildren()
+ for(const [name,color] of Object.entries(colors[mode]||terrainKey)){
+  const item=document.createElement('span')
+  item.style.setProperty('--tone',color)
+  item.textContent=name
+  legend.append(item)
+ }
+ const table=element('values')
+ table.replaceChildren()
+ for(const [name,value] of [['Build samples',start=>start.buildable],['Foot travel cost',start=>start.infantry[0]],['Vehicle travel cost',start=>start.vehicle[0]],['Wet cells in half',start=>start.wetCells]]){
+  const row=table.insertRow()
+  row.insertCell().textContent=name
+  for(const start of validation.starts)row.insertCell().textContent=value(start)
+ }
+ element('check').textContent=(validation.ok?'Passed':'Check map')+' · '+validation.alternatives+'/2 outer crossings · '+validation.imbalance+'% gap'
+ element('issues').textContent=validation.errors.concat(validation.warnings).join(' ')
+ element('play').hidden=!validation.ok
+ element('play').href='Play.html#'+new URLSearchParams({layout:spec.layout,seed:spec.seed,scale:spec.scale})
+ element('export').disabled=!validation.ok
+ element('export').onclick=()=>{
+  const file=new Blob([JSON.stringify({spec,weather:false},null,2)],{type:'application/json'})
+  const link=document.createElement('a')
+  link.download=spec.layout+'-'+spec.seed+'-'+spec.scale+'.json'
+  link.href=URL.createObjectURL(file);link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+ }
+ panel.showModal()
+}
+element('close').onclick=()=>panel.close()
+let generation=0
+function draw(){
+ if(!element('settings').reportValidity())return
+ const seed=Number(element('seed').value),scale=Number(element('scale').value),mode=element('view').value
+ const sheets=element('sheets'),batch=++generation
+ sheets.replaceChildren()
+ const layouts=Object.keys(Atlas.layouts)
+ let current=0,passed=0
+ function next(){
+  if(generation!==batch)return
+  const layout=layouts[current],field=Atlas.generate({layout,seed,scale})
+  const [label,summary]=descriptions[layout],ok=field.validation.ok
+  const card=document.createElement('button')
+  card.className='sheet';card.dataset.layout=layout
+  card.innerHTML='<canvas width="960" height="648" aria-hidden="true"></canvas><span class="tag"></span><span class="info"><b class="title"></b><span class="notes"></span><span class="stat"></span></span>'
+  const {blocked,buildable}=plot(card.querySelector('canvas'),field,mode)
+  card.querySelector('.tag').textContent=String(++current).padStart(2,'0')+' / '+label
+  card.querySelector('.title').textContent=field.layout.name
+  card.querySelector('.notes').textContent=summary
+  const stats=card.querySelector('.stat'),result=document.createElement('strong')
+  stats.textContent=percent(blocked,field)+' blocked · '+percent(buildable,field)+' buildable'
+  result.textContent=ok?'✓ Valid':'Check'
+  if(ok)passed++
+  else result.className='fail'
+  stats.append(result)
+  card.onclick=()=>details(field,mode)
+  card.setAttribute('aria-haspopup','dialog')
+  sheets.append(card)
+  element('progress').textContent=field.halfX*2+' × '+field.halfZ*2+'   /   '+passed+' of '+layouts.length+' valid'
+  if(current<layouts.length)requestAnimationFrame(next)
+ }
+ next()
+}
+element('settings').onsubmit=event=>{event.preventDefault();draw()}
+for(const id of ['scale','view','seed'])element(id).onchange=draw
+draw()
+</script>
+</html>

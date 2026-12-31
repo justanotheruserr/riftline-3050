@@ -1,0 +1,595 @@
+{
+  "timestamp": "2026-12-31T07:05:47.271Z",
+  "node": "v24.22.3",
+  "chrome": "158.0.8127.110",
+  "windows": "10.0.26300",
+  "cpu": "AMD Ryzen 9 5900HX with Radeon Graphics        ",
+  "logicalCPU": 16,
+  "hostGiB": 31,
+  "errors": [],
+  "cases": [
+    {
+      "spec": {
+        "layout": "delta",
+        "scale": 7,
+        "seed": 3050
+      },
+      "start": 14834.099999964237,
+      "generateMs": 54.69999998807907,
+      "beginMs": 952.8000000119209,
+      "signature": "A1-6806ec06",
+      "readyMs": 5827,
+      "base": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 673.0999999642372,
+          "medianMs": 14.800000011920929,
+          "p95Ms": 20.80000001192093,
+          "maxMs": 30.400000035762787
+        },
+        "callbacksPerSecond": 66.85485069438555,
+        "sceneRefreshesPerSecond": 66.85485069438555,
+        "step": {
+          "count": 45,
+          "totalMs": 13.100000262260437,
+          "medianMs": 0.30000001192092896,
+          "p95Ms": 0.5,
+          "maxMs": 0.5
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 23.399999976158142,
+          "medianMs": 0.5,
+          "p95Ms": 0.800000011920929,
+          "maxMs": 1
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 878.2489929199219,
+        "geometries": 286,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.7082999999999994
+      },
+      "order": {
+        "selected": 7,
+        "onRoute": 7,
+        "synchronousMs": 7.299999952316284,
+        "callbackMs": 25.19999998807907,
+        "routes": {
+          "count": 6,
+          "totalMs": 6.300000011920929,
+          "medianMs": 0.5,
+          "p95Ms": 3.300000011920929,
+          "maxMs": 3.300000011920929
+        }
+      },
+      "moving": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 780.9000000357628,
+          "medianMs": 17.5,
+          "p95Ms": 26.200000047683716,
+          "maxMs": 33.10000002384186
+        },
+        "callbacksPerSecond": 57.62581636309277,
+        "sceneRefreshesPerSecond": 57.62581636309277,
+        "step": {
+          "count": 45,
+          "totalMs": 17.200000047683716,
+          "medianMs": 0.3999999761581421,
+          "p95Ms": 0.6000000238418579,
+          "maxMs": 1
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 25.59999990463257,
+          "medianMs": 0.5,
+          "p95Ms": 0.8999999761581421,
+          "maxMs": 1.199999988079071
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 883.0621099472046,
+        "geometries": 286,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.7917999999999985
+      },
+      "overview": {
+        "gaps": {
+          "count": 30,
+          "totalMs": 313.30000001192093,
+          "medianMs": 7.199999988079071,
+          "p95Ms": 29,
+          "maxMs": 30.30000001192093
+        },
+        "callbacksPerSecond": 95.75486753545647,
+        "sceneRefreshesPerSecond": 9.575486753545647,
+        "step": {
+          "count": 30,
+          "totalMs": 12.800000071525574,
+          "medianMs": 0.40000003576278687,
+          "p95Ms": 0.6000000238418579,
+          "maxMs": 0.7000000476837158
+        },
+        "updateWorld": {
+          "count": 3,
+          "totalMs": 2.100000023841858,
+          "medianMs": 0.6000000238418579,
+          "p95Ms": 1,
+          "maxMs": 1
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 891.5601806640625,
+        "geometries": 343,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.31950000000000056
+      },
+      "terrain": {
+        "marks": 24,
+        "cpu": {
+          "count": 24,
+          "totalMs": 25.799999952316284,
+          "medianMs": 1,
+          "p95Ms": 1.5999999642372131,
+          "maxMs": 1.899999976158142
+        },
+        "nextFrame": {
+          "count": 24,
+          "totalMs": 417.5,
+          "medianMs": 15.199999988079071,
+          "p95Ms": 25.399999976158142,
+          "maxMs": 40.89999997615814
+        },
+        "replans": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "spec": {
+        "layout": "city",
+        "scale": 10,
+        "seed": 3050
+      },
+      "start": 25462.899999976158,
+      "generateMs": 41.69999998807907,
+      "beginMs": 937.1000000238419,
+      "signature": "A1-cc3a64eb",
+      "readyMs": 1418.199999988079,
+      "base": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 799.0999999642372,
+          "medianMs": 16.80000001192093,
+          "p95Ms": 32.39999997615814,
+          "maxMs": 36.69999998807907
+        },
+        "callbacksPerSecond": 56.313352524107025,
+        "sceneRefreshesPerSecond": 56.313352524107025,
+        "step": {
+          "count": 45,
+          "totalMs": 11.400000154972076,
+          "medianMs": 0.2999999523162842,
+          "p95Ms": 0.3999999761581421,
+          "maxMs": 0.5
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 19.40000033378601,
+          "medianMs": 0.40000003576278687,
+          "p95Ms": 0.6000000238418579,
+          "maxMs": 0.699999988079071
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 951.3368291854858,
+        "geometries": 290,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.8194999999999999
+      },
+      "order": {
+        "selected": 7,
+        "onRoute": 7,
+        "synchronousMs": 9.800000011920929,
+        "callbackMs": 24.600000023841858,
+        "routes": {
+          "count": 6,
+          "totalMs": 9.400000035762787,
+          "medianMs": 1.5,
+          "p95Ms": 2.199999988079071,
+          "maxMs": 2.199999988079071
+        }
+      },
+      "moving": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 844.1999999880791,
+          "medianMs": 16.5,
+          "p95Ms": 39.80000001192093,
+          "maxMs": 44.80000001192093
+        },
+        "callbacksPerSecond": 53.304904051925426,
+        "sceneRefreshesPerSecond": 53.304904051925426,
+        "step": {
+          "count": 45,
+          "totalMs": 18.599999845027924,
+          "medianMs": 0.3999999761581421,
+          "p95Ms": 0.6000000238418579,
+          "maxMs": 0.800000011920929
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 20.499999940395355,
+          "medianMs": 0.40000003576278687,
+          "p95Ms": 0.800000011920929,
+          "maxMs": 1.2000000476837158
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 936.8534917831421,
+        "geometries": 290,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.8472999999999988
+      },
+      "overview": {
+        "gaps": {
+          "count": 30,
+          "totalMs": 311.80000001192093,
+          "medianMs": 7.199999988079071,
+          "p95Ms": 22,
+          "maxMs": 50.60000002384186
+        },
+        "callbacksPerSecond": 96.21552276732848,
+        "sceneRefreshesPerSecond": 9.621552276732848,
+        "step": {
+          "count": 30,
+          "totalMs": 12.500000059604645,
+          "medianMs": 0.40000003576278687,
+          "p95Ms": 0.5,
+          "maxMs": 0.699999988079071
+        },
+        "updateWorld": {
+          "count": 3,
+          "totalMs": 2.0999999046325684,
+          "medianMs": 0.5999999642372131,
+          "p95Ms": 0.8999999761581421,
+          "maxMs": 0.8999999761581421
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 944.8414869308472,
+        "geometries": 344,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.3195000000000001
+      },
+      "terrain": {
+        "marks": 24,
+        "cpu": {
+          "count": 24,
+          "totalMs": 20.79999989271164,
+          "medianMs": 0.800000011920929,
+          "p95Ms": 1.100000023841858,
+          "maxMs": 1.5
+        },
+        "nextFrame": {
+          "count": 24,
+          "totalMs": 417.50000005960464,
+          "medianMs": 16.399999976158142,
+          "p95Ms": 24.400000035762787,
+          "maxMs": 36.80000001192093
+        },
+        "replans": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "spec": {
+        "layout": "canopy",
+        "scale": 10,
+        "seed": 3050
+      },
+      "start": 30437,
+      "generateMs": 27.099999964237213,
+      "beginMs": 1370.9000000357628,
+      "signature": "A1-847d3dd2",
+      "readyMs": 1847.8999999761581,
+      "base": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 790.9000000357628,
+          "medianMs": 16.69999998807907,
+          "p95Ms": 31,
+          "maxMs": 32.60000002384186
+        },
+        "callbacksPerSecond": 56.89720571243545,
+        "sceneRefreshesPerSecond": 56.89720571243545,
+        "step": {
+          "count": 45,
+          "totalMs": 10.100000143051147,
+          "medianMs": 0.19999998807907104,
+          "p95Ms": 0.3999999761581421,
+          "maxMs": 0.5
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 139.8000002503395,
+          "medianMs": 3,
+          "p95Ms": 4.699999988079071,
+          "maxMs": 6.900000035762787
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 1043.919150352478,
+        "geometries": 287,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.7917000000000007
+      },
+      "order": {
+        "selected": 7,
+        "onRoute": 7,
+        "synchronousMs": 1.899999976158142,
+        "callbackMs": 17.19999998807907,
+        "routes": {
+          "count": 6,
+          "totalMs": 1.800000011920929,
+          "medianMs": 0.19999998807907104,
+          "p95Ms": 0.6000000238418579,
+          "maxMs": 0.6000000238418579
+        }
+      },
+      "moving": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 838.5,
+          "medianMs": 17.400000035762787,
+          "p95Ms": 28.700000047683716,
+          "maxMs": 30.19999998807907
+        },
+        "callbacksPerSecond": 53.66726296958855,
+        "sceneRefreshesPerSecond": 53.66726296958855,
+        "step": {
+          "count": 45,
+          "totalMs": 14.100000321865082,
+          "medianMs": 0.30000001192092896,
+          "p95Ms": 0.5,
+          "maxMs": 0.5
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 155.89999997615814,
+          "medianMs": 3.299999952316284,
+          "p95Ms": 4.600000023841858,
+          "maxMs": 5
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 1050.2277097702026,
+        "geometries": 287,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.8610999999999975
+      },
+      "overview": {
+        "gaps": {
+          "count": 30,
+          "totalMs": 249.69999998807907,
+          "medianMs": 6.5,
+          "p95Ms": 23.899999976158142,
+          "maxMs": 24.599999964237213
+        },
+        "callbacksPerSecond": 120.14417301334494,
+        "sceneRefreshesPerSecond": 8.009611534222996,
+        "step": {
+          "count": 30,
+          "totalMs": 10.399999916553497,
+          "medianMs": 0.30000001192092896,
+          "p95Ms": 0.5999999642372131,
+          "maxMs": 0.5999999642372131
+        },
+        "updateWorld": {
+          "count": 2,
+          "totalMs": 7.100000023841858,
+          "medianMs": 1.9000000357627869,
+          "p95Ms": 5.199999988079071,
+          "maxMs": 5.199999988079071
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 1033.024977684021,
+        "geometries": 344,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.25690000000000035
+      },
+      "terrain": {
+        "marks": 24,
+        "cpu": {
+          "count": 24,
+          "totalMs": 78.59999990463257,
+          "medianMs": 2.900000035762787,
+          "p95Ms": 4.800000011920929,
+          "maxMs": 5.199999988079071
+        },
+        "nextFrame": {
+          "count": 24,
+          "totalMs": 383.49999994039536,
+          "medianMs": 14.600000023841858,
+          "p95Ms": 23.5,
+          "maxMs": 23.80000001192093
+        },
+        "replans": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "spec": {
+        "layout": "continent",
+        "scale": 10,
+        "seed": 3050
+      },
+      "start": 35678.09999996424,
+      "generateMs": 33.5,
+      "beginMs": 987.3000000119209,
+      "signature": "A1-9da4637c",
+      "readyMs": 1438.300000011921,
+      "base": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 673,
+          "medianMs": 13.600000023841858,
+          "p95Ms": 24.30000001192093,
+          "maxMs": 27.400000035762787
+        },
+        "callbacksPerSecond": 66.86478454680535,
+        "sceneRefreshesPerSecond": 66.86478454680535,
+        "step": {
+          "count": 45,
+          "totalMs": 10.09999966621399,
+          "medianMs": 0.19999998807907104,
+          "p95Ms": 0.30000001192092896,
+          "maxMs": 0.40000003576278687
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 13.899999916553497,
+          "medianMs": 0.2999999523162842,
+          "p95Ms": 0.5,
+          "maxMs": 0.5999999642372131
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 1099.788348197937,
+        "geometries": 286,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.6875999999999982
+      },
+      "order": {
+        "selected": 7,
+        "onRoute": 7,
+        "synchronousMs": 2.199999988079071,
+        "callbackMs": 17.599999964237213,
+        "routes": {
+          "count": 6,
+          "totalMs": 2.100000023841858,
+          "medianMs": 0.30000001192092896,
+          "p95Ms": 0.7000000476837158,
+          "maxMs": 0.7000000476837158
+        }
+      },
+      "moving": {
+        "gaps": {
+          "count": 45,
+          "totalMs": 707.8999999761581,
+          "medianMs": 15.5,
+          "p95Ms": 23.399999976158142,
+          "maxMs": 27.80000001192093
+        },
+        "callbacksPerSecond": 63.56830060957139,
+        "sceneRefreshesPerSecond": 63.56830060957139,
+        "step": {
+          "count": 45,
+          "totalMs": 12.09999966621399,
+          "medianMs": 0.2999999523162842,
+          "p95Ms": 0.40000003576278687,
+          "maxMs": 0.5
+        },
+        "updateWorld": {
+          "count": 45,
+          "totalMs": 15.599999904632568,
+          "medianMs": 0.30000001192092896,
+          "p95Ms": 0.5,
+          "maxMs": 0.6000000238418579
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 1106.2844953536987,
+        "geometries": 286,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.7290999999999961
+      },
+      "overview": {
+        "gaps": {
+          "count": 30,
+          "totalMs": 243,
+          "medianMs": 7.199999988079071,
+          "p95Ms": 15,
+          "maxMs": 15.199999988079071
+        },
+        "callbacksPerSecond": 123.45679012345678,
+        "sceneRefreshesPerSecond": 8.23045267489712,
+        "step": {
+          "count": 30,
+          "totalMs": 8.599999785423279,
+          "medianMs": 0.30000001192092896,
+          "p95Ms": 0.3999999761581421,
+          "maxMs": 0.5
+        },
+        "updateWorld": {
+          "count": 2,
+          "totalMs": 0.7000000476837158,
+          "medianMs": 0.30000001192092896,
+          "p95Ms": 0.40000003576278687,
+          "maxMs": 0.40000003576278687
+        },
+        "findRoute": {
+          "count": 0
+        },
+        "jsHeapMiB": 1114.23694896698,
+        "geometries": 345,
+        "textures": 98,
+        "units": 24,
+        "elapsedGameSeconds": 0.24989999999999934
+      },
+      "terrain": {
+        "marks": 24,
+        "cpu": {
+          "count": 24,
+          "totalMs": 17.600000023841858,
+          "medianMs": 0.699999988079071,
+          "p95Ms": 1.100000023841858,
+          "maxMs": 1.100000023841858
+        },
+        "nextFrame": {
+          "count": 24,
+          "totalMs": 363.89999997615814,
+          "medianMs": 13.599999964237213,
+          "p95Ms": 27.200000047683716,
+          "maxMs": 29.69999998807907
+        },
+        "replans": {
+          "count": 0
+        }
+      }
+    }
+  ],
+  "launch": {
+    "enabledMs": 14818.099999964237,
+    "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "width": 1280,
+    "height": 720,
+    "graphics": "balanced"
+  }
+}

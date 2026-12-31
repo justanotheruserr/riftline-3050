@@ -1,0 +1,58 @@
+# Riftline 3050 · 1.0.0 test record
+
+Testing took place on December 31, 2026. All game and network checks were local. The original baseline is in [PROJECT_AUDIT.md](PROJECT_AUDIT.md). Results below describe the revised build, with targeted checks repeated after independent review.
+
+## Simulation
+
+Run `node Tools/check.cjs` from the extracted game directory. The suite uses the same game scripts as the browser and the bundled Three.js core for map generation.
+
+### Windows, co-op and movement
+
+- All 14 scripts in the main simulation suite passed. Eight driving cases checked turning, braking, drive direction, stop, fire while stationary and saved motion. Four allied cases checked starting positions on 15 maps, traits, paired production, order ownership and research.
+- Two local Chrome clients in `node Tools/coop-check.cjs --handoff` controlled US and Japanese forces against the China AI, synchronized through tick 300, used independent queues and verified a pending rally order after the host player left. The relay process stayed online. In a separate test, 1 vs 1 remained synchronized through tick 200.
+- The host manager passed local start, port conflict, health and shutdown checks. The connector used simulated tunnel output. The firewall helper was checked without adding a rule. These checks did not open a public tunnel, alter the Windows firewall or deploy to a cloud account.
+- The deployment configuration passed Compose validation and the web service passed a loopback test with an HTTPS origin. The Docker engine was offline, so the container image was not started.
+- A packaged Windows x64 Electron build opened the offline lobby, loaded the network lobby in a separate window, and returned to start a skirmish. The 113 GLB models reproduced the existing offline file byte for byte.
+
+### Air, relay and progression update
+
+- All twelve simulation scripts passed in the progression run. The seven new cases cover each aircraft class over 45 seconds without an airstrip, contested relay income, promotion thresholds, XP attribution, support and recovery of both research histories.
+- The current LAN protocol passed the controlled-clock relay test. Two local Chrome clients agreed through tick 200 in the Delta map exercise. This compared launch, map data and movement orders. The separate simulation fixture checks research and promotions.
+
+### Terrain and formation update
+
+- All 15 cases in `Tools/formation-check.cjs` passed. They cover group pace, role ordering, movement around Delta terrain, save continuity, detaching a unit, moving and retreating under fire, target compatibility and Passive.
+- `node --expose-gc Tools/atlas-metrics-classic.cjs` matched all four original map signatures for terrain heights, obstacle data, destructibles and sites. These signatures do not compare material colors or pixels.
+- `node Tools/optics-check.cjs` uses Chrome and playwright-core with WebGL 2. It compares a clean image to one with four bad samples. Both distances in Balanced and High matched exactly, including a bright reference patch. The user's exact artifact did not appear spontaneously on this GPU.
+- A local Grassland match at seed 3050 carried a seven-unit group across a stream with the route visible and a live wake. `Tools/atlas-qa.cjs` passed the editor, winter, weather, movement, overlay, restart, resume, campaign and lobby checks.
+
+| Check | Observed result |
+|---|---|
+| counter-check | 486 / 486 expected counters across 27 compositions, three distances, two insertion orders and three time steps. Mirror duels, defense range, focus and assassin states passed. |
+| ship-test | Verified costs, cancellation, production beyond two aircraft on one strip, airborne rally, shield recovery and orders after airstrip loss and save. |
+| initiative | Repair response, focus, holding position, nearby assistance, relay retention and direct override passed. |
+| timing | A delayed orbital effect resolved exactly once before and after restoring. |
+| tie | Both HQs destroyed together gave a draw with either unit order. |
+| features | All nine AI starts had distinct wave deadlines. Ledger totals reconciled. Covered faction traits, doctrine exclusions and requirements, contact decay and a timed majority win. Losing the majority at 89 s reset its clock. Each climate reduced sight at the scheduled front and restored consistently through clear weather. Destroying a supply connection reduced queue speed to 55%. Rebuilding restored full speed. |
+| orders | Two groups waited for the delay and relay, retained state across load and accepted edits, immediate launch and individual override. An overlapping layout and one without funds placed nothing. Two valid buildings cost 725 in total. |
+| campaign | At live scale 7 and seed 3050, all 15 Normal missions matched their saved branches after 23 s of initial play followed by up to 92 s more. The test compares the serialized states, including history. |
+| review | A destroyed group no longer removes the surviving plan on load. The previous attacker stops in the same place. Passive pursuit, separate group goals and recovery of a legacy docked flight order passed. |
+| history | Verified production timing, training, tech, capture, fight and HQ event data, restore and older-save fallback. Feeding 4,900 seconds to the recorder with 350 extra buildings retained 205 frames in 302,255 serialized ASCII characters. This isolated stress case measures recording, not frame rate. |
+
+[Balance lab](BALANCE_REPORT.md) covers 90 earlier trials before promotions and continuous flight. After aligning reaction and movement timing, reversing team insertion produced identical results across 45 pairs. None of the 90 outcomes changed. For the simulation, memory and rendering benchmarks, see [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md).
+
+## Play and presentation
+
+- Both the core runner and a separate integrated run using `node Tools/playthrough.cjs` won all 15 missions on Normal at scale 7 and seed 3050. The included runner loads the packaged map, navigation, campaign, strategy, operations, history and simulation scripts. It can inspect unit positions directly. These are scripted objective checks on one layout, with neither human input nor rendered combat.
+- Local Chrome tests opened Play.html, launched skirmish and campaign, set rules and graphics, exercised the formation and stance controls, assigned waypoints, edited and launched a plan, cancelled a plan and overrode an individual order. A named depot blueprint deployed before and after reload. Group membership and a pending plan returned. The controls were checked with increased UI scale and malformed local save data.
+- A staged match ending in Chrome populated the review, including battles and a lead change. Playback, seeking, all five tabs, end-event ordering, keyboard dismissal, guest perspective and the narrow review dialog passed. A staged scenario supplied the match review screenshot.
+- Independent inspection identified stale selections, casualty-tick restores, a passive unit continuing pursuit, an aircraft leaving after recall, formation reassignment merging destinations and a LAN target leaving sight ahead of execution. Corrections went through targeted Node checks, Chrome selection checks and a new two-client run. Tests exercise a sample of ordinary inputs. No claim of exhaustive compatibility or verified public competitive integrity is made.
+
+## Local network
+
+`python -B Tools/relay.py` passed the clock-controlled load, retry deduplication, host rule transfer, matching reports and deliberate disagreement scenarios. `python -B Tools/browser.py` started a temporary loopback server with two Chrome contexts. The original build failed twice at startup. The final run joined the same seeded desert, Alien versus Japan, with control victory, supply links and weather. Both sides received formation, stance, movement and training orders. The clients verified agreement through tick 300. Host departure awarded the guest victory. Returning to Normal solo worked without reported console, page or server errors. This covers same-machine play. It does not measure cross-device latency, browser engine differences or prolonged network loss.
+
+## Release scope
+
+The release check matched all 113 embedded models byte-for-byte to their GLBs. It also checked model IDs against the Blender files and reference sheets, sheet dimensions, shading attributes, aircraft anchors and six dreadnought banks. Both HTML entry pages and the local Markdown references resolved. [Feature status](FEATURE_MATRIX.md) records acceptance criteria. [Known issues](KNOWN_ISSUES.md) describes coverage limits. The game runs offline without installing test packages. The optional browser scripts need Chrome and Playwright Core as described in the balance guide.
+

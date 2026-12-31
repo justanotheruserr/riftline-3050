@@ -1,0 +1,27 @@
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    environment:
+      RIFTLINE_ORIGIN: https://${RIFTLINE_DOMAIN:?Set RIFTLINE_DOMAIN to your DNS hostname}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      game:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RIFTLINE_DOMAIN: ${RIFTLINE_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+volumes:
+  certificates:
+  config:

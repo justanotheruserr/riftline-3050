@@ -1,0 +1,207 @@
+{
+  "browser": "158.0.8127.110",
+  "results": [
+    {
+      "layout": "heartland",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-05040fe9",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "divide",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-9e6884bf",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "delta",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-6806ec06",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "isles",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-645aeed8",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "city",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-a6ae7bd5",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "works",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-11ef5d22",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "frost",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-356be206",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "caldera",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-59f9ceda",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "oasis",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-9c28f60d",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "canopy",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-2551e86a",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "coast",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-2d1031da",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    },
+    {
+      "layout": "continent",
+      "seed": 3050,
+      "scale": 7,
+      "signature": "A1-e2ddf1c4",
+      "valid": true,
+      "units": 24,
+      "services": [
+        "exchange",
+        "power",
+        "power",
+        "repair",
+        "repair"
+      ],
+      "context": true
+    }
+  ],
+  "economy": [
+    4,
+    360,
+    4000
+  ],
+  "restored": [
+    4,
+    false
+  ],
+  "errors": []
+}

@@ -1,0 +1,202 @@
+# Riftline 3050
+
+A real-time strategy game for one or two players. Choose the US, Russia, China, Japan or Alien forces for 15 campaign missions, skirmishes, 1 vs 1 and co-op against the AI.
+
+**[Download the latest release](https://github.com/justanotheruserr/riftline-3050/releases/latest)** · [Windows desktop](DESKTOP.md) · [Play together](Multiplayer.md) · [Host a server](DEPLOY.md)
+
+![Japan and the US sharing a base against the China AI](Screenshots/Co-op.jpg)
+
+**Windows x64** — Extract the Windows ZIP and run **Riftline 3050.exe**. Press **Ctrl+Shift+H** to open the host manager. The portable build includes the game, local server and internet connector.
+
+**From source** — Run `python Tools/build-offline.py` once before opening local HTML files. Alternatively, run `python LAN.py --local` and open the printed address. For permanent hosting, the [Docker and Render deployment guide](DEPLOY.md) uses the original models directly.
+
+**Browser release**
+
+Extract the whole folder and open **[Play.html](Play.html)** in a current desktop browser with WebGL 2 and hardware acceleration. Skirmish and Campaign work offline with a mouse and keyboard. Sound starts when you launch a match. Open **[index.html](index.html)** for the model gallery.
+
+[Field atlas](Atlas.html) · [Map Studio](#map-studio) · [Controls](#controls) · [Plans](#commanding-several-groups) · [Blueprints](#blueprints) · [Research & ranks](#research-and-promotions) · [Doctrine](#factions-and-doctrine) · [Match rules](#match-rules) · [Campaign](#campaign) · [Saves](#saving-and-review) · [Multiplayer](#multiplayer) · [Models](#models-and-source)
+
+On **Grassland**, follow the blue streams on the minimap to find shallow crossings. All of these streams are passable. In Map Studio, deep rivers still require a bridge or ford. Zoom in to see which way the wind moves the trees, or enable **Reduce motion** to freeze the wind and hide the flocks.
+
+## Map Studio
+
+Open [Play.html](Play.html) and choose **Skirmish → Map Studio**. Try **Braided Reach**, seed **3050**, on Standard. Hover over a ford, then a causeway to compare vehicle speeds. Choose **Playtest** to start immediately or **Use map** to return to the lobby and select your opponent. Choose a classic terrain tile to switch back.
+
+The [field atlas](Atlas.html) compares all 12 regions at the same seed and size. Open a card for the map key and starting positions. Choose **Open in game** to select that field in the lobby. To share it, choose **Download map**, then **Map Studio → Files → Import JSON** in the game.
+
+For solo skirmishes, **Events → Solo economy** lets you set starting credits, change the exchange reserve, add rare deposits or switch off ground damage and wreck salvage. Scout for **$** markers, then move a ground unit within five units of an uncontested deposit to collect 150 credits. For LAN, choose **Reset economy** and use a mirrored field with no edits or timed events.
+
+During a match, choose a layer above the minimap or hold **Alt** while moving the pointer over the field. Check **Weather** for damaged ground. Leave an engineer within five units of its center to restore one level every five uncontested seconds. Ownership of workshops repairs nearby ground vehicles. Power sites add six power each. The exchange pays extra until its reserve runs dry.
+
+See the [editor guide](MAP_EDITOR_DOCUMENTATION.md), [region catalogue](BIOME_CATALOGUE.md) and [terrain rules](MAP_DESIGN_DOCUMENT.md).
+
+## First skirmish
+
+Choose **Skirmish**, **Grassland** and **Easy**. For a first match, leave **Match rules** on Balanced strategist and Destroy enemy HQ. Your cyan base is in the southwest. Protect your command center and destroy the red one in the northeast. If both fall in one simulation step, the game ends in a draw.
+
+1. Select the starting helicopter or drag around a few units. Right-click a relay diamond on the minimap. An aircraft or ground unit captures a neutral relay in six seconds. Four units need just three seconds. You keep ownership after leaving. If both sides enter the ring, capture and relay income pause.
+2. Send a second group to another relay. Use **M** to see the whole field and **H** to return home. Both HQs stay marked. A dashed amber contact shows where you last saw an enemy, for up to 12 seconds. Powered radar sees 84 units locally in clear conditions and adds 8% to attack range.
+3. Choose **Build** to place a depot near your base. Click the same building card again or press **Esc** to cancel placement. Base income is 9 credits per second from HQ, 6 from each completed depot and 7 from each uncontested relay you own. A reactor adds 26 power when finished. A deficit slows queues to 45% and takes defenses, radar and the orbital uplink offline.
+4. Open **Units** and filter by **Infantry**, **Vehicles**, **Heavy** or **Air**. Click the active filter again to show the whole roster. Each producer holds six orders. The shortest eligible queue takes your order. Hover over the roster counter to see how many of the 65 places are in use or reserved by queued units. Right-click a queued card to refund the unfinished share. Select a production building and right-click the ground to set a rally point.
+5. Build a research lab. **Research** shows three columns of four upgrades. Hover over a project to see its effect and requirements. **Orders → Doctrine** offers two separate choices of permanent bonuses.
+
+Tanks turn their hulls before driving. A short order behind one lets it back up. Turrets can track targets independently. Watch the selected tank's status to see when it is turning or reversing.
+
+## Controls
+
+| Action | Default input |
+|---|---|
+| Select one, select a group, toggle membership | Left-click, drag a box, hold Shift while selecting |
+| Select a mobile class across the map | Double-click one of its members |
+| Move, focus on an enemy or direct an engineer to repair | Right-click the destination or target |
+| Queue a waypoint after the current order | Shift + right-click on the field or minimap |
+| Advance and engage | Q, then left-click the field or minimap |
+| Stop and hold | X |
+| Select army, center on base, toggle full map | F, H, M |
+| Open or close Orders | O |
+| Save a control group, recall it, center on a member | Ctrl + 1 to 9, press its digit, double-tap its digit |
+| Pan, zoom at cursor, jump to a location | WASD, arrows or middle drag, mouse wheel, left-click minimap |
+| Inspect Map Studio terrain or a site | Hover on the minimap, Alt + hover on the field, or select a layer and hover |
+| Cancel current mode, close Orders, clear selection, open menu | Esc in that order |
+| Pause or resume solo, open the live multiplayer menu | Space |
+
+Choose **Settings** in the lobby or **Settings & hotkeys** from the in-game menu. The lobby also has shortcuts to the **Field manual** and **Model gallery**. Select a command and press a letter to rebind it. WASD stays reserved. Reusing another command's key swaps the two. Adjust graphics, interface size, motion, palette, music, ambience and effects here. Try Performance on slower systems.
+
+## Commanding several groups
+
+Press **O**. Use **More** or scroll inside the panel to reach lower controls. **Return to production** restores the catalog.
+
+- **Orders** locates Idle, Damaged (below 60% HP), Ground or Air units and shows production and income. Click a class chip to isolate it or Shift-click to remove it.
+- **Auto grid** assigns positions by role and puts aircraft on a flank. Line spreads units across the front, Column narrows the group, Wedge leads with a point and Screen puts support farther back. One dashed line shows the group's route. Units wait for the slowest member, compress for narrow gaps and regroup in open ground. Select a fast unit separately to send it ahead.
+- **Stance** controls initiative. Automatic returns fire at eligible attackers in range while moving or retreating. Right-click the ground to keep going. **Advance** pauses the group on contact. Hold position limits movement on initiative while allowing fire in range. Passive waits for a direct target. Aggressive lets eligible ground units close a short gap. **X** immediately halts a route. Another direct order releases that stop.
+
+To coordinate two routes, select a group and choose **Plan this group**. Pick a formation and stance. Under **Next point**, choose Move or Advance and engage before clicking each destination on the field or minimap. Choose **Done plotting**, select different units, then **Add selected as next group**. Each letter identifies a route. Click a numbered point to locate it or **Undo** to remove the last one.
+
+Set **Delay** (0 to 300 seconds) and optionally **Require ownership**, then **Issue plan**. All groups start together when the delay has passed and you own the chosen relay. A contested relay still qualifies while you retain ownership. Use another force to capture it. Groups advance along their own routes as members finish each leg. Changes to an active group's formation apply at the next waypoint. The simulation keeps running while you plot.
+
+You can have eight operations per side, four groups per plan and 16 points per route. A unit can belong to one group in a plan. Use **Go now** to skip conditions, **Edit** and **Replace plan** to change the remaining route, or **Cancel** to stop a running plan. Direct orders remove only the affected units from a plan.
+
+## Blueprints
+
+Under **Orders → Layouts**, try **Supply station** or **Twin defenses**. To make your own, choose **Copy a built cluster** and click its center on the field. The circle takes 1 to 12 of your completed buildings within 11 units, excluding HQ. Name the blueprint and choose **Save to library**. Up to ten custom layouts persist in this browser.
+
+Choose a saved layout to start placing it, or **Deploy** a fresh copy. Rotate in 90° steps and click a valid site. Each structure must fit within build range of an existing completed building. You need the full cost and power demand up front. A reactor in the same layout starts generating only after construction. Check the preview message if all circles look clear but placement fails.
+
+## Factions and doctrine
+
+New skirmishes and LAN matches share a roster of roles and research paths. Each faction changes how you invest.
+
+| Faction | Advantage | Tradeoff |
+|---|---|---|
+| US · Expeditionary Fleet | Airstrips work 15% faster and aircraft see 15% farther | Advanced factory builds take 12% longer |
+| Russia · Frontier Guard | Ground vehicles have 12% more HP | They move 6% slower and aircraft production runs 10% slower |
+| China · Atlas Network | Each depot earns 1 extra credit per second and ground factories work 12% faster | Research runs 15% slower |
+| Japan · Skybridge | Research runs 25% faster and jeeps and drones move 14% faster | Buildings have 8% less HP |
+| Alien · Fifth Voice | Mobile units regain 2 HP per second after six seconds out of combat and each secure relay pays 1 extra | Each depot earns 1 less per second |
+
+Choose **Orders → Doctrine** and click a choice twice to confirm. Each stage locks in one choice for the match. Both require a completed lab. Stage two also needs a stage one choice and any completed research project.
+
+| Stage and price | Choices |
+|---|---|
+| 1 · 380 credits | **Automation** adds 1 credit per depot per second. **Vanguard** speeds capture by 35% and infantry training by 20%. **Survey corps** adds 25% sight and 15% research speed. |
+| 2 · 680 credits | **Relay exchange** adds 2 credits per secure relay per second. **Reserves** speeds mobile production by 20%. **Fortification** reduces building damage taken by 20% and increases engineer repairs by 30%. |
+
+## Research and promotions
+
+Every faction can complete all twelve projects. Work down each column, finishing one tier to unlock the next. Choose a project in any available column when you have enough credits.
+
+| Tier | Engineering | Fire control | Protection |
+|---|---|---|---|
+| I | **Heavy engineering** unlocks advanced factories and dreadnoughts | **Pulse calibration** adds 20% attack damage | **Adaptive armor** cuts damage to mobile units by 20% |
+| II | **Composite plating** cuts damage to ground vehicles by 18% | **Advanced optics** adds 15% range | **Self repair** restores 3 HP/s to mobile units |
+| III | **Rapid assembly** speeds construction by 25% | **Relay sync** speeds capture by 25% | **Field service** boosts repairs from engineers, repair jeeps and service bays by 30% |
+| IV | **Grid cores** adds 8 power per reactor | **War academy** adds 40% to XP gains | **Hull weave** restores 4 HP/s to powered buildings after 10 seconds without taking damage |
+
+Gold chevrons beside friendly health bars show Veteran, Elite and Ace rank. Select a mobile unit to see its rank and progress toward promotion. Hover for its bonuses. A group shows the number promoted and total XP. Each unit earns its own XP from combat, relay captures, repairs, interceptions, jamming and damage absorbed by barriers it projects.
+
+| Rank | XP needed | Damage and support rate | Damage taken |
+|---|---|---|---|
+| Rookie | 0 | Base | Base |
+| Veteran | 100 | +6% | −4% |
+| Elite | 250 | +10% | −7% |
+| Ace | 500 | +13% | −9% |
+
+These are the total bonuses at each rank. XP stays with a unit for that match, including after saving and resuming.
+
+## Match rules
+
+Choose **Match rules** in Skirmish and select **Apply rules**. Opponent strategy sets one of nine AI styles. Difficulty separately changes the pace and size of its forces.
+
+- **Relay control or destroy HQ** adds a second way to win. Hold at least three of five relays or two of three uncontested for 90 consecutive seconds. Losing that majority resets your clock.
+- **Supply links** connects completed buildings back to HQ across gaps of up to 23 units between edges. Disconnected queues run at 55%. Use **Orders** to locate an isolated producer and rebuild the missing link.
+- **Weather fronts** defaults to 90 seconds of clear conditions followed by a 30-second front, repeating. Grassland thunderstorms reduce sight by 22% and flight speed by 25%. Desert dust reduces sight by 38% and ground speed by 12%. Tundra whiteouts reduce sight by 26% and ground speed by 20%. Map Studio also offers seeded timing and adjustable strength. Watch the countdown and hover over it for details.
+
+## Reading the field
+
+Verdant Reach, Saffron Basin and Polar Divide each cover 1,120 by 756 game units. A central relay anchors two opposite pairs in each new skirmish. Grassland has an open diamond, Desert has four offset corners and Tundra has a staggered ridge. Campaigns use three relays with the central site shifted off the line between the other two. Restart reuses the same map.
+
+Right-click a relay label on the full map to send a group to its center. The segmented ring and percentage show capture progress. Check the minimap arc when looking elsewhere. On classic fields the rotating dishes and lights also mark the sites and their owners.
+
+At strategic zoom, squares are buildings, dots are ground units and chevrons are aircraft. Health cells show 20% each, or 10% up close. Amber tracks show construction or production and a blue track shows a dreadnought's shield. The moving gantry marks construction stages. Smoke can linger after a hit. Each firing group applies damage once per burst.
+
+Units can cruise at up to 3.45 times normal speed on long clear routes. They slow near opposition or their destination. Idle ground units can assist nearby allies. Engineers restore vehicles and buildings. Repair jeeps and service bays help nearby vehicles and aircraft. Assassins prioritize snipers when advancing with Q. Their dash lasts 2.1 seconds with a ten-second cooldown.
+
+Select a tower or preview its placement to see its reach. Rocket defenses reach 38 units and laser defenses reach 36 before bonuses. The orbital uplink charges for 20 powered seconds after construction, then 65 seconds between uses. Choose **Orbital strike** and click the field. Both sides see a 1.25-second warning.
+
+## Sky dreadnought
+
+Airstrips produce aircraft. After launch, aircraft stay in formation and can fight, capture and move without landing or rearming. Losing your last airstrip stops new aircraft production. Existing aircraft keep their orders. Only the shared mobile roster and normal production queues limit fleet size.
+
+Build a lab and research **Heavy engineering**, then choose **Units → Air**. A Sky dreadnought costs 1,950 credits and takes 34 seconds at the base production rate.
+
+Three firing groups favor ground targets. Each ship has 920 hull HP and a separate 340-point shield. Seven seconds after the last hit, the shield recovers 18 points per second unless the ship is jammed. When ordered together, a dreadnought and ground troops match pace.
+
+The five ships are Highwater (US), Zarya (Russia), Horizon (China), Hoshizora (Japan) and Vesper (Alien). Each has a four-view sheet in the gallery.
+
+## Campaign
+
+Choose a faction and any of its three acts. The menu suggests your first unfinished act. Read the briefing and watch the live objective below the clock. The pause menu repeats it. These 15 missions use classic unit rules, scripted reinforcements and mission objectives. The skirmish traits, doctrines and optional rules are disabled. Orders, plans and blueprints are available.
+
+Win Act 1 or 2 while holding uncontested relays to unlock **Relay link** in that faction's next briefing. Choose one earned direction (Center, North or South) to start with 35% capture progress on a neutral relay, or leave **Start fresh** selected. Replay the earlier act to unlock more directions in this browser.
+
+Protect your command center. Destroying the other HQ completes **White Horizon**. In other missions you still need the assigned objective. Replacing an original protected building cannot save a failed defense. **The Last Copy**, **High Survey** and **Echo Path** retain progress through interruptions. Other timed holds restart when their conditions break. See the [mission table](GAME_DESIGN_DOCUMENT.md#campaign-objectives) for exact targets.
+
+## Saving and review
+
+Press **Space** during solo play. **Overview** shows elapsed time, roster, promoted units still in play, relay control and research. Choose **Save match on this device** to keep your progress. One solo save slot replaces the previous save. Choose **Resume** in the same browser at the same location. The save includes terrain, relay positions, felled trees, camera, production, research, unit XP, groups, issued plans and recorded history. Earlier saves retain their map layout. Units without prior XP start as Rookies and previously docked aircraft resume in the air. Unissued drafts, current selection and temporary effects reset. Older saves can retain field sizes of 160 × 108, 320 × 216 or 640 × 432. Browser storage restrictions can prevent saving. Settings, victory check marks and the blueprint library are stored separately.
+
+Before leaving the result screen, open **Match review & replay**. Play or step through map samples, select a chart metric or click a key moment. Compare Economy, Production, Effectiveness and Technology. Check idle time on existing production lines before building more facilities. Samples start three seconds apart and thin out during long matches.
+
+## Multiplayer
+
+Open **Multiplayer → Open host manager → Internet → Start internet host** in the Windows release. Open the generated game address, choose **Multiplayer → Co-op vs AI → Create room**, then use **Copy invite**. The link is public while you host. Share it privately. Your friend can pick a different faction and join from a browser or the desktop app. Keep the host running until the game ends.
+
+Each commander has a separate army and production buildings. Both share the HQ, power, credits, research and vision. Select a partner's factory to train their units. If one commander leaves while the server stays up, the other can continue against the AI. In a 1 vs 1 match, leaving concedes.
+
+For two windows on one computer, choose **Local test**. For a home network, choose **Private LAN**. See [Multiplayer](Multiplayer.md) and [Windows host controls](Host/README.md) for ports and session settings.
+
+## Further reading
+
+[Game design](GAME_DESIGN_DOCUMENT.md) explains the choices and missions. [Architecture](ARCHITECTURE.md) covers data and extension points. [Feature matrix](FEATURE_MATRIX.md) tracks scope and acceptance criteria. See the [test report](TEST_REPORT.md), [performance report](PERFORMANCE_REPORT.md) and [balance lab](BALANCE_REPORT.md) for measurements.
+
+For Atlas maps, see the [system audit](MAP_SYSTEM_AUDIT.md), [generator specification](MAP_GENERATION_SPECIFICATION.md), [feature matrix](MAP_FEATURE_MATRIX.md), [balance report](MAP_BALANCE_REPORT.md), [performance report](MAP_PERFORMANCE_REPORT.md), [test report](MAP_TEST_REPORT.md) and [change log](MAP_CHANGELOG.md).
+
+## Models and source
+
+The 113 game models include 75 vehicles, 25 infantry figures and 13 shared structures. Blender contains editable scenes, GLB contains game exports, and Views contains matching front, side, top and back projections. The separate concept atlas represents the earlier art direction. Use the model projections for geometry.
+
+The gallery includes a Studio render link for 28 models. The Studio folder contains their editable Blender lighting setups and Cycles renders. These use the same geometry as the corresponding game models. The lighting and procedural materials differ between Cycles and the live Three.js view. To generate another render, run `blender -b --factory-startup --python Source/studio.py -- US-02` from this folder with the desired ID. It replaces the matching Studio files.
+
+See [Terrain surfaces](RTS/Terrain.md) for the terrain material credits. The game uses the bundled Three.js r180 library and embedded GLB and audio data. See vendor/LICENSE.txt. JavaScript simulation, mission data, networking, maps, navigation, audio and rendering live in RTS. The music, ambience and sound effects are bundled in RTS/soundbank.js. The gallery and game apply additional wear, reflection and surface textures at runtime in RTS/finish.js. External model viewers show the base materials and vertex shading.
+
+Model regeneration overwrites the corresponding native scenes and exports. Use a working copy if you have edited the models. From this folder with Blender 5.3 and Python on the path, run the commands below. The first command also accepts a space-separated list of model IDs after a double dash.
+
+```
+blender -b --factory-startup --python Source/build.py
+blender -b --factory-startup --python Source/capitals.py
+blender -b --factory-startup --python Source/infantry.py
+blender -b --factory-startup --python Source/buildings.py
+python Source/offline.py
+```
+
+Run the last command again after replacing GLBs. The Patina color layer carries baked shading. The Weathering UV layer stores edge exposure in U and inverse cavity depth in V in Blender. The GLB exporter flips V. To refresh a reference image, open the gallery, select the model, choose Four views and save the PNG under Views with its ID. Motion uses named pivots. Infantry have a simplified walking cycle. The gallery previews are separate from battlefield effects.
