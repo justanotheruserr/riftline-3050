@@ -15,7 +15,7 @@ For a private server of your own, start at step 1.
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Both clients and the host need v1.0.10 with protocol 14.** The [Windows host manager](Host/README.md#automatic-host-updates) checks for updates when opened. Finish any active match before reopening it.
+**Both clients and the host need v1.0.11 with protocol 15.** The [Windows host manager](Host/README.md#automatic-host-updates) checks for updates when opened. Finish any active match before reopening it.
 
 ## Co-op
 

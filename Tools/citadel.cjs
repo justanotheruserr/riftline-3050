@@ -178,7 +178,7 @@ test('Warp removes only ready friendly ships from orders and preserves stats thr
   assert.ok(sim.canWarp([ship],321,0))
   assert.ok(sim.canWarp([other],0,0))
   jammed.jammed=8
-  Object.assign(ship,{hp:815,shield:185,recharge:6,xp:250,rank:2})
+  Object.assign(ship,{hp:815,shield:185,recharge:6,xp:250,rank:4})
   const ids=[ship.id,second.id,third.id,other.id]
   assert.equal(sim.orders({action:'plan',groups:[{ids,points:[{x:-170,z:40}]}]}),'')
   assert.ok(ship.march)
@@ -211,7 +211,7 @@ test('Warp removes only ready friendly ships from orders and preserves stats thr
     }
   }
   assert.deepEqual(save(sim),save(restored))
-  assert.deepEqual([ship.hp,ship.shield,ship.xp,ship.rank],[815,185,250,2])
+  assert.deepEqual([ship.hp,ship.shield,ship.xp,ship.rank],[815,185,250,4])
   const recovering=fresh()
   recovering.restore(save(sim))
   recovering.step(.9)

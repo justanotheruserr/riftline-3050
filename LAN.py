@@ -27,8 +27,8 @@ ROOMS = {}
 LOCK = threading.Lock()
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 SIDES = {'US','RU','CN','JP','AX'}
-PROTOCOL = 14
-RELEASE = '1.0.10'
+PROTOCOL = 15
+RELEASE = '1.0.11'
 TICK_RATE = 20
 MAX_BODY = 24576
 MAX_PENDING = 524288
@@ -160,6 +160,9 @@ def validate(cmd, scale=7, sites=5):
         code = cmd.get('code')
         if not isinstance(code, str) or not code.replace('-', '').replace('_', '').isalnum() or len(code)>32:
             raise ValueError('Unknown unit')
+        if cmd['op'] == 'cancel' and code.startswith('B'):
+            if type(cmd.get('site')) is not int or not 1 <= cmd['site'] <= 2147483647:
+                raise ValueError('Invalid queued site')
     if cmd['op'] in ['build','order','rally','strike','citadel','warp']:
         validate_point(cmd, scale)
     if cmd['op'] in ['order','rally','stop','warp']:

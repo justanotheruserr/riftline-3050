@@ -41,7 +41,11 @@ window.createCommandUI=function(ctx){
    const face=k.toUpperCase(),item=el(id)
    item.setAttribute('aria-keyshortcuts',face)
    const badge=item.querySelector('small')
-   if(badge)badge.textContent=face
+   if(badge){
+    badge.textContent=face
+    badge.setAttribute('aria-hidden','true')
+    if(id!=='pilot')item.title=item.title.replace(/ \[[A-Z]\]$/,'')+' ['+face+']'
+   }
    const btn=button(captions[id],()=>{capture=id;bind()})
    const tag=document.createElement('kbd')
    tag.textContent=capture===id?'…':face;btn.append(tag);btn.classList.toggle('active',capture===id)

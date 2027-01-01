@@ -4,7 +4,7 @@ All 20 mobile units gained 16.3% to 26.4% base HP. All 13 structures gained 21.0
 
 After a six-second warning, an orbital strike destroys every mobile unit whose footprint touches the 10-unit blast zone at impact. Both armies are at risk. Shields, bunkers, rank and cover offer no protection. Enemy buildings take 480 base damage before Fortification. Friendly buildings are exempt.
 
-The first orbital strike requires 20 powered seconds. Further strikes require 180 powered seconds each. The Citadel cooldown starts on purchase and lasts 90 seconds. A Rookie shield jeep has a 16-second interval between activations, shortened by promotions. A dreadnought begins regenerating 18 shield points per second after 12 seconds without damage, provided it is free of jamming.
+The first orbital strike requires 20 powered seconds. Further strikes require 180 powered seconds each. The Citadel cooldown starts on purchase and lasts 90 seconds. An unpromoted shield jeep has a 16-second interval between activations, shortened by promotions. A dreadnought begins regenerating 18 shield points per second after 12 seconds without damage, provided it is free of jamming.
 
 A Citadel costs 1,200 credits. It blocks regular fire for up to 45 seconds after a two-second descent. Its 6,000 HP increases to 9,000 for deployments ordered after Citadel Lattice. It blocks the entire final hit and passes subsequent hits through. Orbital strikes bypass the dome. Warp Drive gives a dreadnought an escape option, but the ship cannot fire during the 1.6-second charge or 0.9-second recovery. A ship under fire can be destroyed before it jumps.
 

@@ -1,4 +1,13 @@
-# Riftline 3050 · 1.0.10
+# Riftline 3050 · 1.0.11
+
+- Grid, Line, Column, Wedge and Screen now space units by size. Long columns split into parallel files and large wedges fill the center.
+- Order a move or attack-move outside an orbital warning ring to scatter immediately. AI battlecruisers prioritize retreat and reserve a return jump after attacking.
+- Each unit earns ten Army ranks from Private through Captain. Promotions increase damage or support output and reduce incoming damage.
+- Hold Shift to place several buildings. Sites can wait for credits or power and charge only when construction starts. Use the queue to locate and cancel sites.
+- The lower-left controls take less space. Game audio recovers from interrupted playback and a silent mixer.
+- Multiplayer requires protocol 15 on both clients and the host. Reopen the v1.0.10 Host Manager to install the signed update.
+
+## 1.0.10
 
 - All sides can field 65 units, including queued recruits. Each team can build five supply depots, ten rocket turrets and ten laser turrets. The build menu shows the counts.
 - Hard AI scouts repeatedly, adapts its production and defense mix to sightings and Spy Agency scans, and launches larger attack groups. Offensive battlecruiser jumps require at least two ships.

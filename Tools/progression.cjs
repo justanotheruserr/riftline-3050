@@ -61,21 +61,46 @@ test('Combat awards actual damage and promotes once per rank across a save',()=>
   const damage=target.maxHp-target.hp
   close(tank.xp,damage*.18)
   sim.step(16)
-  assert.equal(tank.rank,1)
+  assert.equal(tank.rank,2)
   assert.equal(target.xp,0)
   const copy=fresh()
   copy.restore(saved(sim))
-  assert.equal(copy.units[0].rank,1)
+  assert.equal(copy.units[0].rank,2)
   const before=target.hp
   sim.step(1.83)
   close(before-target.hp,damage*1.06)
-  sim.step(85)
+  sim.step(200)
   copy.step(1.83)
-  copy.step(85)
+  copy.step(200)
   assert.deepEqual(saved(sim),saved(copy))
-  assert.equal(tank.xp,500)
-  assert.deepEqual(sim.events.filter(event=>event.type==='promotion').map(event=>event.rank),[1,2,3])
-  assert.deepEqual(copy.events.filter(event=>event.type==='promotion').map(event=>event.rank),[2,3])
+  assert.equal(tank.xp,1250)
+  const names=['Private First Class','Corporal','Sergeant','Staff Sergeant','Sergeant First Class',
+    'Master Sergeant','Sergeant Major','Lieutenant','Captain']
+  const promotions=game=>game.events.filter(event=>event.type==='promotion').map(event=>event.text)
+  assert.deepEqual(promotions(sim),names)
+  assert.deepEqual(promotions(copy),names.slice(2))
+})
+
+test('Each promotion improves individual attack, protection and treatment speed, including migrated saves',()=>{
+  const sim=fresh()
+  seed(sim,[['01',0,0,0],['I6',0,8,0],['01',0,14,0]],true)
+  const snapshot=saved(sim)
+  let damage=0,interval=Infinity,reduction=-1
+  for(const xp of [0,50,100,175,250,375,500,700,950,1250]){
+    for(const unit of snapshot.troops.slice(0,2))Object.assign(unit,{xp,rank:xp>=500?3:0})
+    sim.restore(snapshot)
+    const [tank,medic,privateTank]=sim.units
+    const armor=sim.unitInfo('01',null,tank),care=sim.unitInfo('I6',null,medic)
+    assert.ok(armor.damage>damage&&armor.damageReduction>reduction&&care.healInterval<interval)
+    assert.equal(sim.unitInfo('01',null,privateTank).damage,sim.defs['01'].damage)
+    assert.equal(UNIT_RANKS[privateTank.rank].name,'Private')
+    damage=armor.damage
+    reduction=armor.damageReduction
+    interval=care.healInterval
+  }
+  close(damage,sim.defs['01'].damage*1.2)
+  close(interval,sim.defs.I6.interval/1.2)
+  close(reduction,.12)
 })
 
 test('Repair crews gain XP only from actual repairs. Field service boosts healing',()=>{
@@ -90,7 +115,7 @@ test('Repair crews gain XP only from actual repairs. Field service boosts healin
     sim.step(40)
     close(patient.hp,patient.maxHp)
     close(crew.xp,(patient.maxHp-1)*.35)
-    assert.equal(crew.rank,1)
+    assert.equal(crew.rank,3)
     assert.equal(patient.xp,0)
   }
 })

@@ -50,7 +50,7 @@ test('both unupgraded towers get first contact against every compatible fully up
     const sim=fresh(),gap=defs[tower].range+def.r-.01
     const [gun,unit]=seed(sim,[[tower,0,0,0],[def.code,1,gap,0],...power(0,false),...power(1)],true)
     for(const key of sim.research)sim.players[1].tech[key]=true
-    Object.assign(unit,{xp:500,rank:3})
+    Object.assign(unit,{xp:UNIT_RANKS.at(-1).xp,rank:UNIT_RANKS.length-1})
     sim.stop([unit])
     sim.step(.05)
     assert.ok(sim.players[1].radar&&!sim.players[0].radar)

@@ -8,7 +8,7 @@ const {randomUUID} = require('node:crypto')
 const {invitedGame, gameFile, gamePage, hostedPage, pilotPermission} = require('./routing.cjs')
 
 const updates = require('./updates.cjs')
-const bundled = '1.0.10'
+const bundled = '1.0.11'
 const patches = path.join(app.getPath('userData'), 'game-releases')
 let root = app.getAppPath()
 let installedBuild = bundled

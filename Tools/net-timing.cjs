@@ -91,4 +91,22 @@ test('an input overtakes an idle poll, retries stay ordered and catch-up yields 
  await queued
  assert.deepEqual(orders,[[0,1],[1,1],[101,1]])
  assert.equal(room.netStatus.retrying,false)
+
+ const sites=sim.players[1].buildQueue=[{id:1,code:'B3'},{id:2,code:'B3'}]
+ const cancellations=[]
+ sim.defs={B3:{}}
+ sim.cancelBuild=(id,team)=>{cancellations.push([id,team])}
+ assert.equal(room.view.cancelBuild(1),'')
+ const cancelling=room.timer.run()
+ const cancellation=replies[5].request.commands[0]
+ assert.deepEqual(cancellation,{op:'cancel',code:'B3',site:1})
+ sites.shift()
+ replies[5].respond(frame(103,[[103,1,cancellation]]))
+ await cancelling
+ assert.deepEqual(cancellations,[],'late cancellation must not remove the next order')
+ assert.equal(room.view.cancel('B3'),'')
+ const retryCancel=room.timer.run()
+ replies[6].respond(frame(104,[[104,1,replies[6].request.commands[0]]]))
+ await retryCancel
+ assert.deepEqual(cancellations,[[2,1]])
 })

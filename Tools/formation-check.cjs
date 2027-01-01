@@ -11,10 +11,11 @@ const distance = (left, right) => Math.hypot(left.x - right.x, left.z - right.z)
 const snapshot = sim => JSON.parse(JSON.stringify(sim.snapshot()))
 
 function line(sim, codes) {
-  const spacing = Math.max(...codes.map(code => sim.defs[code].span || sim.defs[code].r * 2)) + .4
-  const units = seed(sim, codes.map((code, index) =>
-    [code, 0, 0, spacing * (index - (codes.length - 1) / 2)]), true)
+  const units = seed(sim, codes.map((code, index) => [code, 0, 0, index]), true)
   assert.equal(sim.orders({action:'set', ids:ids(units), formation:'line'}), '')
+  const center = (units.length - 1) / 2
+  const slots = formationSlots(units, 100, center, sim.defs)
+  if (slots) units.forEach((unit,index) => { unit.z = slots[index].z - center })
   return units
 }
 
@@ -23,6 +24,40 @@ function useScale(context, scale) {
   context.after(() => { global.FIELD = previous })
   global.FIELD = {...previous, scale, halfX:80*scale, halfZ:54*scale, baseX:58*scale, baseZ:21*scale}
 }
+
+for (const formation of ['grid','line','column','wedge','screen']) {
+  test(formation+' packs mixed footprints without clipping or pushing support ahead', () => {
+    const sim = fresh()
+    const codes = ['01','02','03','04','01','06','05A','05D','I1','I2','I3','I5','I6','I2','I1','11','08','07','09','05F']
+    const units = seed(sim,codes.map(code => [code,0,0,0]),true)
+    const radius = unit => Math.max(unit.r,(sim.defs[unit.code].span||0)/2)
+    assert.equal(sim.orders({action:'set',ids:ids(units),formation}),'')
+    const slots = formationSlots(units,100,0,sim.defs)
+    assert.ok(spread(slots.map(slot=>slot.z))<36)
+    assert.ok(spread(slots.map(slot=>slot.x))<48)
+    for (const index of [11,12]) assert.ok(slots[index].x<slots[0].x-2)
+    for (const positions of [slots,formationSlots(units,-320,216,sim.defs)]) {
+      units.forEach((unit,index)=>{
+        const point=positions[index]
+        assert.ok(Math.abs(point.x)+radius(unit)<=320.001&&Math.abs(point.z)+radius(unit)<=216.001)
+        for(let prior=0;prior<index;prior++){
+          if(unit.air!==units[prior].air)continue
+          assert.ok(distance(point,positions[prior])>=radius(unit)+radius(units[prior]))
+        }
+      })
+    }
+  })
+}
+
+test('a large wedge has one point and fills its center as it fans out',()=>{
+  const sim=fresh()
+  const units=seed(sim,Array.from({length:21},()=>['01',0,0,0]),true)
+  assert.equal(sim.orders({action:'set',ids:ids(units),formation:'wedge'}),'')
+  const slots=formationSlots(units,100,0,sim.defs)
+  const rows=[...new Set(slots.map(slot=>slot.x))].sort((a,b)=>b-a)
+  assert.deepEqual(rows.map(x=>slots.filter(slot=>slot.x===x).length),[1,2,3,4,5,6])
+  assert.ok(spread(slots.map(slot=>slot.z))<26)
+})
 
 for (const scale of [2, 4, 7, 10]) {
   test('short and long orders use the same natural pace on scale ' + scale, context => {

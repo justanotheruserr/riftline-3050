@@ -12,7 +12,7 @@ async function run(){
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   const src=fs.readFileSync(path.join(root,'RTS/game.js'),'utf8')
-  const expose=' window.check=()=>({sim,ui,pos,hud,mode,sound}); function draw(now)'
+  const expose=' window.check=()=>({sim,ui,pos,ground,hud,mode,sound}); function draw(now)'
   await page.route('**/RTS/game.js',route=>route.fulfill({contentType:'application/javascript',body:
    src.replace('let nextSeed=rollSeed()','let nextSeed=3050').replace(' function draw(now)',expose)}))
   await page.addInitScript(()=>localStorage.setItem('riftline.client.1',JSON.stringify({mute:true,graphics:'fast'})))
@@ -21,6 +21,7 @@ async function run(){
   await page.waitForFunction(()=>check().sim?.time>0)
   await page.evaluate(()=>{
    const {sim,sound}=check()
+   window.stepGame=sim.step
    sim.step=()=>{}
    window.spoken=[]
    sound.warning=(...keys)=>spoken.push(keys)
@@ -29,6 +30,20 @@ async function run(){
    resources(124.3,1)
   })
   const entry=code=>page.locator('#catalog [data-code="'+code+'"]')
+  const nextSite=(code='B12')=>page.evaluate(code=>{
+   const {sim,ground}=check()
+   for(let x=200;x<=900;x+=24)for(let y=140;y<=520;y+=24){
+    if(!document.elementFromPoint(x,y)?.closest('#field'))continue
+    const pt=ground(x,y)
+    if(!sim.checkBuild(code,pt.x,pt.z))return {x,y}
+   }
+   throw Error('No free construction site in view')
+  },code)
+  const placeSite=async code=>{
+   assert.equal(await page.evaluate(()=>check().mode),code)
+   const point=await nextSite(code)
+   await page.mouse.click(point.x,point.y)
+  }
   const expectWarning=async(message,...keys)=>{
    const text=await page.locator('.purchaseWarning').innerText()
    assert.match(text,message)
@@ -45,16 +60,39 @@ async function run(){
   assert.match(await page.locator('#tip').innerText(),/186 credits and 2 power/)
   assert.deepEqual(await page.evaluate(()=>spoken),[])
   await page.keyboard.press('Enter')
-  await expectWarning(/186 credits and 2 power/,'both')
+  await page.keyboard.down('Shift')
+  await placeSite('B9')
+  await expectWarning(/Queued.*186 credits and 2 power/,'both')
+  await page.keyboard.up('Shift')
+  await placeSite('B9')
+  await expectWarning(/Queued.*186 credits and 2 power/,'both')
   assert.equal(await page.evaluate(()=>check().mode),'')
+  assert.deepEqual(await page.evaluate(()=>[check().sim.players[0].credits,check().sim.players[0].buildQueue.length]),[124.3,2])
+  assert.match(await page.locator('#showSite').innerText(),/Site 1\/2.*186 credits and 2 power/s)
+  if(process.argv[2])await page.screenshot({path:path.join(process.argv[2],'queued-sites.jpg'),quality:92})
+  await page.click('#nextSite')
+  assert.match(await page.locator('#showSite').innerText(),/Site 2\/2/)
+  await page.click('#cancelSite')
+  assert.equal(await page.evaluate(()=>check().sim.players[0].buildQueue[0].id),1)
+  await page.click('#cancelSite')
+  assert.equal(await page.locator('#buildQueue').isVisible(),false)
+  await page.evaluate(()=>check().ui.jump(own('B1')))
   await page.evaluate(()=>resources(500,-3))
+  await page.click('#tabs [data-id=build]')
   await entry('B4').evaluate(button=>button.click())
-  await expectWarning(/8 power.*reactor/is,'power','reactor')
+  await placeSite('B4')
+  await expectWarning(/Queued.*8 power.*reactor/is,'power','reactor')
+  await page.click('#tabs [data-id=build]')
+  assert.match(await entry('B4').innerText(),/1 queued/i)
+  await entry('B4').click({button:'right'})
+  assert.equal(await page.locator('#buildQueue').isVisible(),false)
   await entry('B11').evaluate(button=>button.click())
   await expectWarning(/Heavy engineering/,'research')
   await page.evaluate(()=>{own('B3').hp=0;resources(40,50)})
   await entry('B3').evaluate(button=>button.click())
-  await expectWarning(/380 credits/,'credits')
+  await placeSite('B3')
+  await expectWarning(/Queued.*380 credits/,'credits')
+  await page.click('#cancelSite')
   await page.click('#tabs [data-id=train]')
   await entry('I6').evaluate(button=>button.click())
   await expectWarning(/130 credits.*supply depot/is,'credits','depot')
@@ -79,8 +117,28 @@ async function run(){
   assert.equal(await page.evaluate(()=>check().mode),'B12')
   await page.evaluate(()=>resources(50,50))
   await page.mouse.click(center.x,center.y)
-  await expectWarning(/275 credits/,'credits','depot')
+  await expectWarning(/Site occupied/,'site')
+  await page.evaluate(()=>resources(1400,50))
+  const placement=()=>page.evaluate(()=>[check().mode,check().sim.players[0].credits,
+   check().sim.units.filter(unit=>!unit.team&&unit.code==='B12'&&unit.progress===0).length])
+  await page.keyboard.down('Shift')
+  const first=await nextSite()
+  await page.mouse.click(first.x,first.y)
+  assert.deepEqual(await placement(),['B12',1075,1])
+  await page.mouse.click(first.x,first.y)
+  await expectWarning(/Site occupied/,'site')
+  assert.deepEqual(await placement(),['B12',1075,1])
+  const second=await nextSite()
+  await page.mouse.click(second.x,second.y)
+  assert.deepEqual(await placement(),['B12',750,2])
+  await page.keyboard.up('Shift')
+  const third=await nextSite()
+  await page.mouse.click(third.x,third.y)
+  assert.deepEqual(await placement(),['',425,3])
+  await page.click('#tabs [data-id=build]')
+  await entry('B12').click()
   await page.keyboard.press('Escape')
+  assert.deepEqual(await placement(),['',425,3])
   await page.click('#ops')
   await page.click('[data-tool=layouts]')
   await page.evaluate(()=>{
@@ -90,8 +148,17 @@ async function run(){
    check().ui.place(own('B1'))
   })
   await expectWarning(/300 credits and 7 power/,'both')
+  await page.evaluate(()=>{check().ui.close();resources(0,10)})
+  await page.click('#tabs [data-id=build]')
+  await entry('B12').click()
+  await placeSite('B12')
+  await expectWarning(/Queued.*325 credits/,'credits','depot')
+  assert.equal(await page.locator('#buildQueue').isVisible(),true)
+  await page.evaluate(()=>{resources(325,10);stepGame(.05);check().hud()})
+  assert.equal(await page.locator('#buildQueue').isVisible(),false)
+  assert.equal(await page.evaluate(()=>check().sim.units.filter(unit=>!unit.team&&unit.code==='B12'&&unit.progress<1).length),4)
   assert.deepEqual(errors,[])
-  console.log('Chrome verified silent inspection, credit and power deficits, depot advice, technology, producer, queue, placement and full layout warnings.')
+  console.log('Chrome verified Shift placement, queued sites, both cancellation methods, resource warnings, technology, production and layout warnings.')
  }finally{await browser.close()}
 }
 run().catch(err=>{console.error(err);process.exitCode=1})

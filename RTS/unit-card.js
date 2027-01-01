@@ -76,7 +76,15 @@ function createUnitCard({inspect,thumbnail,enabled}){
   if(cost)details.push('◆ '+number(cost))
   if(seconds)details.push(number(seconds)+'s')
   if(enemy)details.push('Base stats')
-  else if(data.veterancy)details.push(window.UNIT_RANKS[rank].name+' · '+number(Math.floor(xp))+' XP')
+  else if(data.veterancy){
+   const current=window.UNIT_RANKS[rank],next=window.UNIT_RANKS[rank+1]
+   details.push(current.name+' · '+number(Math.floor(xp))+' XP')
+   details.push(next?next.name+' at '+number(next.xp)+' XP':'Maximum rank')
+   if(rank){
+    const skill=data.healing?'healing speed':data.code==='I5'?'repair speed':data.supportRange?'damage and support speed':'damage'
+    details.push('+'+Math.round(current.bonus*100)+'% '+skill+' · −'+Math.round(current.reduction*100)+'% damage taken')
+   }
+  }
   else if(data.progress<1)details.push(Math.floor(data.progress*100)+'% built')
   const line=find('Line')
   line.hidden=!details.length

@@ -1320,16 +1320,21 @@ async function boot(){
   if(issue.reason==='queued')return 'Queued · Right-click to cancel'
   return issue.message
  }
- function blockedPurchase(error,action){
+ function purchaseHint(code,issue){
+  if(!issue)return ''
+  return code[0]==='B'&&!sim.canBuy(code,productionSeat(code))?'Queue site · '+issue.message:purchaseMessage(issue)
+ }
+ function blockedPurchase(error,action,waiting=null){
   const {code,commander,items}=action
   const layout=action.action==='layout'
   if(!layout&&!Object.hasOwn(sim.defs,code))return log(error,true)
-  const issue=layout?sim.previewLayout(action).issue:sim.purchaseIssue(code,commander??productionSeat(code))
+  const invalidSite=siteWarnings.has(error)||error==='Build closer to your base'
+  const issue=layout?sim.previewLayout(action).issue:invalidSite?null:waiting||sim.purchaseIssue(code,commander??productionSeat(code))
   const reason=issue?.reason||(error==='Build closer to your base'?'closer':siteWarnings.has(error)?'site':'')
   if(!reason||reason==='unavailable')return log(error,true)
   const voice=producerWarnings[reason]||reason
   const name=layout?'Layout':title(code,producerFaction(code))
-  const text=issue?purchaseMessage(issue):error
+  const text=waiting?'Queued · '+waiting.message:issue?purchaseMessage(issue):error
   const cues=[voice]
   let hint=''
   if(reason==='credits'&&code!=='B3'&&!items?.some(item=>item.code==='B3')&&
@@ -1341,7 +1346,7 @@ async function boot(){
    cues.push('reactor')
   }
   $('log').querySelector('.purchaseWarning')?.remove()
-  const notice=log(name+' · '+text,true,null,null)
+  const notice=log(name+' · '+text,!waiting,null,null)
   notice.className='purchaseWarning'
   if(hint){
    const help=document.createElement('span')
@@ -1490,8 +1495,9 @@ async function boot(){
  }
  function catalogTip(){
   const issue=hover?sim.purchaseIssue(hover,productionSeat(hover)):null
-  const error=issue?purchaseMessage(issue):''
+  const error=purchaseHint(hover,issue)
   if(tab!=='tech'){
+   if(tab==='build'&&sim.players[0].buildQueue.some(site=>site.code===hover))return 'Right-click to cancel the latest site'
    if(error)return '<strong>'+error+'</strong>'
    if(tab==='build'&&sim.defs[hover]?.unique)return sim.defs[hover].desc
    if(tab==='train'&&hover)return 'Click to queue · Right-click to cancel'
@@ -1569,8 +1575,8 @@ async function boot(){
    if(!unit.building){
     const rank=ranks[unit.rank],next=ranks[unit.rank+1],xp=Math.floor(unit.xp)
     const progress=next?(xp-rank.xp)/(next.xp-rank.xp):1
-    extra='<div class="experience"><strong>'+rank.name+'</strong><div class="xpTrack"><div style="width:'+progress*100+'%"></div></div>'+xp+(next?' / '+next.xp:'')+' XP</div>'
-    hint=(next?next.name+' at '+next.xp+' XP':'Maximum rank')+(unit.rank?' · +'+Math.round(rank.bonus*100)+'% damage and support · '+Math.round(rank.reduction*100)+'% less damage taken':'')
+    extra='<div class="experience"><strong>'+rank.abbr+'</strong><div class="xpTrack"><div style="width:'+progress*100+'%"></div></div>'+xp+(next?' / '+next.xp:'')+' XP</div>'
+    hint=rank.name+' · '+(next?next.name+' at '+next.xp+' XP':'Maximum rank')+(unit.rank?' · +'+Math.round(rank.bonus*100)+'% damage and support · '+Math.round(rank.reduction*100)+'% less damage taken':'')
     const cover=coverPercent(unit)
     if(cover){
      bonus='<span class="coverBonus">Cover '+cover+'%</span>'
@@ -1597,7 +1603,9 @@ async function boot(){
    if(covered)badge=covered+' covered'
    const total=selected.reduce((sum,member)=>sum+(member.xp||0),0)
    extra='<div class="experience"><strong>'+promoted+' promoted</strong> '+Math.floor(total)+' XP total</div>'
-   hint=ranks.map((level,index)=>level.name+' '+selected.filter(member=>member.rank===index).length).join(' · ')
+   const totals=Array(ranks.length).fill(0)
+   for(const member of selected)totals[member.rank||0]++
+   hint=totals.flatMap((count,index)=>count?[ranks[index].abbr+' '+count]:[]).join(' · ')
   }
   const incoming=selected.filter(u=>u.underAttackUntil>sim.time).length
   const engaged=selected.filter(u=>u.engagedUntil>sim.time).length
@@ -1667,6 +1675,35 @@ async function boot(){
   if($('mini').title!==hint)$('mini').title=hint
   $('mini').style.cursor=target?'crosshair':''
  }
+ let focusedSite=0
+ function constructionStatus(sites){
+  $('buildQueue').hidden=!sites.length
+  if(!sites.length){focusedSite=0;return}
+  const index=Math.max(0,sites.findIndex(site=>site.id===focusedSite))
+  const site=sites[index],name=title(site.code),def=sim.defs[site.code]
+  const wait=sim.buildWait(site.id)||'Ready to start'
+  const button=$('showSite')
+  button.querySelector('b').textContent='Site '+(index+1)+'/'+sites.length+' · '+(partner(site)?'Ally · ':'')+name
+  button.querySelector('small').textContent=wait
+  button.title='Locate '+name+' · '+def.cost+' credits'+(def.power>0?' · '+def.power+' power':'')+' · '+wait
+  button.onclick=()=>ui.jump(site)
+  $('nextSite').hidden=sites.length===1
+  $('nextSite').onclick=()=>{
+   const next=sites[(index+1)%sites.length]
+   focusedSite=next.id
+   ui.jump(next)
+   constructionStatus(sites)
+  }
+  const cancel=$('cancelSite')
+  cancel.title='Cancel '+name+' · Site '+(index+1)
+  cancel.setAttribute('aria-label',cancel.title)
+  cancel.onclick=()=>{
+   const error=sim.cancelBuild(site.id)
+   if(error)return log(error,true)
+   log(name+' canceled',false,null,'cancel')
+   hud()
+  }
+ }
  function queueStatus(units,queue){
   const button=$('queueStatus')
   button.hidden=!queue.length
@@ -1699,11 +1736,12 @@ async function boot(){
   $('intel').textContent=p.sweep?'SPY SCAN · '+Math.ceil(p.sweep.until-sim.time)+'s':p.radar?'RADAR ONLINE':'LOCAL INTEL'
   selectionPanel(p)
   const rally=selected.some(canRally),button=$('attack')
+  $('actions').classList.toggle('hasTroops',selected.some(unit=>!unit.building&&unit.hp>0))
   if(rally!==button.classList.contains('rally')){
    button.classList.toggle('rally',rally)
    button.querySelector('svg path').setAttribute('d',rally?'M5 21V3m0 1h15l-4 5 4 5H5':'M4 5l7 7-7 7m8-14 7 7-7 7')
    button.querySelector('svg').nextSibling.textContent=rally?'Rally ':'Attack-move '
-   button.title=rally?'Set rally on the battlefield or minimap':'Click a destination and engage enemies along the way'
+   button.title=(rally?'Set rally on the battlefield or minimap':'Click a destination and engage enemies along the way')+' ['+button.getAttribute('aria-keyshortcuts')+']'
   }
   if(mode==='rally'&&!rally)mode=''
   button.classList.toggle('active',mode==='advance'||mode==='rally')
@@ -1713,11 +1751,13 @@ async function boot(){
   $('hold').setAttribute('aria-pressed',String(holding))
   ui.refresh(units,queue)
   queueStatus(units,queue)
+  constructionStatus(p.buildQueue)
   sound.weather(!!sim.weather?.active)
   for(const b of $('catalog').querySelectorAll('button')){
    const k=b.dataset.code,owner=productionSeat(k),err=sim.canBuy(k,owner)
    const train=tab==='train'&&online?.coop
-   const q=train?units.filter(u=>u.commander===owner).flatMap(u=>u.queue).filter(v=>v.code===k):queue.filter(v=>v.code===k)
+   const orders=tab==='build'?p.buildQueue:train?units.filter(u=>u.commander===owner).flatMap(u=>u.queue):queue
+   const q=orders.filter(v=>v.code===k)
    if(train){
     const image=b.querySelector('img'),modelId=key(k,online.sides[owner])
     if(image&&image.dataset.model!==modelId){
@@ -1734,12 +1774,15 @@ async function boot(){
    b.classList.toggle('queued',!!q.length)
    b.setAttribute('aria-disabled',String(!!err&&!q.length))
    const limit=sim.defs[k].limit
-   const count=limit?' · '+units.filter(unit=>unit.code===k&&unit.hp>0).length+'/'+limit:''
+   const count=limit?' · '+(units.filter(unit=>unit.code===k&&unit.hp>0).length+q.length)+'/'+limit:''
    const cost=b.querySelector('span'),value=p.tech[k]?'✓ Done':'◆ '+sim.defs[k].cost+count
    if(cost.textContent!==value)cost.textContent=value
    const badge=b.querySelector('em')
    badge.hidden=!q.length
-   if(q.length){
+   if(q.length&&tab==='build'){
+    badge.textContent=q.length+' queued'
+    b.style.setProperty('--progress','0%')
+   }else if(q.length){
     const progress=Math.floor(q[0].progress*100)+'%'
     badge.textContent=(q.length>1?q.length+' × ':'')+progress
     b.style.setProperty('--progress',progress)
@@ -2564,6 +2607,17 @@ async function boot(){
   }
   c.restore()
   showBuildBoundary()
+  sim.players[0].buildQueue.forEach((site,index)=>{
+   const point=pos(site),radius=max(9,sim.defs[site.code].r*scale)
+   if(point.x<-radius||point.y<-radius||point.x>width-rail+radius||point.y>height+radius)return
+   const color=partner(site)?'#d7bfff':'#ffcc79'
+   c.save()
+   c.setLineDash([5,4])
+   ring(point,radius,color,true)
+   c.setLineDash([])
+   label(point,String(index+1),color)
+   c.restore()
+  })
   if((mode==='B4'||mode==='B5')&&mouse.x<width-rail)showReach(ground(mouse.x,mouse.y),mode,true)
   else if(selected.length===1){
    const tower=selected[0]
@@ -2650,8 +2704,11 @@ async function boot(){
   }
   else if(mode){
    const pt=ground(mouse.x,mouse.y),error=sim.checkBuild(mode,pt.x,pt.z)
-   $('mode').textContent=title(mode)+' · '+(error||'Click to build')+'   /   Esc cancels'
-   if(mouse.x<width-rail)ring(mouse,sim.defs[mode].r*scale,error?'#ff6242':'#b8ff73',true)
+   const waiting=!error&&sim.purchaseIssue(mode,productionSeat(mode))
+   const hint=sim.defs[mode].unique?'':' · Shift-click to repeat'
+   const action=waiting?'Click to queue · '+waiting.message:'Click to build'
+   $('mode').textContent=title(mode)+' · '+(error||action)+hint+' · Esc cancels'
+   if(mouse.x<width-rail)ring(mouse,sim.defs[mode].r*scale,error?'#ff6242':waiting?'#ffcc79':'#b8ff73',true)
   }
   if(drag?.button===0){
    const w=mouse.x-drag.x,h=mouse.y-drag.y
@@ -2720,7 +2777,7 @@ async function boot(){
   spawnFx('order',target||pt,.57,target?.team?clr(1):'#e0ff89',1.3)
   sound.cue(append?'queue':target?.team?'attack':'move',selected[0])
  }
- function place(pt){
+ function place(pt,repeat=false){
   if(mode==='rally')return setRally(pt)
   if(ui.placing())return ui.place(pt)
   if(mode==='advance'){
@@ -2730,10 +2787,13 @@ async function boot(){
    else{sound.cue('attack',selected[0]);spawnFx('order',pt,.6,'#ffbf67',1.6)}
    mode='';hud();return
   }
+  const waiting=!assets[mode]&&sim.purchaseIssue(mode,productionSeat(mode))
   const err=assets[mode]?assets[mode].use(pt):sim.build(mode,pt.x,pt.z)
   if(err)return assets[mode]?log(err,true):blockedPurchase(err,{code:mode})
   $('log').querySelector('.purchaseWarning')?.remove()
-  mode='';sound.cue('place');hud()
+  if(waiting)blockedPurchase(waiting.message,{code:mode},waiting)
+  if(!repeat||assets[mode]||sim.defs[mode].unique)mode=''
+  sound.cue(waiting?'queue':'place');hud()
  }
  const field=$('field'),mini=$('mini')
  const pilot=createFirstPerson({
@@ -2757,7 +2817,7 @@ async function boot(){
    const model=key(code,faction),item=roster[model],enemy=!!unit?.team
    const ally=unit?partner(unit):online?.coop&&productionSeat(code)!==online.seat
    const issue=unit?null:sim.purchaseIssue(code,productionSeat(code))
-   return {...data,model,enemy,faction,requirement:issue?purchaseMessage(issue):'',
+   return {...data,model,enemy,faction,requirement:purchaseHint(code,issue),
     relation:enemy?'Enemy':ally?'Ally':unit?'Friendly':code.startsWith('B')?'Build':'Production',
     name:item.kit||item.name,role:item.kit?item.name+' · '+item.role:item.role,
     power:-sim.defs[code].power+(code==='B12'&&!enemy&&sim.players[0].tech.reactors?8:0),
@@ -2779,7 +2839,7 @@ async function boot(){
    })
    return command(relayOrder(mouse),target,e.shiftKey)
   }
-  if(mode&&e.button===0)return place(routeMode()?relayOrder(mouse):ground(mouse.x,mouse.y))
+  if(mode&&e.button===0)return place(routeMode()?relayOrder(mouse):ground(mouse.x,mouse.y),e.shiftKey)
   drag={...mouse,button:e.button,focusX,focusZ}
   field.setPointerCapture(e.pointerId)
  }

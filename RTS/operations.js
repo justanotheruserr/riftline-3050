@@ -104,7 +104,7 @@
    }
   }
   function completed(unit){
-   if(unit.hunt)return false
+   if(unit.hunt||unit.scatter)return false
    if(unit.target?.hp>0){
     if(unit.target.team!==unit.team)return false
     if((unit.code==='I5'||unit.code==='I6')&&unit.target.hp<unit.target.maxHp)return false

@@ -66,6 +66,13 @@ with patch.object(LAN.time, 'perf_counter', return_value=100) as clock:
     assert sync(guest,20,samples=[[1,65]])['verified']==1
     assert not LAN.ROOMS[host['code']]['pending']
     LAN.validate(dict(op='warp',x=560,z=-378,ids=[3,5,9]))
+    LAN.validate(dict(op='cancel',code='B3',site=12))
+    for site in [None,False,0,-1,1.25,'12']:
+        try:
+            LAN.validate(dict(op='cancel',code='B3',site=site))
+        except ValueError:
+            continue
+        raise AssertionError('Invalid construction cancellation accepted')
     LAN.validate(dict(op='orders',action='layout',x=0,z=0,items=[dict(code='B14',x=0,z=0),dict(code='B15',x=1,z=1)]))
     for invalid in [dict(x=561,z=0),dict(x=0,z=-379),dict(x=0),dict(x=False,z=0),dict(x=0,z=0,commander=0)]:
         try:

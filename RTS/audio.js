@@ -1,5 +1,6 @@
 function soundEngine(){
  let ctx,master,loading,session=0,front=false,paused=true,climate,returns
+ let meter,monitor,retryAt=0
  const tracks={},bank={},loops=[],voices=new Set(),recent=new Map(),buttons=new Set()
  const warningClips=new Map()
  let speaking=null
@@ -131,8 +132,48 @@ function soundEngine(){
   }
   return {input,outputs}
  }
+ function resumeAudio(){
+  if(!ctx||paused||ctx.state==='closed')return
+  ctx.resume()?.catch(()=>{})
+ }
+ function monitorOutput(){
+  // Offline renderers control the audio clock themselves.
+  if(!meter||!ctx.addEventListener)return
+  const observer=monitor=new AbortController()
+  const {signal}=observer
+  const samples=new Float32Array(meter.fftSize)
+  let previous=-1,silent=0,started=ctx.state==='running'
+  function recover(){
+   if(paused||document.hidden||signal.aborted)return
+   if(ctx.state==='running')started=true
+   if(ctx.state==='closed'||started&&silent>=3){
+    if(performance.now()<retryAt)return
+    retryAt=performance.now()+10000
+    start(climate,true)
+   }else if(ctx.state!=='running')resumeAudio()
+  }
+  ctx.addEventListener('statechange',recover,{signal})
+  for(const name of ['focus','pageshow','pointerdown','keydown'])window.addEventListener(name,recover,{signal,capture:true})
+  document.addEventListener('visibilitychange',recover,{signal})
+  const timer=setInterval(()=>{
+   if(paused||document.hidden||document.getElementById('mute').checked){
+    silent=0;previous=-1
+    return
+   }
+   const stalled=ctx.currentTime===previous
+   previous=ctx.currentTime
+   const continuous=bank.music&&document.getElementById('score').value>0||
+    bank[climate]&&document.getElementById('ambience').value>0
+   if(continuous)meter.getFloatTimeDomainData(samples)
+   const quiet=continuous&&!samples.some(sample=>Math.abs(sample)>1e-8)
+   silent=stalled||quiet?silent+1:0
+   recover()
+  },1000)
+  signal.addEventListener('abort',()=>clearInterval(timer),{once:true})
+ }
  function stop(){
   ++session;paused=true
+  monitor?.abort()
   clearWarnings()
   for(const src of loops)src.stop()
   loops.length=0
@@ -148,13 +189,24 @@ function soundEngine(){
   if(returns)for(const pair of returns)for(const out of pair.outputs)out.disconnect()
   returns=null
  }
- async function start(theme){
+ async function start(theme,rebuild=false){
   if(!window.AudioContext)return
+  let replacement
+  if(rebuild||ctx?.state==='closed'){
+   // Keep monitoring the existing stream if the output device is temporarily absent.
+   try{replacement=new AudioContext({latencyHint:'balanced'})}catch{return}
+  }
   stop()
   const token=session
-  climate=theme;front=paused=false
-  ctx??=new AudioContext()
-  ctx.resume()
+  climate=theme;paused=false
+  if(!rebuild){front=false;retryAt=0}
+  if(replacement){
+   if(ctx.state!=='closed')ctx.close().catch(()=>{})
+   ctx=replacement
+   master=meter=null
+  }
+  ctx??=new AudioContext({latencyHint:'balanced'})
+  resumeAudio()
   if(!master){
    master=ctx.createGain()
    const compressor=ctx.createDynamicsCompressor()
@@ -164,14 +216,21 @@ function soundEngine(){
    compressor.attack.value=.003
    compressor.release.value=.2
    master.connect(compressor).connect(ctx.destination)
+   if(ctx.createAnalyser&&!ctx.startRendering){
+    meter=ctx.createAnalyser()
+    meter.fftSize=1024
+    compressor.connect(meter)
+   }
    for(const k of ['score','ambience','effects']){
     tracks[k]=ctx.createGain()
     tracks[k].connect(master)
    }
-   for(const [key,encoded] of Object.entries(window.RIFTLINE_WARNINGS||{}))warningClips.set(key,decode(encoded))
-   loading=Promise.all(Object.entries({...window.SOUNDS,...window.RIFT_FOLEY}).map(async([key,encoded])=>{
-    bank[key]=await decode(encoded)
-   }))
+   if(!loading){
+    for(const [key,encoded] of Object.entries(window.RIFTLINE_WARNINGS||{}))warningClips.set(key,decode(encoded))
+    loading=Promise.all(Object.entries({...window.SOUNDS,...window.RIFT_FOLEY}).map(async([key,encoded])=>{
+     bank[key]=await decode(encoded)
+    }))
+   }
   }
   level(true)
   const taps=reflections[theme]||reflections.grass
@@ -189,6 +248,7 @@ function soundEngine(){
   }
   loop('music',.58,'score')
   loop(theme,.95,'ambience')
+  monitorOutput()
  }
  function spatial(point,radius=32){
   const dx=point.x-camera.x,dz=point.z-camera.z
@@ -205,7 +265,7 @@ function soundEngine(){
   if(Object.keys(camera).every(key=>camera[key]===view[key]))return
   Object.assign(camera,view)
   for(const engine of engines.values()){
-   if(ctx.currentTime>=engine.until-.51)continue
+   if(ctx.currentTime>=engine.fadeAt)continue
    const space=spatial(engine.point,engine.radius)
    engine.level=space.gain
    engine.gain.gain.setTargetAtTime(space.gain*engine.volume,ctx.currentTime,.06)
@@ -314,13 +374,15 @@ function soundEngine(){
   engine.level=space.gain
   engine.volume=(point.air?.125:.145)*min(1,.45+.55*pace)
   if(cockpit)engine.volume*=pace<.15?.7:1.18
-  engine.until=now+.86
+  // Slow formations send motion updates up to 504 ms apart, plus frame delays.
+  engine.fadeAt=now+(cockpit?.9:.7)
+  engine.until=engine.fadeAt+.51
   src.playbackRate.setTargetAtTime(engine.base*(.76+.24*pace),now,.11)
   filter.frequency.setTargetAtTime(space.cutoff,now,.06)
   side.pan.setTargetAtTime(space.pan,now,.055)
   gain.gain.cancelScheduledValues(now)
   gain.gain.setTargetAtTime(space.gain*engine.volume,now,.05)
-  gain.gain.setTargetAtTime(0,now+(cockpit?.59:.35),cockpit?.06:.11)
+  gain.gain.setTargetAtTime(0,engine.fadeAt,cockpit?.06:.11)
   src.stop(engine.until)
   if(wet&&!point.air&&random()<.35){
    const spray=acquire('spray',point,13,.19,0,0)
@@ -416,5 +478,12 @@ function soundEngine(){
  }
  return {start,stop,level,cue,warning,event,listener,spatial,get active(){return voices.size+engines.size},
   weather(on){if(front!==on){front=on;level()}},
-  pause(on){paused=on;if(on)clearWarnings();if(ctx)on?ctx.suspend():ctx.resume()}}
+  pause(on){
+   paused=on
+   if(on){
+    clearWarnings()
+    if(ctx&&ctx.state!=='closed')ctx.suspend()?.catch(()=>{})
+   }else if(ctx?.state==='closed')start(climate,true)
+   else resumeAudio()
+  }}
 }

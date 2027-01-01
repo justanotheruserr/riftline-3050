@@ -162,7 +162,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
    const build=action==='create'||action==='join'?window.RIFTLINE_BUILD:undefined
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:14,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:15,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}
@@ -418,6 +418,10 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   const {op,code,x,z}=cmd
   if(['cancel','buy','build'].includes(op)&&!Object.hasOwn(sim.defs,code))return 'Unknown type'
   if(op==='buy')return sim.buy(code,team,producer)
+  if(op==='cancel'&&code[0]==='B'){
+   const site=sim.players[team].buildQueue.find(item=>item.code===code&&item.id===cmd.site)
+   return site?sim.cancelBuild(site.id,team):'Nothing queued'
+  }
   if(op==='cancel')return queued(room,code,team,producer)?sim.cancel(code,team,producer):'Nothing queued'
   if(op==='build')return sim.build(code,x,z,team,commander)
   if(op==='strike')return sim.strike(x,z,team)
@@ -497,6 +501,10 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    const pilot=partnerPilot(room,room.seat)
    return group.filter(unit=>!unit.team&&unit.code==='11'&&unit.id!==pilot).map(native)
   }
+  function cancelBuild(id){
+   const site=sim.players[team].buildQueue.find(item=>item.id===id)
+   return site?queue({op:'cancel',code:site.code,site:id}):'Nothing queued'
+  }
   const view=room.view={
    defs:sim.defs,research:sim.research,events:[],stats:sim.statsByTeam[team],players:[sim.players[team],sim.players[1-team]],
    statsByTeam:[sim.statsByTeam[team],sim.statsByTeam[1-team]],history:sim.history,localTeam:team,netStatus:room.netStatus,
@@ -526,8 +534,11 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    canBuy:(code,owner=commander)=>sim.canBuy(code,team,owner),
    purchaseIssue:(code,owner=commander)=>sim.purchaseIssue(code,team,owner),
    checkBuild:(code,x,z)=>sim.checkBuild(code,x,z,team,commander),
+   buildWait:id=>sim.buildWait(id,team),
+   cancelBuild,
    buy:(code,owner=commander)=>sim.canBuy(code,team,owner)||queue({op:'buy',code,...room.coop?{commander:owner}:{}}),
-   cancel:(code,owner=commander)=>queued(room,code,team,owner)?queue({op:'cancel',code,...room.coop?{commander:owner}:{}}):'Nothing queued',
+   cancel:(code,owner=commander)=>code[0]==='B'?cancelBuild(sim.players[team].buildQueue.findLast(item=>item.code===code)?.id):
+    queued(room,code,team,owner)?queue({op:'cancel',code,...room.coop?{commander:owner}:{}}):'Nothing queued',
    build:(code,x,z)=>sim.checkBuild(code,x,z,team,commander)||queue({op:'build',code,x,z}),
    strike:(x,z)=>queue({op:'strike',x,z}),
    canCitadel:(x,z)=>sim.canCitadel(x,z,team),

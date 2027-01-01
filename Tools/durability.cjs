@@ -58,7 +58,7 @@ test('a strike destroys both AI tanks and leaves a repairable tower',()=>{
   assert.ok(engineer.xp>=100)
 })
 
-test('orbital impact ignores Ace shields, armor and cover and never rewards friendly losses',()=>{
+test('orbital impact ignores Captain shields, armor and cover and never rewards friendly losses',()=>{
   const sim=stationaryAI([{kind:'rock',x:9.2,z:0,r:1}])
   const [ship,tank,generator,ally,sniper]=seed(sim,[
     ['11',1,0,0],['01',1,6,0],['05D',1,12,0],['I1',0,-3,0],['I3',1,-6,0],
@@ -66,7 +66,7 @@ test('orbital impact ignores Ace shields, armor and cover and never rewards frie
   ],true)
   sim.stop([ship,tank,generator,ally,sniper])
   for(const unit of [ship,tank,generator,ally,sniper])unit.stance='passive'
-  for(const unit of [ship,tank])Object.assign(unit,{xp:500,rank:3})
+  for(const unit of [ship,tank])Object.assign(unit,{xp:UNIT_RANKS.at(-1).xp,rank:UNIT_RANKS.length-1})
   Object.assign(sim.players[1].tech,{armor:true,composite:true})
   sim.step(22)
   assert.equal(sim.strike(0,0),'')

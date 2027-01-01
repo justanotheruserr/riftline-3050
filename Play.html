@@ -180,6 +180,11 @@
 <div id="tip"></div>
 </section>
 <div id="commandTray">
+<div id="buildQueue" role="group" aria-label="Queued construction" hidden>
+<button id="showSite"><b></b><small></small></button>
+<button id="nextSite" title="Locate next queued site" aria-label="Locate next queued site">›</button>
+<button id="cancelSite" title="Cancel queued site" aria-label="Cancel queued site">×</button>
+</div>
 <button id="queueStatus" hidden title="Select the next production building in the queue"><b></b><span></span><small></small></button>
 <section id="warAssets" aria-label="War assets">
 <div><b>War assets</b><button id="warp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg>Warp<small></small></button></div>
@@ -189,18 +194,22 @@
 </div>
 </aside>
 <div id="liveObjective" hidden><b id="liveTitle"></b><span id="progress"></span></div>
+<div id="groundIntel" hidden></div>
+<div id="log" role="log"></div>
+<div id="commandStrip">
+<div id="mapKey" hidden></div>
 <div id="fieldStatus" hidden></div>
-<div id="mapKey" hidden></div><div id="groundIntel" hidden></div>
-<div id="log" role="log"></div><div id="mode" role="status" hidden></div>
-<footer><img id="selectedModel" alt="" hidden><div id="selection"></div><div id="actions">
+<div id="mode" role="status" hidden></div>
+<footer><img id="selectedModel" alt="" hidden><div id="selection"></div><div id="actions" role="group" aria-label="Commands">
 <button id="pilot" hidden title="Take first-person control of this unit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5h5m10 0h5v4m0 6v4h-5M7 19H2v-4"/><circle cx="12" cy="12" r="4"/></svg>Pilot <small>V</small></button>
-<button id="army" title="Select all mobile units" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3H3Zm12 0h6V3h-6ZM3 21h6v-6H3Zm12 0h6v-6h-6Z"/></svg>Army <small>F</small></button>
 <button id="attack" title="Click a destination and engage enemies along the way" aria-keyshortcuts="Q" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m8-14 7 7-7 7"/></svg>Attack-move <small>Q</small></button>
 <button id="halt" title="Cancel movement and return to automatic response" aria-keyshortcuts="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>Stop <small>X</small></button>
 <button id="hold" title="Halt and fire within range without pursuit. Press again to release." aria-keyshortcuts="G" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q1 6 8 9 7-3 8-9V6zM10 9v6m4-6v6"/></svg>Hold <small>G</small></button>
+<button id="army" title="Select all mobile units" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3H3Zm12 0h6V3h-6ZM3 21h6v-6H3Zm12 0h6v-6h-6Z"/></svg>Army <small>F</small></button>
 <button id="home" title="Center camera on your base" aria-keyshortcuts="H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 10-9 10 9M5 10v11h5v-7h4v7h5V10"/></svg>Base <small>H</small></button>
 <button id="ops" aria-expanded="false" aria-controls="operations" aria-keyshortcuts="O" title="Formations, plans, layouts and doctrine"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="6" r="3"/><path d="M9 17h7a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7"/></svg>Orders <small>O</small></button>
 </div></footer>
+</div>
 <div id="unitCard" role="tooltip" hidden></div>
 </div>
 <section id="pilotHud" hidden aria-label="First-person controls">
@@ -243,7 +252,8 @@
 <div class="row"><b>1–9</b> Select a strike group · Tap twice to center</div>
 <div class="row"><b>Space / Esc</b> Pause / cancel</div>
 <p>Click the minimap to jump, or right-click a relay diamond to send troops to its center. Middle drag pans the camera. Open Orders to see your strike groups. Click a group to select it and center the camera.</p>
-<p><b>Build.</b> Select HQ to see its construction radius. Filter buildings by Economy, Production, Support or Defense. Choose a structure to see the combined reach of completed allied buildings. Place its center inside the boundary on clear, level ground. Esc cancels placement.</p>
+<p><b>Build.</b> Select HQ to see its construction radius. Filter buildings by Economy, Production, Support or Defense. Choose a structure to see the combined reach of completed allied buildings. Place its center inside the boundary on clear, level ground. Hold Shift while clicking to place several of the same building. Release Shift for the last placement, or press Esc to cancel.</p>
+<p><b>Queued sites.</b> Short on credits or power? Place buildings anyway. Numbered sites start automatically when resources and space are available. You pay when work begins. Click the site name above War assets to locate it, › to cycle through sites or × to cancel. Right-click a building card to cancel the latest site of that type.</p>
 <p><b>Blocked orders.</b> Hover or Tab to a card to see missing resources or requirements. Trying a blocked order also plays a voice warning. Adjust its volume with Effects.</p>
 <p>To set a rally point, select a production building and right-click the ground. Right-click a queued card to cancel it and recover unspent credits.</p>
 <p><b>First person.</b> Select a single infantry unit, vehicle or aircraft and choose Pilot. Look with the mouse or arrow keys. Use WASD to move relative to your view. Tracked vehicles turn into a new direction. Aircraft hold their flight height. Hold the right mouse button to zoom.</p>
@@ -257,7 +267,7 @@
 <p>In skirmish, destroy the enemy command center and defend yours. Campaigns have individual objectives.</p>
 <p><b>Income.</b> Send ground units or aircraft to a relay and hold it until the ring fills. Contested relays stop paying. Base rates are 7 credits per second per relay and 6 per depot.</p>
 <p><b>Bunkers.</b> Send infantry to the shield next to a relay. Hold the bunker uncontested for five seconds to claim it. Allied infantry inside a held bunker gain 45% cover. The relay has its own capture ring.</p>
-<p><b>Promotions.</b> Earn XP in battle to reach Veteran at 100, Elite at 250 and Ace at 500. Each rank improves damage, support and survivability. Select a unit to track its progress.</p>
+<p><b>Promotions.</b> Each unit starts as a Private. Combat, support and captures earn XP toward nine promotions, from Private First Class at 50 XP to Captain at 1,250 XP. Each rank improves damage, support speed and protection. Select a unit to see its next promotion.</p>
 <p><b>Orders.</b> Auto grid places units by role. Groups move at the pace of their slowest member. Right-click to move and return fire. Attack-move pauses the group to fight. Stop cancels orders. Hold keeps troops in position while they fire within range. Pulse marks on the field and minimap show units firing in amber and units under attack in red.</p>
 <p><b>Intel.</b> Radar reveals a local area. Dashed amber marks show the last position of a mobile unit for up to 12 seconds. Amber building outlines remain until you scout the site again. The enemy HQ objective always marks its location.</p>
 <p><b>Doctrine.</b> Open Orders to choose a lasting specialization for your force. Each stage locks in one choice.</p>

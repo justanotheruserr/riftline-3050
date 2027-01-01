@@ -171,6 +171,80 @@ async function render({rate, preview, roster = false}) {
     near:sound.spatial(near,58), far:sound.spatial(far,58), peak, levels, maxVoices, stopped:sound.active}
 }
 
+async function interruptions() {
+  const NativeContext = window.AudioContext
+  const streams = []
+  let unavailable = false
+  const sleep = ms => new Promise(resolve => setTimeout(resolve,ms))
+  async function until(predicate, message, timeout=6500) {
+    const end = performance.now()+timeout
+    while (!predicate()) {
+      if (performance.now()>end) throw Error(message)
+      await sleep(50)
+    }
+  }
+  window.AudioContext = function(options) {
+    if (unavailable) throw new DOMException('Temporary output failure','NotSupportedError')
+    const stream = new NativeContext(options)
+    streams.push(stream)
+    const createCompressor = stream.createDynamicsCompressor.bind(stream)
+    stream.createDynamicsCompressor = () => stream.mixer = createCompressor()
+    const createAnalyser = stream.createAnalyser.bind(stream)
+    stream.createAnalyser = () => stream.meter = createAnalyser()
+    return stream
+  }
+  const audible = () => {
+    const stream = streams.at(-1)
+    if (stream.state!=='running' || !stream.meter) return false
+    const data = new Float32Array(stream.meter.fftSize)
+    stream.meter.getFloatTimeDomainData(data)
+    return data.some(value=>Math.abs(value)>.00001)
+  }
+  const sound = soundEngine()
+  const mute = document.querySelector('#mute')
+  document.querySelector('#ambience').value=40
+  try {
+    await sound.start('grass')
+    await until(audible,'Background mix did not start')
+    const initial = streams[0]
+    await initial.suspend()
+    await until(audible,'Suspended audio did not resume')
+    sound.pause(true)
+    await until(()=>initial.state==='suspended','Intentional pause was ignored')
+    window.dispatchEvent(new Event('focus'))
+    await sleep(1200)
+    if (initial.state!=='suspended') throw Error('Focus canceled an intentional pause')
+    sound.pause(false)
+    await until(audible,'Explicit resume failed')
+    mute.checked=true
+    sound.level()
+    await sleep(4100)
+    if (audible()||streams.length!==1) throw Error('Mute triggered recovery')
+    mute.checked=false
+    sound.level()
+    await until(audible,'Unmute failed')
+    initial.mixer.disconnect()
+    await until(()=>streams.length===2&&audible(),'Silent mix did not recover')
+    if (initial.state!=='closed') throw Error('Old graph is still running')
+    await sound.start('grass')
+    unavailable=true
+    await streams.at(-1).close()
+    await sleep(1250)
+    unavailable=false
+    await until(()=>streams.length===3&&audible(),'Audio did not recover when the device returned',12500)
+    sound.stop()
+    await streams.at(-1).close()
+    window.dispatchEvent(new Event('focus'))
+    await sleep(200)
+    if (streams.length!==3) throw Error('Stopped match restarted audio')
+    return 'Browser audio resumed after suspension, silent output and device loss. Pause, mute and stop respected.'
+  } finally {
+    sound.stop()
+    for (const stream of streams) if (stream.state!=='closed') await stream.close()
+    window.AudioContext = NativeContext
+  }
+}
+
 async function check() {
   const rate = 48000, args = process.argv.slice(2), output = args.find(arg => !arg.startsWith('--'))
   const browser = await chromium.launch({channel:'chrome'})
@@ -179,6 +253,10 @@ async function check() {
     page.on('pageerror', error => errors.push(error.message))
     await page.setContent('<input id="score" value="0"><input id="ambience" value="0"><input id="effects" value="80"><input id="mute" type="checkbox">')
     for (const name of ['soundbank','foley','audio']) await page.addScriptTag({path:path.resolve(__dirname,'../RTS',name+'.js')})
+    if (args.includes('--interruptions')) {
+      console.log(await page.evaluate(interruptions))
+      await page.fill('#ambience','0')
+    }
     const {audio, ...result} = await page.evaluate(render, {rate,preview:!!output})
     const {decoded, expected, near, far, peak, levels, maxVoices, stopped} = result
     console.log(result)

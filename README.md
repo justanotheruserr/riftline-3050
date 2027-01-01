@@ -64,6 +64,8 @@ Tanks turn their hulls before driving. A short order behind one lets it back up.
 |---|---|
 | Select one, select a group, toggle membership | Left-click, drag a box, hold Shift while selecting |
 | Select a mobile class across the map | Double-click one of its members |
+| Place several buildings of one type | Hold Shift and left-click each site. Click without Shift for the last site or press Esc to leave placement mode. |
+| Find or cancel a queued building | Click its numbered entry above War Assets to locate it. Use the cancel button there or right-click its Build card to cancel the latest site of that type. |
 | Move, attack, repair with an engineer or heal with a medic | Right-click the destination or target |
 | Queue a waypoint after the current order | Shift + right-click on the field or minimap |
 | Attack-move | Q, then left-click the field or minimap |
@@ -104,6 +106,8 @@ Press **O**. Use **More** or scroll inside the panel to reach lower controls. **
 
 - **Orders** locates Idle, Damaged (below 60% HP), Ground or Air units and shows production and income. Click a class chip to isolate it or Shift-click to remove it.
 - **Auto grid** assigns positions by role and puts aircraft on a flank. Line spreads units across the front, Column narrows the group, Wedge leads with a point and Screen puts support farther back. One dashed line shows the group's route. Units wait for the slowest member, compress for narrow gaps and regroup in open ground. Select a fast unit separately to send it ahead.
+- **Construction sites** wait for missing credits or power. The queue shows the shortage and charges credits when work starts. An affordable building can start ahead of a waiting one. Queued sites count toward building limits. Saved layouts still require the full cost upfront.
+- **Formation spacing** adapts to the size of nearby units in Grid, Line, Column, Wedge and Screen. Large wedges fill in behind the lead unit, and long columns split into parallel files.
 - **Engineer escorts** work in all five formations. Select engineers together with tanks or APCs and give the group one order. Armor leads while engineers take the rear, even when you reverse direction. If you right-click an enemy, engineers stay with their escorts and repair damage as they go.
 - **March speed** follows the slowest member on the current terrain. Faster units ease off when they get ahead and pick up speed as the group catches up. Split off fast units to move at their own pace. Map size and the length of an order give no speed bonus.
 - **Automatic** prioritizes a unit's own attacker, then enemies firing on allies within 16 map units. Idle ground units and aircraft can move to help. If the attacker disappears, responders can approach its last firing position. Moving or retreating units keep their route and return fire in range. Your direct target takes priority.
@@ -152,14 +156,22 @@ Every faction can complete all 15 projects. Finishing a project unlocks the one 
 | IV | **Grid cores** adds 8 power per reactor | **War academy** adds 40% to XP gains | **Hull weave** restores 4 HP/s to powered buildings after 10 seconds without taking damage |
 | V | **Warp Drive** lets Sky dreadnoughts jump across the map | **Deep Scan** extends powered radar sight by 30% | **Citadel Lattice** increases the health of new Citadel shields from 6,000 to 9,000 |
 
-Gold chevrons beside friendly health bars show Veteran, Elite and Ace rank. Select a mobile unit to see its rank and progress toward promotion. Hover for its bonuses. A group shows the number promoted and total XP. Each unit earns its own XP from combat, relay captures, repairs, interceptions, jamming and damage absorbed by barriers it projects.
+Every mobile unit starts as a Private and earns its own XP from combat, relay captures, healing, repairs, interceptions, jamming and damage absorbed by its barriers. Select a unit for its rank and progress toward promotion. Hover for the full rank name and bonuses. A group shows the number promoted and total XP.
+
+Gold chevrons beside the health bar show the first three promotions. A bar beneath the chevrons marks the next three. A diamond marks the final three.
 
 | Rank | XP needed | Damage and support rate | Damage taken |
 |---|---|---|---|
-| Rookie | 0 | Base | Base |
-| Veteran | 100 | +6% | −4% |
-| Elite | 250 | +10% | −7% |
-| Ace | 500 | +13% | −9% |
+| Private (PVT) | 0 | Base | Base |
+| Private First Class (PFC) | 50 | +3% | −2% |
+| Corporal (CPL) | 100 | +6% | −4% |
+| Sergeant (SGT) | 175 | +8% | −5% |
+| Staff Sergeant (SSG) | 250 | +10% | −7% |
+| Sergeant First Class (SFC) | 375 | +12% | −8% |
+| Master Sergeant (MSG) | 500 | +13% | −9% |
+| Sergeant Major (SGM) | 700 | +15% | −10% |
+| Lieutenant (LT) | 950 | +17% | −11% |
+| Captain (CPT) | 1,250 | +20% | −12% |
 
 These are the total bonuses at each rank. XP stays with a unit for that match, including after saving and resuming.
 
@@ -191,7 +203,7 @@ Train a **Medic** at any Barracks for 170 credits. Medics stay behind the squad 
 
 Select a barracks, factory, advanced factory or airstrip to see the exit for the next recruit. Right-click the ground or minimap to set a rally point. Follow the flag, route and minimap marker to find it again.
 
-Select an interceptor or shield generator to see its protective radius. The interceptor blocks one projectile every four seconds at Rookie rank. It prioritizes lethal hits and cannot stop beams or melee attacks. When an ally comes under fire, the generator projects a field for five seconds. Each eligible unit within eight map units gets up to 75 shield points. Leaving and reentering does not refill spent points. A Rookie shield generator needs 16 seconds between activations. Promotions shorten this interval. Dreadnoughts use their own shields. The selection panel shows the next recharge.
+Select an interceptor or shield generator to see its protective radius. The interceptor blocks one projectile every four seconds at Private rank. It prioritizes lethal hits and cannot stop beams or melee attacks. When an ally comes under fire, the generator projects a field for five seconds. Each eligible unit within eight map units gets up to 75 shield points. Leaving and reentering does not refill spent points. An unpromoted shield generator needs 16 seconds between activations. Promotions shorten this interval. Dreadnoughts use their own shields. The selection panel shows the next recharge.
 
 When free to act, troops can use nearby cover, prioritize threats to allies and switch focus to avoid wasting volleys. The cover indicator shows the damage reduction at the unit's location. Assassins prioritize snipers when advancing with **Q**. Their dash lasts 2.1 seconds with a ten-second cooldown.
 
@@ -207,7 +219,7 @@ Infantry can capture the bunker beside a relay by occupying it uncontested for f
 
 Each team can build one **Spy Agency** for 1,350 credits and one **Black Market** for 1,200. The agency alternates between enemy base and forward positions, revealing a sector for eight seconds every 40 seconds. The market earns 15 credits per second. Both need power and working supply links.
 
-- **Orbital strike** needs a powered uplink. The first charge takes 20 powered seconds and subsequent charges take 180. Move completely clear of the ring within six seconds. Every mobile unit still touching the ring at impact is destroyed, including friendly units and those protected by shields or cover. Enemy buildings take 480 base damage.
+- **Orbital strike** needs a powered uplink. The first charge takes 20 powered seconds and subsequent charges take 180. During the six-second warning, issue a move or attack-move outside the ring. Threatened units break formation immediately and head for safety independently. Every mobile unit still touching the ring at impact is destroyed, including friendly units and those protected by shields or cover. Enemy buildings take 480 base damage.
 - **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 150 seconds after deployment begins.
 - **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 60 to 120 seconds from the start of its jump, depending on distance. Jammed or recharging ships and other unit types keep their orders. A blue blueprint traces the hull as the ship accelerates through a portal and emerges at its destination.
 
@@ -231,7 +243,7 @@ Protect your command center. Destroying the other HQ completes **White Horizon**
 
 ## Saving and review
 
-Press **Space** during solo play. **Overview** shows elapsed time, roster, promoted units still in play, relay control and research. Choose **Save match on this device** to keep your progress. One solo save slot replaces the previous save. Choose **Resume** in the same browser at the same location. The save includes terrain, relay positions, felled trees, camera, production, research, unit XP, groups, issued plans and recorded history. Earlier saves retain their map layout. Units without prior XP start as Rookies and previously docked aircraft resume in the air. Unissued drafts, current selection and temporary effects reset. Older saves can retain field sizes of 160 × 108, 320 × 216 or 640 × 432. Browser storage restrictions can prevent saving. Settings, victory check marks and the blueprint library are stored separately.
+Press **Space** during solo play. **Overview** shows elapsed time, roster, promoted units still in play, relay control and research. Choose **Save match on this device** to keep your progress. One solo save slot replaces the previous save. Choose **Resume** in the same browser at the same location. The save includes terrain, relay positions, felled trees, camera, production, research, unit XP, groups, issued plans and recorded history. Earlier saves retain their map layout. Units without prior XP start as Privates and previously docked aircraft resume in the air. Unissued drafts, current selection and temporary effects reset. Older saves can retain field sizes of 160 × 108, 320 × 216 or 640 × 432. Browser storage restrictions can prevent saving. Settings, victory check marks and the blueprint library are stored separately.
 
 Before leaving the result screen, open **Match review & replay**. Play or step through map samples, select a chart metric or click a key moment. Compare Economy, Production, Effectiveness and Technology. Check idle time on existing production lines before building more facilities. Samples start three seconds apart and thin out during long matches.
 

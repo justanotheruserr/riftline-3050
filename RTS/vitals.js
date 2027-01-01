@@ -54,14 +54,25 @@ window.drawVitals=function(c,u,q,scale,sel,col){
   c.fillRect(left,top+3,9,3)
  }
  if(u.rank>0&&!u.team&&(!compact||sel)){
-  const left=x-9,baseline=y+Math.floor(height/2)+2*(u.rank-1)
+  const stripes=(u.rank-1)%3+1,tier=floor((u.rank-1)/3)
+  const left=x-9,baseline=y+floor(height/2)+2*(stripes-1)-(tier?2:0)
   c.lineJoin='round'
   c.beginPath()
-  for(let level=0;level<u.rank;level++){
+  for(let level=0;level<stripes;level++){
    const row=baseline-level*4
    c.moveTo(left-4,row+1)
    c.lineTo(left,row-1)
    c.lineTo(left+4,row+1)
+  }
+  if(tier===1){
+   c.moveTo(left-4,baseline+4)
+   c.lineTo(left+4,baseline+4)
+  }else if(tier===2){
+   c.moveTo(left,baseline+2)
+   c.lineTo(left+3,baseline+4)
+   c.lineTo(left,baseline+6)
+   c.lineTo(left-3,baseline+4)
+   c.closePath()
   }
   c.lineWidth=3.6
   c.strokeStyle='#141b20'

@@ -20,9 +20,15 @@ test('Hard co-op enemy earns and spends its way to towers, war assets and Warp D
   const copy=start()
   copy.restore(save(sim))
   for(const game of [sim,copy]){
-    game.step(240)
+    game.step(230)
     const enemy=game.players[1]
     for(const code of ['heavy','composite','fabrication','reactors','warp'])assert.ok(enemy.tech[code],code)
+    const ship=game.units.find(unit=>unit.team&&unit.code==='11'&&unit.x<160)
+    assert.ok(ship,'A dreadnought reached the front')
+    ship.hp=ship.maxHp*.5
+    game.units.find(unit=>unit.team&&unit.code==='B1').lastHit=game.time
+    game.step(10)
+    assert.ok(ship.recovery>game.time&&ship.x>190,'The damaged ship jumped back to base')
     for(const action of ['charge','orbital','warpCharge','warpArrive','citadelDrop','citadelReady'])
       assert.ok(events(game,action).length,action)
     assert.ok(enemy.credits>=0)
