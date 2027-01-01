@@ -21,6 +21,12 @@ def sync(seat, tick=0, ready=True, samples=None, commands=None, seq=1):
 
 
 with patch.object(LAN.time, 'perf_counter', return_value=100) as clock:
+    for profile in ([10]*6, [101]*7, [True]*7, [-1]*7, 'unexpected'):
+        try:
+            call('create',theme='snow',side='AX',rules=dict(mode='coop',difficulty='hard',profile=profile))
+        except ValueError:
+            continue
+        raise AssertionError('Relay accepted an invalid Hard AI profile')
     host=call('create',theme='snow',side='AX',rules={'weather':True,'victory':'control'})
     assert sync(host,ready=False)['waiting']
     guest=call('join',side='JP',code=host['code'])

@@ -12,6 +12,7 @@ test('Hard co-op enemy earns and spends its way to towers, war assets and Warp D
   const sim=start(),player=sim.players[1]
   assert.equal(sim.rules.mode,'coop')
   assert.equal(player.credits,2500)
+  assert.equal(sim.build('B5',-214,73),'','Defend the player HQ long enough to reach late technology')
   sim.step(180)
   assert.ok(player.power>=0)
   for(const code of ['B4','B5'])assert.ok(sim.units.filter(unit=>unit.team&&unit.code===code&&unit.progress===1).length>=2)

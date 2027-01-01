@@ -27,8 +27,8 @@ ROOMS = {}
 LOCK = threading.Lock()
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 SIDES = {'US','RU','CN','JP','AX'}
-PROTOCOL = 12
-RELEASE = '1.0.8'
+PROTOCOL = 13
+RELEASE = '1.0.9'
 TICK_RATE = 20
 MAX_BODY = 24576
 MAX_PENDING = 524288
@@ -265,8 +265,14 @@ def handle(data):
         if (mode not in ('coop','versus') or difficulty not in ('easy','normal','hard')
                 or not isinstance(enemy,str) or enemy not in SIDES):
             raise ValueError('Invalid match rules')
+        profile = rules.get('profile') if mode == 'coop' and difficulty == 'hard' else None
         rules = dict(victory=rules.get('victory','hq'), weather=rules.get('weather',False),
                      logistics=rules.get('logistics',False), mode=mode, difficulty=difficulty, enemy=enemy)
+        if profile is not None:
+            if (not isinstance(profile, list) or len(profile) != 7
+                    or any(type(value) is not int or not 0 <= value <= 100 for value in profile)):
+                raise ValueError('Invalid difficulty profile')
+            rules['profile'] = profile
         while True:
             code = ''.join(secrets.choice(ALPHABET) for _ in range(6))
             if code not in ROOMS:

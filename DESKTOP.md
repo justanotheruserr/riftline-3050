@@ -10,7 +10,7 @@ Download the Windows x64 ZIP from the latest release. Extract the entire folder 
 
 Version 1.0.8 introduces required updates. After a new release is detected, finish the current match and use **Update now** before starting another. The client downloads changed game files from Oracle, verifies their SHA-256 hashes and opens the new game from local storage. Keep enough disk space for a separate game copy. If verification fails, choose **Retry update**. The previous copy stays intact.
 
-An offline launch uses the installed game unless it already knows a required update is pending. Reconnect to install a pending update. The desktop executable and separate host manager still require a Windows ZIP when those programs change. Earlier versions need a one-time manual upgrade to 1.0.8.
+An offline launch uses the installed game unless it already knows a required update is pending. Reconnect to install a pending update. Players on v1.0.7 or earlier need the latest Windows ZIP. Players on v1.0.8 can update in the game to join the hosted server. To run your own protocol 13 host, extract the v1.0.9 Windows ZIP and use its host manager.
 
 ## Play together
 

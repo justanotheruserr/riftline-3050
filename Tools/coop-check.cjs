@@ -57,6 +57,8 @@ async function run(){
   await host.selectOption('#lanFaction','US')
   await host.selectOption('#lanEnemy','CN')
   await host.selectOption('#lanDifficulty','hard')
+  const learned=[65,20,15,10,12,30,0]
+  await host.evaluate(profile=>localStorage.setItem('riftline.hard.v1.coop',JSON.stringify(profile)),learned)
   await host.selectOption('#lanMap','desert')
   await photo(host,'lobby')
   await host.click('#hostRoom')
@@ -78,13 +80,14 @@ async function run(){
     const enemy=sim.units.find(u=>u.team&&u.code==='02')
     const tank=selected.find(u=>u.code==='02')
     const order=sim.order([tank],-50,online.seat?70:-70)
-    return {allies:sim.rules.allies,team:sim.localTeam,seat:sim.commander,factions:sim.rules.factions,
+    return {profile:online.base.rules.profile,allies:sim.rules.allies,team:sim.localTeam,seat:sim.commander,factions:sim.rules.factions,
      theme:sim.rules.theme,level:online.base.difficulty,keys:armor.map(u=>key(u.code,u)),enemy:key(enemy.code,enemy),
      own:selected.every(u=>u.commander===online.seat),count:selected.length,order,focusX,focusZ}
    })
    assert.equal(state.team,0)
    assert.equal(state.seat,seat)
    assert.equal(state.level,'hard')
+   assert.deepEqual(state.profile,learned)
    assert.equal(state.theme,'desert')
    assert.deepEqual(state.factions,[seat?'JP':'US','CN'])
    assert.deepEqual(state.allies,['US','JP'])

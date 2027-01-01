@@ -167,6 +167,12 @@ These are the total bonuses at each rank. XP stays with a unit for that match, i
 
 Choose **Match rules** in Skirmish and select **Apply rules**. Opponent strategy sets one of nine AI styles. Difficulty separately changes the pace and size of its forces.
 
+**Hard** can split a wave between a central group and one or two flanks. The groups assemble separately and time their approach to arrive together. Ready dreadnoughts can jump in pairs to support an attack or defend a threatened position. Long-range units use their cooldowns to make space, nearby units coordinate fire, and medics and engineers pull away from danger.
+
+Hard watches visible troop movement to anticipate relay captures. After a completed Hard skirmish with at least three scouting samples, it remembers your mix of aircraft, vehicles and infantry, early pressure and preferred relay lanes on this device. Those habits influence its next opening. New sightings take priority within four samples. Campaigns and easier difficulties do not use that history.
+
+During an orbital warning, Hard breaks formation, looks for a way out and holds back approaching reinforcements. Survivors resume their orders. Any unit still touching the blast zone at impact dies, even under a shield.
+
 - **Relay control or destroy HQ** adds a second way to win. Hold at least three of five relays or two of three uncontested for 90 consecutive seconds. Losing that majority resets your clock.
 - **Supply links** connects completed buildings back to HQ across gaps of up to 23 units between edges. Disconnected queues run at 55%. Use **Orders** to locate an isolated producer and rebuild the missing link.
 - **Weather fronts** defaults to 90 seconds of clear conditions followed by a 30-second front, repeating. Grassland thunderstorms reduce sight by 22% and flight speed by 25%. Desert dust reduces sight by 38% and ground speed by 12%. Tundra whiteouts reduce sight by 26% and ground speed by 20%. Map Studio also offers seeded timing and adjustable strength. Watch the countdown and hover over it for details.

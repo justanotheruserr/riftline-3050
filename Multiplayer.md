@@ -15,9 +15,11 @@ For a private server of your own, start at step 1.
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Use v1.0.8 on both clients and the host.** Protocol 12 supports the new structures and shared battlefield state. Reload both clients after an update and create a fresh room.
+**Use v1.0.9 on both clients and the host.** Protocol 13 synchronizes the Hard AI strategy profile. If you run the Windows host manager, extract the new Windows ZIP before creating a room.
 
 ## Co-op
+
+In Hard co-op, the host keeps a separate local history of completed co-op matches. The room shares seven percentages with both players at setup so the AI uses the same opening. They describe the unit mix it spotted, early pressure and activity in three relay lanes. Solo history stays on the device. The AI updates its decisions as it scouts both armies.
 
 Each player starts with their own troops, barracks, factory, airstrip and depot around a shared command center. For example, the US and Japan can play together against the Alien AI. You share credits, income, power, research, doctrines, relay ownership, sight and a 65-unit limit. You each control your own camera, selection, hotkeys and control groups.
 

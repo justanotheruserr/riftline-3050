@@ -3027,7 +3027,8 @@ async function boot(){
   orbit.reset()
   terrain()
   const rules=saved?(saved.state.rules||{...ui.rules(theme,true),classic:true}):restartRules||ui.rules(theme,mission)
-  sim=online?network.connect(map,online):createMatch(map,difficulty,mission,rules)
+  const profile=!online&&!saved&&!mission&&difficulty==='hard'?window.hardMemory.read('solo'):rules.profile
+  sim=online?network.connect(map,online):createMatch(map,difficulty,mission,{...rules,profile})
   followVehicles(online?.base||sim)
   map.vegetation?.resetPaths?.(saved?.paths)
   ui.reset()
@@ -3235,6 +3236,8 @@ async function boot(){
   if(playing&&sim.winner!==null){
    if(!alerts.end){
     alerts.end=clock+1.35
+    if(!online)window.hardMemory.record('solo',sim)
+    else if(online.coop&&online.seat===0&&online.base.winner!==null)window.hardMemory.record('coop',online.base)
     sound.cue(sim.winner?'defeat':'victory')
    }
    if(clock>=alerts.end)pause()

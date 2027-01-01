@@ -100,6 +100,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
  document.body.append(status)
  const summary=rules=>{
   const {atlas}=rules,items=[]
+  if(rules.profile)items.push('Hard AI remembers past co-op matches')
   if(atlas){
    items.push(Atlas.layouts[atlas.layout].name,'Seed '+atlas.seed,160*atlas.scale+' × '+108*atlas.scale,atlas.sites+' relays')
    if(atlas.season!=='native')items.push(atlas.season==='wet'?'Wet season':'Winter')
@@ -117,6 +118,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   if(rules.mode==='coop'){
    rules.enemy=byId('lanEnemy').value
    rules.difficulty=byId('lanDifficulty').value
+   if(rules.difficulty==='hard')rules.profile=window.hardMemory.read('coop')
   }
   if(mapChoice.value==='atlas')rules.atlas=atlas
   return rules
@@ -160,7 +162,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
    const build=action==='create'||action==='join'?window.RIFTLINE_BUILD:undefined
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:12,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:13,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}
@@ -248,7 +250,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
  function checksum(sim,signature){
   const snapshot=sim.snapshot()
   const data=JSON.stringify([signature,sim.rules,sim.environment,sim.weather,sim.relays,snapshot.troops,snapshot.players,snapshot.operations,
-    snapshot.statsByTeam,snapshot.timers,snapshot.winner],(key,value)=>typeof value==='number'?Math.round(value*1000):value)
+    snapshot.statsByTeam,snapshot.timers,snapshot.brain,snapshot.winner],(key,value)=>typeof value==='number'?Math.round(value*1000):value)
   let value=2166136261
   for(let i=0;i<data.length;i++)value=Math.imul(value^data.charCodeAt(i),16777619)
   return value>>>0

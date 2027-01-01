@@ -1,4 +1,11 @@
-# Riftline 3050 · 1.0.8
+# Riftline 3050 · 1.0.9
+
+- Hard AI coordinates flanking groups and dreadnought jumps, predicts relay captures and adjusts production to what it scouts.
+- Hard units coordinate fire, reposition between shots and evacuate orbital warning zones. The strike still destroys every mobile unit caught at impact.
+- Completed Hard games can influence future openings. Skirmish and co-op keep separate local histories. Both co-op players use the host's profile.
+- Multiplayer now requires protocol 13. Update both clients and the host. Windows players who run their own server need the new host manager from the full ZIP.
+
+## 1.0.8
 
 - Required updates appear at launch or after the current match. Windows downloads changed game files and verifies them before switching builds. The hosted multiplayer server checks both players' builds when opening a room.
 
