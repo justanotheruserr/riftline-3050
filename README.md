@@ -1,5 +1,9 @@
 # Riftline 3050
 
+**[Play the live game](https://riftline.129-225-73-191.sslip.io/)** · **[Open multiplayer](https://riftline.129-225-73-191.sslip.io/#multiplayer)**
+
+Choose **Play latest online** in the Windows lobby for the hosted game. When an update is available, finish your match and choose **Update now** before starting another. The Windows client verifies and installs the changed game files. Hosted browsers reload and reuse unchanged cached files. Opening an outdated browser ZIP takes you to the live game when you accept the update. Download a new ZIP to refresh the extracted browser files.
+
 A real-time strategy game for one or two players. Choose the US, Russia, China, Japan or Alien forces for 15 campaign missions, skirmishes, 1 vs 1 and co-op against the AI.
 
 **[Download the latest release](https://github.com/justanotheruserr/riftline-3050/releases/latest)** · [Windows desktop](DESKTOP.md) · [Play together](Multiplayer.md) · [Host a server](DEPLOY.md)
@@ -62,8 +66,9 @@ Tanks turn their hulls before driving. A short order behind one lets it back up.
 | Select a mobile class across the map | Double-click one of its members |
 | Move, attack, repair with an engineer or heal with a medic | Right-click the destination or target |
 | Queue a waypoint after the current order | Shift + right-click on the field or minimap |
-| Advance and engage | Q, then left-click the field or minimap |
-| Stop and hold | X |
+| Attack-move | Q, then left-click the field or minimap |
+| Stop the current order | X |
+| Toggle Hold position | G |
 | Select army, center on base, toggle full map | F, H, M |
 | Open or close Orders | O |
 | [Pilot one selected mobile unit](#first-person-control) | V or **Pilot**. Press V or Esc to return to the map. |
@@ -192,9 +197,13 @@ Select a tower or preview its placement to see its reach. Rocket defenses reach 
 
 Choose a ready action under **War assets**. Check the preview and left-click the battlefield or minimap to confirm. Right-click or press **Esc** to cancel targeting.
 
-- **Orbital strike** requires a powered orbital uplink. It charges for 20 powered seconds after construction and 120 powered seconds between uses. You have six seconds to move completely outside the warning ring. An enemy strike destroys every player-controlled mobile unit inside or touching the ring at impact, including co-op allies. Only AI defenders get a 50% chance for all exposed mobile units to escape together. Otherwise the strike destroys half of them at random, rounding up. Enemy buildings take 480 base damage. The attacking team is safe.
-- **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 90 seconds after deployment begins.
-- **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 45 seconds from the start of its jump. Jammed or recharging ships and other unit types keep their orders. A blue blueprint traces the hull as the ship accelerates through a portal and emerges at its destination.
+Infantry can capture the bunker beside a relay by occupying it uncontested for five seconds. Inside a friendly bunker they get 45% cover. Each bunker has its own owner. Combat markers show engagements on the field and minimap. Select the HQ to see its construction radius.
+
+Each team can build one **Spy Agency** for 1,350 credits and one **Black Market** for 1,200. The agency alternates between enemy base and forward positions, revealing a sector for eight seconds every 40 seconds. The market earns 15 credits per second. Both need power and working supply links.
+
+- **Orbital strike** needs a powered uplink. The first charge takes 20 powered seconds and subsequent charges take 180. Move completely clear of the ring within six seconds. Every mobile unit still touching the ring at impact is destroyed, including friendly units and those protected by shields or cover. Enemy buildings take 480 base damage.
+- **Citadel shield** costs 1,200 credits and needs no research. After two seconds, a dome covers allies and buildings within 22 units. It blocks normal fire, beams and splash until its 6,000 HP runs out or 45 seconds pass. The hit that breaks it is fully blocked. Orbital strikes pass through. You can call another shield 150 seconds after deployment begins.
+- **Warp** appears when you select a Sky dreadnought. Complete **Warp Drive** in the Engineering column, select one or more ships, then choose **Warp** and click a destination, even in fog. The preview shows where each ready ship will arrive. Ships charge in place for 1.6 seconds and recover for 0.9 seconds after jumping. They can take damage but cannot fire during either phase. Jumping clears their previous routes. Each ship recharges for 60 to 120 seconds from the start of its jump, depending on distance. Jammed or recharging ships and other unit types keep their orders. A blue blueprint traces the hull as the ship accelerates through a portal and emerges at its destination.
 
 ## Sky dreadnought
 

@@ -13,6 +13,12 @@ function classicRelayLayout(theme,scale,expanded,baseX,baseZ,rand){
 
 // Seeded battlefields. Unversioned saves retain the original layout.
 window.buildMap = function (T,theme) {
+  const steps=window.buildTerrainSteps(T,theme)
+  let step
+  do{step=steps.next()}while(!step.done)
+  return step.value
+}
+window.buildTerrainSteps = function* (T,theme) {
   if(window.FIELD?.atlas)return window.makeAtlasWorld(T,theme,window.FIELD.atlas)
   const field=window.FIELD||{},scale=field.scale??4,legacy=scale===1,wide=scale>=4
   const halfX=field.halfX??80*scale,halfZ=field.halfZ??54*scale
@@ -108,7 +114,9 @@ window.buildMap = function (T,theme) {
   }
   const clamp=v=>max(0,min(1,v))
   if(data){
-    for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    for(let j=0;j<height;j++){
+     if(j%96===0)yield {label:'Painting terrain',fraction:.48*j/height}
+     for(let i=0;i<width;i++){
       const x=i*(wide?.024:.015625),z=j*(wide?.024:.015625)
       const under=nois(x*.24,z*.24),hill=nois(x*.57+under*.6,z*.57),band=nois(x*1.85,z*1.85+hill*.4),moss=nois(x*4.1,z*5.4),mud=nois(x*11.6,z*12.6),rock=nois(x*24,z*23),dust=sample()-.5
       const N=hill*.52+band*.29+moss*.20+mud*.16+rock*.11+dust*.23
@@ -131,9 +139,11 @@ window.buildMap = function (T,theme) {
         data[index]=97+shade+hue*23+bare*38;data[index+1]=107+shade+hue*10+bare*10;data[index+2]=65+shade*.75-hue*3+bare*24
       }
       data[index+3]=255
+     }
     }
     g.putImageData(raw,0,0)
   }else{g.fillStyle=terrain[0];g.fillRect(0,0,width,height)}
+  yield {label:'Laying roads and crossings',fraction:.49}
   g.translate(width/2,height/2);g.scale(pixels,pixels)
   function seededRoads(){
     const start=[-baseX/scale,baseZ/scale]
@@ -435,7 +445,6 @@ window.buildMap = function (T,theme) {
     }
     const pivot=new T.Group()
     pivot.position.set(x,0,z);pivot.name=kind
-    group.add(pivot)
     batch.items.push({pivot,base:new T.Matrix4().makeRotationY(rand(0,tau)).scale(new T.Vector3().setScalar(draw===tree?h:h/3))})
     destructibles.push({x,z,r,group:pivot})
   }
@@ -470,6 +479,7 @@ window.buildMap = function (T,theme) {
       stone(x+cos(angle)*reach,z+sin(angle)*reach*.86,rand(.06,.4),rand(.07,.27))
     }
   }
+  yield {label:'Planting forests and outcrops',fraction:.57}
   obstacles.splice(0).forEach(({x,z,r,kind},i)=>{
     if(wide?kind==='oasis':desert&&[4,5,12,13].includes(i)){
       obstacles.push({x,z,r:r*.767,kind:'oasis'});oasis(x,z,r);return
@@ -531,14 +541,33 @@ window.buildMap = function (T,theme) {
       else stone(a,b,r*rand(.096,.311),rand(.394,1.913))
     }
   })
+  yield {label:'Placing rocks and scrub',fraction:.68}
+  const placementBins=new Map()
+  function registerProp(item){
+    const column=floor(item.x/12),row=floor(item.z/12)
+    const id=column+512*row
+    if(!placementBins.has(id))placementBins.set(id,[])
+    placementBins.get(id).push(item)
+  }
+  for(const item of destructibles)registerProp(item)
+  function overlapsProp(x,z){
+    const column=floor(x/12),row=floor(z/12)
+    for(let i=column-1;i<=column+1;i++)for(let j=row-1;j<=row+1;j++){
+      const bin=placementBins.get(i+512*j)
+      if(bin&&bin.some(p=>hypot(p.x-x,p.z-z)<p.r+1.6))return true
+    }
+    return false
+  }
   for(let i=0;i<(desert?107:47)*(legacy?1:scale>=7?16:wide?7:3.6);i++){
     const x=rand(-halfX+2,halfX-2),z=rand(-halfZ+2,halfZ-2)
-    if([...obstacles,...destructibles].some(p=>hypot(p.x-x,p.z-z)<p.r+1.6))continue
+    if(obstacles.some(p=>hypot(p.x-x,p.z-z)<p.r+1.6)||overlapsProp(x,z))continue
     if(relays.some(p=>hypot(p.x-x,p.z-z)<7)||nearHome(x,z,1))continue
     if(byTrail(x,z,14)||inApproach(x,z,1))continue
     if(desert&&i%3)prop(x,z,.51,rand(1.59,2.88),'Cactus',cactus)
     else prop(x,z,.742,rand(.89,1.73),'Boulder',(u,v,h)=>stone(u,v,h*.57,h*.672))
+    registerProp(destructibles.at(-1))
   }
+  placementBins.clear()
   const outerX=width/(2*pixels),outerZ=height/(2*pixels)
   for(let i=0;i<(legacy?375:wide?2100:850);i++){
     const x=rand(-outerX,outerX),z=rand(-outerZ,outerZ)
@@ -563,6 +592,7 @@ window.buildMap = function (T,theme) {
       }
     }
   }
+  yield {label:'Shaping hills and valleys',fraction:.77}
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   const floorMat=new T.MeshStandardMaterial({map:tex,roughness:.94})
@@ -822,10 +852,20 @@ window.buildMap = function (T,theme) {
       cluster.far?.dispose()
     }
   })
+  yield {label:'Preparing terrain materials',fraction:.86}
   if(useScans){
     window.terrainSurfaces(T,theme,floorMat,stoneMaterial,rockTex,lines,width,height,pixels,wide,breeze,null,paintHabitats)
   }
-  // Track each prop's independent bottom pivot in a shared instanced draw.
+  yield {label:'Preparing forest detail',fraction:.95}
+  // Keep static pivots outside the scene graph. Only moving or restored props need matrix uploads.
+  const transforms=new WeakMap(),hidden=new T.Matrix4().makeScale(0,0,0),tmp=new T.Matrix4()
+  function dirtyProp(prop){
+    const pivot=prop.group,{batch,index,base}=transforms.get(pivot)
+    pivot.updateMatrix()
+    batch.setMatrixAt(index,pivot.visible?tmp.multiplyMatrices(pivot.matrix,base):hidden)
+    batch.instanceMatrix.addUpdateRange(index*16,16)
+    batch.instanceMatrix.needsUpdate=true
+  }
   for(const [kind,{geometry,items:all}] of types){
     const material=/Pine|Palm/.test(kind)?leaves:kind==='Cactus'?stoneMaterial.clone():stoneMaterial
     const cluster=material===leaves?{kind,geometry,meshes:[]}:null
@@ -853,24 +893,11 @@ window.buildMap = function (T,theme) {
     batch.castShadow=batch.receiveShadow=true
     batch.frustumCulled=wide
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    const hidden=new T.Matrix4().makeScale(0,0,0)
-    const tmp=new T.Matrix4()
-    const update=batch.updateMatrixWorld
-    batch.updateMatrixWorld=function(force){
-      update.call(this,force)
-      let changed=false
-      for(let i=0;i<items.length;i++){
-        const item=items[i],{pivot,base}=item
-        const visible=pivot.visible&&pivot.parent===group
-        const rotation=pivot.quaternion
-        if(item.visible===visible&&item.scale===pivot.scale.x&&item.qx===rotation.x&&
-            item.qy===rotation.y&&item.qz===rotation.z&&item.qw===rotation.w)continue
-        item.visible=visible;item.scale=pivot.scale.x
-        item.qx=rotation.x;item.qy=rotation.y;item.qz=rotation.z;item.qw=rotation.w
-        this.setMatrixAt(i,visible?tmp.multiplyMatrices(pivot.matrix,base):hidden)
-        changed=true
-      }
-      if(changed)this.instanceMatrix.needsUpdate=true
+    for(let index=0;index<items.length;index++){
+      const {pivot,base}=items[index]
+      transforms.set(pivot,{batch,index,base})
+      pivot.updateMatrix()
+      batch.setMatrixAt(index,tmp.multiplyMatrices(pivot.matrix,base))
     }
     group.add(batch)
     }
@@ -938,7 +965,7 @@ window.buildMap = function (T,theme) {
       }
     }
   }
-  return {group,obstacles,relays,groundColor,destructibles,drawTerrain,nearby,breeze,vegetation,elevation,hardstand:floorMat.userData.hardstand}
+  return {group,obstacles,relays,groundColor,destructibles,drawTerrain,nearby,breeze,vegetation,elevation,dirtyProp,hardstand:floorMat.userData.hardstand,materialsReady:floorMat.userData.materialsReady}
 }
 
 // Leaf sprays share a bark and foliage atlas, so each sector only draws once.

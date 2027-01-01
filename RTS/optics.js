@@ -156,10 +156,13 @@ window.createOptics=function(T,renderer){
  })
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
  scene.add(quad)
- return (world,view,time,theme,quality='high')=>{
+ function usesTarget(view,quality){
   renderer.getDrawingBufferSize(size)
   const overview=view.isOrthographicCamera&&view.top>85
-  if(quality==='fast'||size.x*size.y>5400000||size.x<1||size.y<1||overview&&quality==='balanced'){
+  return !(quality==='fast'||size.x*size.y>5400000||size.x<1||size.y<1||overview&&quality==='balanced')
+ }
+ function photograph(world,view,time,theme,quality='high'){
+  if(!usesTarget(view,quality)){
    if(frame.width>1&&quality==='fast'){frame.setSize(1,1);soft.setSize(1,1)}
    return renderer.render(world,view)
   }
@@ -183,4 +186,13 @@ window.createOptics=function(T,renderer){
   quad.material=material
   renderer.render(scene,camera)
  }
+ // Three creates distinct programs for direct rendering and the linear color pass.
+ photograph.prepare=(world,view,quality)=>{
+  const target=renderer.getRenderTarget()
+  try{
+   if(usesTarget(view,quality))renderer.setRenderTarget(frame)
+   return renderer.compileAsync(world,view)
+  }finally{renderer.setRenderTarget(target)}
+ }
+ return photograph
 }

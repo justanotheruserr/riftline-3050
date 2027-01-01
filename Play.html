@@ -5,6 +5,19 @@
 <link rel="stylesheet" href="RTS/net.css">
 <link rel="stylesheet" href="RTS/interface.css">
 <link rel="stylesheet" href="RTS/first-person.css">
+<section id="loadScreen" aria-labelledby="loadTitle" aria-busy="true">
+ <div class="loadPanel">
+  <div class="loadHeader">
+   <svg aria-hidden="true" viewBox="0 0 54 48"><path fill="currentColor" d="M0 11 11 0h43L43 11H0Zm4 5h34L27 27H17L3 42zM30 28 43 15l-1 28H31z"/></svg>
+   RIFTLINE <span>3050</span><small class="releaseVersion"></small>
+  </div>
+  <h2 id="loadTitle">Starting Riftline</h2>
+  <div class="loadLine"><span id="loadPhase" role="status">Loading game files</span><span id="loadCount"></span></div>
+  <progress id="loadProgress" aria-labelledby="loadPhase" max="100" value="1"></progress>
+  <button class="primary" id="loadRetry" hidden>Retry launch</button>
+  <noscript>Enable JavaScript to play Riftline.</noscript>
+ </div>
+</section>
 <main id="field"><canvas id="world"></canvas><canvas id="fx"></canvas></main>
 <section id="lobby">
 <div class="intro">
@@ -43,6 +56,7 @@
 <a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12l9-5m-9 5L3 7"/></svg>Model gallery ↗</a></div>
 </div>
 <div class="caption"><small id="terrainName"></small><b id="heroName"></b><span>MAIN BATTLE TANK</span></div>
+<div id="releaseInfo"><span id="updateStatus" role="status"></span><span class="releaseVersion"></span></div>
 </section>
 <dialog id="atlasStudio" aria-labelledby="studioTitle">
 <div class="studioBar">
@@ -150,7 +164,7 @@
 <header aria-label="Match resources"><strong><i></i> RIFTLINE</strong><span id="time" title="Elapsed time"></span><span id="money" title="Credits and income per second"></span><span id="energy" title="Available power"></span><span id="forces" title="Active and queued units"></span><button id="pause" title="Menu [Space]" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>Menu</button></header>
 <aside aria-label="Battlefield controls">
 <div id="commandDock">
-<div id="sectorRow"><div class="tag" id="sector"></div><select id="mapLayer" aria-label="Tactical map layer" hidden></select></div><canvas id="mini" width="480" height="324" aria-label="Minimap" title="Click to move the camera. Right-click to send an order."></canvas>
+<div id="sectorRow"><div class="tag" id="sector"></div><select id="mapLayer" aria-label="Tactical map layer" hidden></select></div><canvas id="mini" width="480" height="324" aria-label="Minimap" title="Click to move the camera. Right-click to send an order. Diamonds mark relays. Shields mark infantry bunkers."></canvas>
 <div id="control"><span id="relayCount"></span><button id="mapToggle" aria-keyshortcuts="M" title="Toggle full map (M)">Map · M</button><span id="intel"></span></div>
 <nav id="tabs" aria-label="Command panel"><button aria-controls="catalogDrawer" aria-expanded="false" data-id="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13Zm5 0v-9h8v9M8 16h8"/></svg>Build</button><button aria-controls="catalogDrawer" aria-expanded="false" data-id="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-6 9 6M3 18l9-6 9 6"/></svg>Units</button><button aria-controls="catalogDrawer" aria-expanded="false" data-id="tech"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v7L4 20q-1 1 1 1h14q2 0 1-1l-6-10V3M7 15h10"/></svg>Research</button></nav>
 </div>
@@ -181,8 +195,9 @@
 <footer><img id="selectedModel" alt="" hidden><div id="selection"></div><div id="actions">
 <button id="pilot" hidden title="Take first-person control of this unit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5h5m10 0h5v4m0 6v4h-5M7 19H2v-4"/><circle cx="12" cy="12" r="4"/></svg>Pilot <small>V</small></button>
 <button id="army" title="Select all mobile units" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3H3Zm12 0h6V3h-6ZM3 21h6v-6H3Zm12 0h6v-6h-6Z"/></svg>Army <small>F</small></button>
-<button id="attack" title="Advance and engage along the way" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m8-14 7 7-7 7"/></svg>Advance <small>Q</small></button>
-<button id="halt" title="Stop and hold position" aria-keyshortcuts="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>Stop <small>X</small></button>
+<button id="attack" title="Click a destination and engage enemies along the way" aria-keyshortcuts="Q" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m8-14 7 7-7 7"/></svg>Attack-move <small>Q</small></button>
+<button id="halt" title="Cancel movement and return to automatic response" aria-keyshortcuts="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>Stop <small>X</small></button>
+<button id="hold" title="Halt and fire within range without pursuit. Press again to release." aria-keyshortcuts="G" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6q1 6 8 9 7-3 8-9V6zM10 9v6m4-6v6"/></svg>Hold <small>G</small></button>
 <button id="home" title="Center camera on your base" aria-keyshortcuts="H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 10-9 10 9M5 10v11h5v-7h4v7h5V10"/></svg>Base <small>H</small></button>
 <button id="ops" aria-expanded="false" aria-controls="operations" aria-keyshortcuts="O" title="Formations, plans, layouts and doctrine"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="6" r="3"/><path d="M9 17h7a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7"/></svg>Orders <small>O</small></button>
 </div></footer>
@@ -216,8 +231,9 @@
 <div class="row"><b>Left click / drag</b> Select one or many</div>
 <div class="row"><b>Shift / double click</b> Toggle / select same type</div>
 <div class="row"><b>Right click</b> Move, attack, repair or heal</div>
-<div class="row"><b data-combo="attack"></b> Advance, then click a destination</div>
-<div class="row"><b data-combo="halt"></b> Stop and hold position</div>
+<div class="row"><b data-combo="attack"></b> Attack-move, then click a destination</div>
+<div class="row"><b data-combo="halt"></b> Stop and return to automatic response</div>
+<div class="row"><b data-combo="hold"></b> Halt and hold position · Tap again to release</div>
 <div class="row"><b data-combo="army home"></b> Select army / center base</div>
 <div class="row"><b data-combo="ops mapToggle"></b> Operations / full map</div>
 <div class="row"><b>Shift + right click</b> Add a waypoint</div>
@@ -227,7 +243,7 @@
 <div class="row"><b>1–9</b> Select a strike group · Tap twice to center</div>
 <div class="row"><b>Space / Esc</b> Pause / cancel</div>
 <p>Click the minimap to jump, or right-click a relay diamond to send troops to its center. Middle drag pans the camera. Open Orders to see your strike groups. Click a group to select it and center the camera.</p>
-<p><b>Build.</b> Filter buildings by Economy, Production, Support or Defense. Choose a structure to close the menu, then click the battlefield to place it. Esc closes the menu or cancels placement.</p>
+<p><b>Build.</b> Select HQ to see its construction radius. Filter buildings by Economy, Production, Support or Defense. Choose a structure to see the combined reach of completed allied buildings. Place its center inside the boundary on clear, level ground. Esc cancels placement.</p>
 <p><b>Blocked orders.</b> Hover or Tab to a card to see missing resources or requirements. Trying a blocked order also plays a voice warning. Adjust its volume with Effects.</p>
 <p>To set a rally point, select a production building and right-click the ground. Right-click a queued card to cancel it and recover unspent credits.</p>
 <p><b>First person.</b> Select a single infantry unit, vehicle or aircraft and choose Pilot. Look with the mouse or arrow keys. Use WASD to move relative to your view. Tracked vehicles turn into a new direction. Aircraft hold their flight height. Hold the right mouse button to zoom.</p>
@@ -240,11 +256,14 @@
 <p><b>Map Studio.</b> Pick a region, change its seed or paint terrain before a skirmish. In the match, choose a layer above the minimap and hover over the field to inspect it.</p>
 <p>In skirmish, destroy the enemy command center and defend yours. Campaigns have individual objectives.</p>
 <p><b>Income.</b> Send ground units or aircraft to a relay and hold it until the ring fills. Contested relays stop paying. Base rates are 7 credits per second per relay and 6 per depot.</p>
+<p><b>Bunkers.</b> Send infantry to the shield next to a relay. Hold the bunker uncontested for five seconds to claim it. Allied infantry inside a held bunker gain 45% cover. The relay has its own capture ring.</p>
 <p><b>Promotions.</b> Earn XP in battle to reach Veteran at 100, Elite at 250 and Ace at 500. Each rank improves damage, support and survivability. Select a unit to track its progress.</p>
-<p><b>Orders.</b> Auto grid places units by role. A group moves at the pace of its slowest member. Right-click to move and return fire, even while retreating. Passive holds fire unless you give a target. Advance pauses the group to fight. Plans can coordinate several routes. Direct orders override a plan.</p>
+<p><b>Orders.</b> Auto grid places units by role. Groups move at the pace of their slowest member. Right-click to move and return fire. Attack-move pauses the group to fight. Stop cancels orders. Hold keeps troops in position while they fire within range. Pulse marks on the field and minimap show units firing in amber and units under attack in red.</p>
 <p><b>Intel.</b> Radar reveals a local area. Dashed amber marks show the last position of a mobile unit for up to 12 seconds. Amber building outlines remain until you scout the site again. The enemy HQ objective always marks its location.</p>
 <p><b>Doctrine.</b> Open Orders to choose a lasting specialization for your force. Each stage locks in one choice.</p>
-<p><b>Orbital strike.</b> Move completely outside the ring within six seconds. An enemy strike destroys every player-controlled mobile unit inside or touching the ring at impact. This applies to both co-op partners and both sides in versus. Only AI defenders get a 50% chance for all exposed mobile units to escape together. Otherwise the strike destroys half of them at random, rounding up. Enemy buildings take damage. The attacking team is safe.</p>
+<p><b>Orbital strike.</b> Move completely outside the ring within six seconds. A strike destroys every mobile unit inside or touching the ring, including your own units and co-op allies. It bypasses all shields. Enemy buildings take damage and allied buildings are safe. The uplink needs 180 powered seconds between strikes.</p>
+<p><b>Citadel shield.</b> The barrier lasts up to 45 seconds. You can deploy another shield after 150 seconds.</p>
+<p><b>Warp Drive.</b> Research Warp Drive and select a Sky Dreadnought to jump. Each ship recharges in 60–120 seconds. Longer jumps take longer to recharge.</p>
 <p><b>Defense.</b> Rocket towers cover 38 units and laser towers cover 36. Radar and optics extend their reach. Keep enough power available for both.</p>
 <p><b>Research.</b> Build a lab to unlock five tiers of upgrades. Follow each column from top to bottom. Scroll down for Warp Drive, Deep Scan and Citadel Lattice. Hover over a project for its benefits and prerequisites.</p>
 <p><b>Aircraft.</b> Airstrips produce aircraft. Once deployed, aircraft stay airborne, even if the airstrip is lost. They can hold relays and fight without returning to base.</p>
@@ -269,7 +288,61 @@
 <button id="save">Save match on this device</button>
 <div class="duo" id="reset"><button id="restart">Restart match</button><button id="quit">New skirmish</button></div>
 </dialog>
+<div id="releaseBanner" role="status" hidden></div>
+<dialog id="releaseAlert" aria-labelledby="releaseTitle" aria-describedby="releaseDetails">
+ <div class="tag">RIFTLINE 3050 &nbsp; / &nbsp; GAME UPDATE</div>
+ <h2 id="releaseTitle">Update required</h2>
+ <p id="releaseDetails"></p>
+ <button type="button" id="applyRelease" class="primary" autofocus>Update now</button>
+</dialog>
+<script src="RTS/version.js"></script>
 <script>
+window.riftLoad=(()=>{
+ const screen=document.getElementById('loadScreen'),title=document.getElementById('loadTitle')
+ const label=document.getElementById('loadPhase'),count=document.getElementById('loadCount')
+ const progress=document.getElementById('loadProgress'),retry=document.getElementById('loadRetry')
+ const panels=['lobby','field','hud'].map(id=>document.getElementById(id))
+ for(const tag of document.querySelectorAll('.releaseVersion'))tag.textContent=window.RIFTLINE_VERSION?'v'+window.RIFTLINE_VERSION:''
+ const busy=state=>{
+  screen.hidden=!state
+  screen.setAttribute('aria-busy',String(state))
+  for(const panel of panels)panel.inert=state
+ }
+ function phase(message,value,detail=''){
+  if(!retry.hidden)return
+  if(label.textContent!==message)label.textContent=message
+  progress.value=value
+  count.textContent=detail
+ }
+ function start(name){
+  if(!retry.hidden)return
+  title.textContent=name
+  busy(true)
+  phase('Preparing battlefield',0)
+ }
+ function fail(message){
+  if(!retry.hidden)return
+  busy(true)
+  screen.setAttribute('aria-busy','false')
+  title.textContent='Unable to launch'
+  label.textContent=message
+  count.textContent=''
+  progress.hidden=true
+  retry.hidden=false
+  retry.focus()
+ }
+ retry.onclick=()=>location.reload()
+ window.addEventListener('error',event=>{
+  if(event.target instanceof HTMLScriptElement)fail('Could not load '+event.target.src.split('/').pop().split('?')[0]+'. Check the game files or connection and retry.')
+  else if(!screen.hidden&&event.message)fail('Startup stopped while '+label.textContent.toLowerCase()+'. Reload the game to try again.')
+ },true)
+ document.getElementById('world').addEventListener('webglcontextlost',()=>fail('Graphics were interrupted. Reload to restore the display.'))
+ busy(true)
+ if(!window.RIFTLINE_VERSION)fail('The game version file is missing. Check the installation or connection and retry.')
+ return {start,phase,fail,get active(){return !screen.hidden},get failed(){return !retry.hidden},
+  finish(){if(retry.hidden)busy(false)},
+  paint:()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))}
+})()
 for(const group of document.querySelectorAll('nav')){
  const syncSelection=()=>{
   for(const button of group.querySelectorAll('button:not(#multi)')){
@@ -282,13 +355,17 @@ for(const group of document.querySelectorAll('nav')){
 </script>
 <script>window.FIELD={scale:7,halfX:560,halfZ:378,baseX:406,baseZ:147,extraSites:true}</script>
 <script src="roster.js"></script><script src="RTS/catalog.js"></script>
+<script>riftLoad.phase('Loading graphics engine',4)</script>
 <script src="vendor/three-r180.js"></script>
-<script>if(location.protocol==='file:')document.write('<script src="vendor/offline.js"><\/script>')</script>
+<script>if(location.protocol==='file:'){riftLoad.phase('Opening offline model library',9);document.write('<script src="vendor/offline.js"><\/script>')}</script>
+<script>riftLoad.phase('Loading battlefield audio',14)</script>
 <script src="RTS/soundbank.js"></script><script src="RTS/foley.js"></script><script src="RTS/warnings.js"></script><script src="RTS/audio.js"></script>
+<script>riftLoad.phase('Loading terrain textures',18)</script>
 <script src="RTS/atmosphere.js"></script>
 <script src="RTS/foliage.js"></script>
 <script src="RTS/daylight.js"></script>
 <script src="RTS/scans.js"></script><script src="RTS/surfaces.js"></script>
+<script>riftLoad.phase('Loading maps and commands',23)</script>
 <script src="RTS/atlas.js"></script><script src="RTS/atlas-world.js"></script><script src="RTS/atlas-ui.js"></script>
 <script src="RTS/relay-art.js"></script>
 <script src="RTS/maps.js"></script><script src="RTS/routes.js"></script><script src="RTS/strategy.js"></script><script src="RTS/operations.js"></script>

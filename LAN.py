@@ -6,7 +6,9 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import socket
+import tempfile
 import threading
 import time
 import webbrowser
@@ -25,8 +27,9 @@ ROOMS = {}
 LOCK = threading.Lock()
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 SIDES = {'US','RU','CN','JP','AX'}
-PROTOCOL = 11
-RELEASE = '1.0.7'
+PROTOCOL = 12
+RELEASE = '1.0.8'
+TICK_RATE = 20
 MAX_BODY = 24576
 MAX_PENDING = 524288
 GRACE = 24
@@ -125,7 +128,7 @@ def validate_operation(cmd, scale, sites):
         if not isinstance(cmd.get('items'),list) or not 1 <= len(cmd['items']) <= 12:
             raise ValueError('Invalid layout')
         for item in cmd['items']:
-            if (not isinstance(item,dict) or item.get('code') not in ['B'+str(i) for i in range(2,14)]
+            if (not isinstance(item,dict) or item.get('code') not in ['B'+str(i) for i in range(2,16)]
                     or not within(item.get('x'),-160*scale,160*scale) or not within(item.get('z'),-108*scale,108*scale)):
                 raise ValueError('Invalid structure')
     else:
@@ -188,8 +191,56 @@ def compare_states(room, slot, samples, after):
         raise ValueError('Synchronization stalled')
 
 
+def room_stats():
+    rooms = []
+    with LOCK:
+        now = time.perf_counter()
+        for room in ROOMS.values():
+            started = room['start'] is not None
+            grace = GRACE if started else LOADING_GRACE if len(room['sides']) == 2 else 15
+            if (room['left'] is not None or now - min(room['seen'][:len(room['sides'])]) > grace
+                    or now - room['created'] > 14400):
+                continue
+            players = []
+            for seat, faction in enumerate(room['sides']):
+                idle = now - room['seen'][seat]
+                players.append(dict(seat=seat, faction=faction, connected=idle < 5, idleSeconds=int(idle)))
+            rooms.append(dict(id=room['id'], mode=room['rules']['mode'], theme=room['theme'],
+                              difficulty=room['rules']['difficulty'], started=started,
+                              seconds=int(now - room['created']), players=players))
+    return dict(release=RELEASE, protocol=PROTOCOL, rooms=rooms)
+
+
+def write_stats(path):
+    snapshot = room_stats()
+    output = tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False)
+    try:
+        with output as file:
+            json.dump(snapshot, file, separators=(',', ':'))
+            if os.name == 'posix':
+                os.fchmod(file.fileno(), 0o640)
+        os.replace(output.name, path)
+    except OSError:
+        Path(output.name).unlink(missing_ok=True)
+        raise
+
+
+def stats_feed(path, stop):
+    warned = False
+    while not stop.is_set():
+        try:
+            write_stats(path)
+            warned = False
+        except OSError as error:
+            if not warned:
+                print('Could not write match statistics:', error, flush=True)
+            warned = True
+        stop.wait(5)
+
+
 def handle(data):
-    now = time.monotonic()
+    # On older Python builds on Windows, monotonic() advances in 15.6 ms jumps.
+    now = time.perf_counter()
     for code, room in list(ROOMS.items()):
         if now-max(room['seen'])>LOADING_GRACE or now-room['created']>14400:
             del ROOMS[code]
@@ -220,7 +271,7 @@ def handle(data):
             code = ''.join(secrets.choice(ALPHABET) for _ in range(6))
             if code not in ROOMS:
                 break
-        ROOMS[code]=room=dict(created=now, seen=[now,now], start=None, left=None, sides=[data['side']], theme=data['theme'],
+        ROOMS[code]=room=dict(id=secrets.token_hex(12), created=now, seen=[now,now], start=None, left=None, sides=[data['side']], theme=data['theme'],
                               rules=rules, atlas=atlas, signatures=[None, None], ready=[False, False],
                               verified=-1, samples={}, mismatch=None,
                               tokens=[secrets.token_urlsafe(24)], commands=[], pending=[], seq=[0,0], cursor=[0,0])
@@ -270,14 +321,14 @@ def handle(data):
         if not all(room['ready']) or room['left'] is not None:
             return dict(**setup,loading=True,tick=0,commands=[],verified=-1)
         room['start']=now+0.5
-    tick=max(0,int((now-room['start'])*20))
+    tick=max(0,int((now-room['start'])*TICK_RATE))
     after=data.get('after')
     if type(after) is not int or not room['cursor'][slot]<=after<=tick:
         raise ValueError('Sync failed')
     compare_states(room,slot,data.get('samples',[]),after)
     if room['mismatch'] is not None:
         return dict(error='Match stopped. Simulations diverged at tick '+str(room['mismatch'])+'.')
-    commands=data['commands']
+    commands=data.get('commands',[])
     if not isinstance(commands,list) or len(commands)>16 or type(data['seq']) is not int:
         raise ValueError('Invalid orders')
     if commands and data['seq']>room['seq'][slot]:
@@ -300,8 +351,26 @@ def handle(data):
     # Include both commanders' queued orders for the next simulation step.
     if room['left']==1-slot and room['rules']['mode']=='coop':
         tick+=1
+    if data.get('live') is True:
+        setup = dict(left=room['left'], nextMs=max(.1, round(((tick+1)/TICK_RATE-(now-room['start']))*1000, 1)))
     return dict(**setup,tick=tick,verified=room['verified'],
                 commands=[entry for entry in room['commands'] if after<entry[0]<=tick])
+
+
+def exchange(data):
+    with LOCK:
+        reply = handle(data)
+    # A new order belongs to the next tick. Return that closed tick on this
+    # trip, also covering polls arriving just before their next boundary.
+    delay = reply.get('nextMs', 0)
+    if (0 < delay <= 1000 / TICK_RATE and reply['left'] is None
+            and (data.get('commands') or data['after'] == reply['tick'])):
+        start = time.perf_counter()
+        time.sleep((delay + .1) / 1000)
+        with LOCK:
+            reply = handle(dict(data, commands=[], samples=[]))
+        reply['waitMs'] = round((time.perf_counter() - start) * 1000, 1)
+    return reply
 
 
 def public_origin(value):
@@ -345,6 +414,7 @@ class GameServer(ThreadingHTTPServer):
 
 class Relay(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
+    disable_nagle_algorithm=True
     timeout=12
 
     def log_message(self,*args):
@@ -407,8 +477,7 @@ class Relay(BaseHTTPRequestHandler):
                 self.close_connection=True
                 raise ValueError('Invalid order size')
             data=json.loads(self.rfile.read(size))
-            with LOCK:
-                result=handle(data)
+            result=exchange(data)
         except (AttributeError,TypeError,KeyError,json.JSONDecodeError,UnicodeError,RecursionError):
             result=dict(error='Invalid request')
         except ValueError as error:
@@ -467,10 +536,22 @@ def main():
         print('Choose Multiplayer in the browser. Keep this window open. Ctrl+C stops the server.',flush=True)
         if prompt:
             webbrowser.open(url)
+        feed = None
+        if os.getenv('RIFTLINE_STATS'):
+            path = Path(os.environ['RIFTLINE_STATS'])
+            stop = threading.Event()
+            feed = threading.Thread(target=stats_feed, args=(path, stop), daemon=True)
+            feed.start()
+            if os.name == 'posix':
+                signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            if feed:
+                stop.set()
+                feed.join(timeout=1)
 
 if __name__=='__main__':
     main()

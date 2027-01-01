@@ -6,6 +6,12 @@ Download the Windows x64 ZIP from the latest release. Extract the entire folder 
 - **Ctrl+Shift+H** opens the host manager from the offline game. You can also choose **Multiplayer → Open host manager** or launch **Host/RiftlineHost.exe**.
 - **Ctrl+Shift+L** closes a server window and returns to the offline lobby. Leave the match first to avoid abandoning your seat.
 
+## Game updates
+
+Version 1.0.8 introduces required updates. After a new release is detected, finish the current match and use **Update now** before starting another. The client downloads changed game files from Oracle, verifies their SHA-256 hashes and opens the new game from local storage. Keep enough disk space for a separate game copy. If verification fails, choose **Retry update**. The previous copy stays intact.
+
+An offline launch uses the installed game unless it already knows a required update is pending. Reconnect to install a pending update. The desktop executable and separate host manager still require a Windows ZIP when those programs change. Earlier versions need a one-time manual upgrade to 1.0.8.
+
 ## Play together
 
 1. The host opens the host manager, chooses **Internet** and starts hosting. Keep the manager open until both players have finished. The temporary HTTPS address is public while hosting is active. Share it with a trusted friend.

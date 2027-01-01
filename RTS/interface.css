@@ -30,6 +30,56 @@ select{
 select option{color:white;background:#152932}
 input[type=checkbox]{cursor:pointer;height:17px}
 input[type=range]{cursor:pointer}
+#releaseInfo{
+ position:absolute;top:4%;right:4%;display:flex;align-items:center;gap:14px;
+ max-width:42%;padding:6px 11px;background:#06141ccd;border:1px solid #a1ced43d;
+ color:#c7dadd;font:600 12px var(--mono);border-radius:3px;
+}
+#releaseAlert{width:min(400px,90vw);padding:28px;background:#10232b;color:#edf8f6;border:1px solid #66877e;border-radius:12px;box-shadow:0 25px 90px #0009}
+#releaseAlert::backdrop{background:#030a10cf;backdrop-filter:blur(5px)}
+#releaseAlert h2{margin:12px 0;font-size:26px}
+#releaseDetails{color:#bcd1d3;line-height:1.5;margin:8px 0 22px}
+#applyRelease{width:100%;min-height:42px}
+#releaseBanner{position:fixed;z-index:90;left:50%;top:76px;transform:translateX(-50%);padding:8px 14px;border:1px solid #749b8a;border-radius:5px;font-size:13px;color:#c4f6b0;background:#0c201ff2;pointer-events:none}
+#updateStatus:empty{display:none}
+#updateStatus a{color:var(--cyan);text-underline-offset:3px}
+#updateStatus button{padding:5px 9px;font:inherit;background:#2b4133;border-color:#a6cb7e;color:var(--lime)}
+#updateStatus button:hover{background:#3a5945}
+#releaseInfo .releaseVersion{color:var(--lime)}
+#loadScreen{
+ position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:auto;
+ padding:24px;background:linear-gradient(166deg,#06101783,#08161ede 76%),
+ url('regions/grass.jpg') center/cover #0a171e;
+}
+#loadScreen:before{
+ content:'';position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(#a2d1d907 1px,transparent 1px),linear-gradient(90deg,#a2d1d907 1px,transparent 1px);
+ background-size:52px 52px;
+}
+.loadPanel{
+ position:relative;width:min(520px,100%);padding:clamp(20px,4vw,40px);
+ background:linear-gradient(125deg,#122832fa,#08161dfc 80%);box-shadow:0 25px 80px #0006;
+ border:1px solid #71919c7a;border-top:2px solid var(--lime);
+}
+.loadHeader{display:flex;align-items:center;gap:6px;font:italic 900 20px/1 'Arial Black',Arial,sans-serif;letter-spacing:-.7px}
+.loadHeader svg{width:25px;color:var(--lime);margin-right:3px}
+.loadHeader span{color:var(--lime);font-size:13px;align-self:end;margin-bottom:1px}
+.loadHeader small{margin-left:auto;color:#9cb6bf;font:12px var(--mono);letter-spacing:.6px}
+#loadTitle{font:650 clamp(24px,3.2vw,34px)/1.18 'Segoe UI',sans-serif;margin:38px 0 14px;letter-spacing:-.03em}
+.loadLine{display:flex;gap:12px;align-items:center;justify-content:space-between;color:#c5dbe3;font-size:15px;line-height:1.5}
+#loadCount{flex:none;color:var(--cyan);font:600 13px var(--mono)}
+#loadProgress{display:block;position:relative;margin-top:16px;width:100%;height:5px;appearance:none;border:0;background:#2b434c;overflow:hidden;accent-color:var(--lime)}
+#loadProgress::-webkit-progress-bar{background:#2b434c}
+#loadProgress::-webkit-progress-value{background:linear-gradient(90deg,#81cee0,var(--lime));transition:width .16s}
+#loadProgress::-moz-progress-bar{background:var(--lime)}
+#loadProgress:after{content:'';position:absolute;inset:0;width:20%;background:linear-gradient(90deg,transparent,#ffffff70,transparent);animation:loadSweep 1.75s infinite}
+@keyframes loadSweep{from{transform:translateX(-100%)}to{transform:translateX(500%)}}
+@media(prefers-reduced-motion:reduce){#loadProgress:after{animation:none;display:none}}
+#loadRetry{margin-top:22px;padding:11px 24px}
+@media(max-width:790px){
+ #releaseInfo{position:static;max-width:none;background:none;border:none;padding:0 0 12px;margin-inline:6vw;align-self:center}
+ #lobby{flex-direction:column}
+}
 #lobby{
  background:linear-gradient(90deg,#061016fd,#061117f5 23%,#08141bb8 36%,#09172016 55%,transparent 72%),
  linear-gradient(0deg,#020b12da,transparent 26%),linear-gradient(180deg,#05121961,transparent 16%);
@@ -416,6 +466,10 @@ header span:before{font-size:11px;color:#b5c9cf}
 #actions button{gap:7px;padding-inline:10px;min-height:44px}
 #actions small{background:#0a1820;font-size:11px;letter-spacing:0}
 #actions button.active svg,#actions button:hover svg{color:var(--lime)}
+#actions button[aria-pressed=true]{border-color:var(--lime);box-shadow:inset 0 -2px var(--lime)}
+#actions{flex-wrap:wrap;justify-content:flex-end}
+#selection{flex:0 1 auto;min-width:125px}
+#selection .unitStatus{font-size:12px}
 #log{top:calc(75px * var(--interface,1) + var(--gutter))}
 #liveObjective{top:calc(75px * var(--interface,1) + var(--gutter))}
 #fieldStatus{bottom:calc(100px * var(--interface,1))}
@@ -453,19 +507,29 @@ header span:before{font-size:11px;color:#b5c9cf}
  #catalog[data-tab=tech] h4{font-size:13px}
  #catalog[data-tab=tech]{gap:9px 6px}
 }
-@media(max-width:1350px){
+@media(max-width:1740px){
  #actions button{padding-inline:8px;gap:5px}
- #hud footer{gap:10px;padding-left:10px}
+ #actions{gap:5px}
+ #hud footer{gap:9px;padding-left:9px}
  #selectedModel{width:65px}
 }
-@media(max-width:1250px){
+@media(max-width:1640px){
  #actions svg{display:none}
  #selection{width:205px}
  #actions button{padding-inline:7px;gap:5px}
 }
+@media(max-width:1270px){
+ #selectedModel{display:none}
+}
+@media(max-width:1350px){
+ body:has(#interfaceSize option[value="110"]:checked) #actions small{display:none}
+}
+@media(max-width:1080px){
+ #actions button{font-size:12px;padding-inline:5px}
+ #actions{gap:4px}
+}
 @media(max-width:1160px){
  #actions small{display:none}
- #selectedModel{display:none}
  #hud header{gap:11px}
  header span{padding-left:10px}
 }

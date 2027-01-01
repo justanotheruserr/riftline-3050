@@ -55,7 +55,7 @@ Commands return an empty string on success and an explanatory string on rejectio
 | `order`, `rally`, `stop` | Select owned entities by ID on the wire. Movement uses world coordinates, an optional target ID and an advance flag. |
 | `direct` | Send one mobile ID in `ids` and an `input` object with world movement `x,z`, camera angles `heading,pitch` in radians, a target ID or null and a boolean `fire`. Set `input` to null to release control. |
 | `buy`, `cancel`, `build`, `strike`, `doctrine` | Class or doctrine code and site where applicable. Queue cancellation refunds the unfinished share rounded down. |
-| `citadel` | Send `x,z`. Spend 1,200 credits once on acceptance. The team shares deployment and a 90-second cooldown. |
+| `citadel` | Send `x,z`. Spend 1,200 credits once on acceptance. The team shares deployment and a 150-second cooldown. |
 | `warp` | Send `ids,x,z`. Resolve ready friendly dreadnoughts and use the same slots as `warpPoints`. Detach jumping ships from plans with `sim.stop`. |
 | `orders` with `set` or `append` | Update formation or stance, or append a point to a selected group. Direct unit orders detach affected members from plans. |
 | `orders` with `plan`, `launch` or `cancel` | Up to eight operations per team. Supply an existing plan ID to replace it. Delay and zero-based relay index apply at launch. −1 means no relay required. |
@@ -98,17 +98,17 @@ The simulation converts delay into an absolute launch time. Plans contain 1 to 4
 
 `snapshot()` emits state version 3. Restoring older versions scales health to the revised maximum without changing the damage fraction. Active shield fields retain their timers and each ally's remaining allocation. Serialize it immediately for an independent copy because some fields reference live arrays. The state includes players, troops and queues, relay state in map order, rules, contact memory, timers, AI, objective progress, operations, history and results. Unit targets become IDs. Restore derives each rank from stored XP, defaults older units to zero XP, clears former airstrip reservations and resumes interrupted flight orders in the air. The outer envelope uses `relayVersion` 2 for new classic fields. A missing value preserves the previous layout. The timer tuple is next AI decision, wave, patrol, trained counter, wave index, unit serial and world revision.
 
-War asset timers use simulation seconds. `player.descent.arrives` preserves the absolute impact time across saves. After the six-second warning, the simulation checks which defending mobile units overlap the blast radius. Human defenders lose every exposed mobile unit, including both co-op armies and either side in versus. Only AI defenders receive a single 50% chance for all exposed mobile units to escape together. Otherwise the simulation destroys half of them at random without replacement, rounding up. Each surviving exposed AI unit emits an `evade` event. All strikes bypass Citadel, apply 480 base damage to enemy buildings and preserve the normal terrain effects. The attacking team's units and buildings are exempt.
+After a six-second warning, an orbital strike destroys every mobile unit whose footprint touches the 10-unit blast zone at impact. Both armies are at risk. Shields, bunkers, rank and cover offer no protection. Enemy buildings take 480 base damage before Fortification. Friendly buildings are exempt.
 
-Each team initializes `player.orbitalState` from the shared map seed and team index. Saves and multiplayer checksums include this state. Older saves initialize it from the map on load. Both co-op peers use the same sequence to resolve strikes against AI defenders and select casualties.
+The simulation resolves impacts from positions at the shared tick. There is no random escape roll.
 
 `player.citadel` stores the center, HP, maximum HP and absolute arrival and expiry times. `unit.warp` stores the destination, arrival and end of recovery. `unit.warpReadyAt` records the next legal jump. Older saves start without an active dome or jumps, with the three tier V projects locked.
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 11
+## Multiplayer protocol 12
 
-Both players and the host must run v1.0.7. Protocol 11 keeps orbital strike outcomes consistent across peers. The relay rejects v1.0.6 clients running protocol 10.
+Both players and the host must run v1.0.8. Protocol 12 keeps orbital strike outcomes consistent across peers. The relay rejects v1.0.7 clients running protocol 11.
 
 The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 

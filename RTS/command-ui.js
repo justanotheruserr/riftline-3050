@@ -7,11 +7,12 @@ window.createCommandUI=function(ctx){
  const button=(name,fn,tip)=>{const node=document.createElement('button');node.textContent=name;node.onclick=fn;if(tip)node.title=tip;return node}
  const prefKey='riftline.client.1',saved=read(prefKey,{})
  const settings=[...el('settings').querySelectorAll('input,select')]
- const defaults={army:'f',attack:'q',halt:'x',home:'h',mapToggle:'m',ops:'o',pilot:'v'}
- const captions={army:'Select army',attack:'Advance',halt:'Hold',home:'Home',mapToggle:'Map',ops:'Orders',pilot:'Pilot unit'}
+ const defaults={army:'f',attack:'q',halt:'x',hold:'g',home:'h',mapToggle:'m',ops:'o',pilot:'v'}
+ const captions={army:'Select army',attack:'Attack-move',halt:'Stop',hold:'Hold position',home:'Home',mapToggle:'Map',ops:'Orders',pilot:'Pilot unit'}
  const validKey=k=>/^[a-z]$/.test(k)&&!'wasd'.includes(k)
  let keys={...defaults},capture=''
  if(saved.keys&&!saved.keys.pilot)saved.keys.pilot=[...'vplkntuy'].find(k=>!Object.values(saved.keys).includes(k))
+ if(saved.keys&&!saved.keys.hold)saved.keys.hold=[...'gjklbcnt'].find(k=>!Object.values(saved.keys).includes(k))
  if(Object.keys(keys).every(k=>validKey(saved.keys?.[k]))&&new Set(Object.keys(keys).map(k=>saved.keys[k])).size===Object.keys(keys).length){
   for(const k in keys)keys[k]=saved.keys[k]
  }
@@ -221,7 +222,7 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
  const layoutKey='riftline.layouts.1'
  const library=read(layoutKey,[])
  const saved=Array.isArray(library)?library.filter(v=>typeof v?.name==='string'&&Array.isArray(v.items)&&v.items.length&&v.items.length<=12&&
-  v.items.every(u=>/^B([2-9]|1[0-3])$/.test(u?.code)&&Number.isFinite(u.x)&&Number.isFinite(u.z))).slice(0,10):[]
+  v.items.every(u=>/^B([2-9]|1[0-5])$/.test(u?.code)&&Number.isFinite(u.x)&&Number.isFinite(u.z))).slice(0,10):[]
  const templates=[
   {name:'Supply station',items:[{code:'B12',x:-4,z:0},{code:'B3',x:4,z:0}]},
   {name:'Twin defenses',items:[{code:'B4',x:-3,z:0},{code:'B5',x:3,z:0}]}

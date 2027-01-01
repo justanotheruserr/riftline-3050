@@ -1,0 +1,19 @@
+[Unit]
+Description=Riftline private release console
+After=docker.service
+
+[Service]
+User=65533
+Group=65532
+WorkingDirectory=/opt/riftline/admin
+ExecStart=/usr/bin/python3 -B /opt/riftline/admin/admin.py
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/riftline/control
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

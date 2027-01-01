@@ -39,6 +39,7 @@
     }
     const x=layout.x+item.x,z=layout.z+item.z,code=item.code
     let error=sim.checkBuild(code,x,z,team,commander)
+    if(def.unique&&result.items.some(item=>item.code===code))error='Only one '+def.unique+' per team'
     for(const other of result.items)if(Math.hypot(x-other.x,z-other.z)<def.r+sim.defs[other.code].r+1.2){
      error='Structures overlap'
      other.error=other.error||error

@@ -16,7 +16,7 @@ async function address(relay){
 async function checkLobby(host){
  const errors=await host.evaluate(async()=>{
   const call=async(action,data)=>(await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({protocol:11,action,...data})})).json()
+   body:JSON.stringify({protocol:12,action,...data})})).json()
   const create=atlas=>call('create',{side:'US',theme:'grass',rules:{atlas}})
   const spec=Atlas.normalize({layout:'delta',scale:10,season:'winter'})
   const blocked=[]
@@ -75,7 +75,7 @@ async function run(){
     if(reply?.error){console.error(reply.error);errors.push(reply.error)}
     if(outgoing.action!=='sync'||!reply?.tick)return
     samples[team].push({tick:reply.tick,up:request.postDataBuffer().length,
-     down:Number(response.headers()['content-length']),recipe:!!reply.rules.atlas})
+     down:Number(response.headers()['content-length']),recipe:!!reply.rules?.atlas,compact:!reply.rules})
    })
    return page
   }))
@@ -128,6 +128,7 @@ async function run(){
   for(const [team,series] of samples.entries()){
    const elapsed=(series.at(-1).tick-series[0].tick)/20
    assert.ok(elapsed>0&&!series.some(sample=>sample.recipe))
+   assert.ok(series.slice(1).every(sample=>sample.compact))
    const rate=key=>Math.round(series.slice(1).reduce((total,row)=>total+row[key],0)/elapsed)
    console.log({team,verified:checkpoint,seconds:elapsed,syncs:series.length-1,
     requestBodyBytesPerSecond:rate('up'),responseBodyBytesPerSecond:rate('down')})

@@ -37,7 +37,7 @@ test('a dreadnought beats one fighter, loses to two, and ties its mirror',()=>{
   }
 })
 
-test('a partial strike hits one of two AI tanks and leaves a repairable tower',()=>{
+test('a strike destroys both AI tanks and leaves a repairable tower',()=>{
   const sim=stationaryAI()
   const [light,heavy,tower,engineer]=seed(sim,[
     ['02',1,5,0],['01',1,-5,0],['B4',1,0,0],['I5',1,0,14],
@@ -47,7 +47,7 @@ test('a partial strike hits one of two AI tanks and leaves a repairable tower',(
   sim.step(43)
   assert.equal(sim.strike(0,0),'')
   sim.step(orbitalRules.warning)
-  assert.equal([light,heavy].filter(unit=>unit.hp===0).length,1)
+  assert.equal([light,heavy].filter(unit=>unit.hp===0).length,2)
   assert.equal(tower.hp,tower.maxHp-480)
   assert.ok(tower.hp>180)
   sim.order([engineer],tower.x,tower.z,tower)
@@ -58,14 +58,14 @@ test('a partial strike hits one of two AI tanks and leaves a repairable tower',(
   assert.ok(engineer.xp>=100)
 })
 
-test('selected orbital hits defeat Ace shields, armor and cover while sparing allies and counting losses once',()=>{
+test('orbital impact ignores Ace shields, armor and cover and never rewards friendly losses',()=>{
   const sim=stationaryAI([{kind:'rock',x:9.2,z:0,r:1}])
-  const [ship,tank,generator,ally,spared]=seed(sim,[
+  const [ship,tank,generator,ally,sniper]=seed(sim,[
     ['11',1,0,0],['01',1,6,0],['05D',1,12,0],['I1',0,-3,0],['I3',1,-6,0],
     ['B1',0,-65,0],['B1',1,65,0],['B7',0,-54,0]
   ],true)
-  sim.stop([ship,tank,generator,ally,spared])
-  for(const unit of [ship,tank,generator,ally,spared])unit.stance='passive'
+  sim.stop([ship,tank,generator,ally,sniper])
+  for(const unit of [ship,tank,generator,ally,sniper])unit.stance='passive'
   for(const unit of [ship,tank])Object.assign(unit,{xp:500,rank:3})
   Object.assign(sim.players[1].tech,{armor:true,composite:true})
   sim.step(22)
@@ -77,18 +77,20 @@ test('selected orbital hits defeat Ace shields, armor and cover while sparing al
   assert.equal(ship.shield,ship.maxShield)
   assert.equal(tank.shield,supportRules.shieldHP)
   assert.ok(sim.cover(tank)>0)
-  const damage=ship.hp+ship.shield+tank.hp+tank.shield
+  const damage=ship.hp+ship.shield+tank.hp+tank.shield+sniper.hp
   sim.step(.05)
   assert.equal(ship.hp+ship.shield+tank.hp+tank.shield,0)
-  assert.equal(spared.hp,spared.maxHp)
-  assert.equal(ally.hp,ally.maxHp)
+  assert.equal(sniper.hp,0)
+  assert.equal(ally.hp,0)
   assert.equal(generator.hp,generator.maxHp)
   assert.equal(sim.players[1].airUsed,0)
   sim.step(1)
-  assert.equal(sim.statsByTeam[1].lost,2)
-  assert.equal(sim.statsByTeam[0].byCode.B7.kills,2)
+  assert.equal(sim.statsByTeam[1].lost,3)
+  assert.equal(sim.statsByTeam[0].lost,1)
+  assert.equal(sim.statsByTeam[1].destroyed,0)
+  assert.equal(sim.statsByTeam[0].byCode.B7.kills,3)
   assert.equal(sim.statsByTeam[0].byCode.B7.damage,damage)
-  assert.equal(sim.events.filter(event=>event.type==='explode').length,2)
+  assert.equal(sim.events.filter(event=>event.type==='explode').length,4)
 })
 
 function orbitalMatch(fieldSeed){
@@ -108,49 +110,33 @@ function orbitalMatch(fieldSeed){
   return sim
 }
 
-test('one roll per impact lets all five AI units escape or picks three distinct enemies across field seeds',()=>{
-  const outcomes=new Set()
-  let escaped=0
-  for(let fieldSeed=1;fieldSeed<=128;fieldSeed++){
+test('all exposed units die regardless of map seed, including allies, while friendly buildings survive',()=>{
+  for(const fieldSeed of [1,2,3,4,3050]){
     const sim=orbitalMatch(fieldSeed)
     const enemies=sim.units.slice(0,5)
     const [ally,base,depot]=sim.units.slice(5,8)
     sim.step(orbitalRules.warning)
-    const losses=enemies.filter(unit=>unit.hp===0)
-    if(!losses.length)escaped++
-    else{
-      assert.equal(losses.length,3)
-      outcomes.add(losses.map(unit=>unit.id).join(','))
-    }
-    assert.equal(sim.statsByTeam[1].lost,losses.length)
+    assert.ok(enemies.every(unit=>unit.hp===0))
+    assert.equal(sim.statsByTeam[1].lost,5)
     assert.deepEqual(sim.events.find(event=>event.type==='orbital').to.result,
-      {lost:losses.length,escaped:5-losses.length,buildings:1,buildingDamage:480})
-    const escapes=sim.events.filter(event=>event.type==='evade')
-    assert.ok(escapes.every(event=>event.from===event.to))
-    assert.deepEqual(escapes.map(event=>event.from.id).sort(),enemies.filter(unit=>unit.hp>0).map(unit=>unit.id).sort())
-    assert.equal(ally.hp,ally.maxHp)
+      {lost:5,friendlyLost:1,escaped:0,buildings:1,buildingDamage:480})
+    assert.equal(ally.hp,0)
     assert.equal(base.hp,base.maxHp)
     assert.equal(depot.hp,depot.maxHp-480)
   }
-  assert.ok(escaped>=40&&escaped<=88,'Both roll outcomes must be common')
-  assert.equal(outcomes.size,10,'Every three-of-five subset was selected')
 })
 
-test('orbital rolls agree between peers and survive loading during a second warning',()=>{
+test('orbital impacts agree between peers and survive loading during a warning',()=>{
   const first=orbitalMatch(3),peer=orbitalMatch(3)
   for(const sim of [first,peer]){
-    sim.step(orbitalRules.warning)
-    assert.equal(sim.statsByTeam[1].lost,3)
-    sim.players[0].cooldowns.orbital=0
-    assert.equal(sim.strike(0,0),'')
     sim.step(orbitalRules.warning-.05)
   }
   const resumed=stationaryAI()
   resumed.restore(save(first))
   for(const sim of [first,peer,resumed]){
     sim.step(.05)
-    assert.equal(sim.units.filter(unit=>unit.team===1&&!unit.building).length,2)
-    assert.ok(!sim.units.some(unit=>unit.team===1&&unit.code==='B3'))
+    assert.equal(sim.units.filter(unit=>!unit.building).length,0)
+    assert.equal(sim.statsByTeam[1].lost,5)
     assert.equal(sim.players[0].descent,null)
   }
   assert.deepEqual(save(peer),save(first))
@@ -172,18 +158,20 @@ test('incoming orbital strikes destroy every exposed player unit against hard AI
     if(difficulty==='hard')sim.step(4.1)
     else assert.equal(sim.strike(0,0,attacker),'')
     const warning=sim.players[attacker].descent
-    assert.ok(warning&&warning.x===0&&warning.z===0,'Expected a strike on the player depot')
+    assert.ok(warning&&Math.hypot(warning.x-depot.x,warning.z-depot.z)<=orbitalRules.radius)
+    const friendlyLost=difficulty==='hard'?0:1
     sim.step(warning.arrives-sim.time-.05)
     assert.equal(ship.shield,ship.maxShield)
     for(const unit of [depot,ship,tank,soldier])assert.equal(unit.hp,unit.maxHp)
     sim.step(.05)
     for(const unit of [ship,tank,soldier])assert.equal(unit.hp+unit.shield,0)
     assert.equal(depot.hp,depot.maxHp-480)
-    for(const unit of [ally,ownDepot])assert.equal(unit.hp,unit.maxHp)
+    assert.equal(ally.hp,friendlyLost?0:ally.maxHp)
+    assert.equal(ownDepot.hp,ownDepot.maxHp)
     assert.equal(sim.statsByTeam[defender].lost,3)
     const impact=sim.events.find(event=>event.type==='orbital')
     assert.equal(impact.from.team,attacker)
-    assert.deepEqual(impact.to.result,{lost:3,escaped:0,buildings:1,buildingDamage:480})
+    assert.deepEqual(impact.to.result,{lost:3,friendlyLost,escaped:0,buildings:1,buildingDamage:480})
     assert.ok(!sim.events.some(event=>event.type==='evade'))
   }
 })
@@ -208,7 +196,7 @@ test('infantry can react after 2.5 seconds and leave the strike zone before impa
   assert.equal(runner.hp,runner.maxHp)
   assert.equal(outside.hp,outside.maxHp)
   assert.deepEqual(sim.events.find(event=>event.type==='orbital').to.result,
-    {lost:1,escaped:0,buildings:0,buildingDamage:0})
+    {lost:1,friendlyLost:0,escaped:0,buildings:0,buildingDamage:0})
 })
 
 test('early defenses require power and outrange their intended opponents',()=>{

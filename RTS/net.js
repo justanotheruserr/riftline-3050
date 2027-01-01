@@ -69,6 +69,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
  </div>
  <p id="lanError" role="alert"></p><button id="lanBack">Back</button>`
  document.body.append(dialog)
+ if(!browserMode&&window.RIFTLINE_SERVER&&!byId('serverAddress').value)byId('serverAddress').value=window.RIFTLINE_SERVER
  const localHost=host=>['localhost','127.0.0.1','[::1]'].includes(host)
  byId('lanConnect').onsubmit=e=>{
   e.preventDefault()
@@ -158,7 +159,8 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:11,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const build=action==='create'||action==='join'?window.RIFTLINE_BUILD:undefined
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:12,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}
@@ -169,6 +171,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   status.hidden=true
   if(current?.token){
    clearTimeout(current.timer)
+   clearTimeout(current.readyTimer)
    send('leave',{code:current.code,token:current.token}).catch(()=>{})
   }
  }
@@ -176,6 +179,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
  dialog.oncancel=leave
  window.addEventListener('pagehide',leave)
  async function enter(host){
+  if(window.riftUpdates&&!await window.riftUpdates.gate())return
   if(active)return
   byId('lanError').textContent=''
   const side=byId('lanFaction').value
@@ -188,6 +192,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    if(host&&mapChoice.value==='atlas'&&!competitive(rules.atlas))throw Error(mapWarning)
    const theme=rules?.atlas?Atlas.layouts[rules.atlas.layout].theme:mapChoice.value
    const res=await send(host?'create':'join',host?{side,theme,rules}:{side,code:room.code})
+   if(res.requiredBuild)window.riftUpdates?.requireBuild(res.requiredBuild)
    if(res.error)throw Error(res.error)
    Object.assign(room,res)
    if(active!==room){
@@ -250,7 +255,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
  }
  function nextBatch(room){
   if(!room.started)return []
-  let bytes=0,count=0
+  let bytes=-1,count=0
   while(count<16&&count<room.pending.length){
    bytes+=JSON.stringify(room.pending[count]).length+1
    if(bytes>21500)break
@@ -274,36 +279,50 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   room.last=performance.now()
   const ready=()=>{
    if(room!==active||room.ready)return
+   clearTimeout(room.readyTimer)
+   if(window.riftLoad?.failed)return leave()
+   if(window.riftLoad?.active){
+    room.readyTimer=setTimeout(ready,100)
+    return
+   }
    room.ready=true
    room.last=performance.now()
   }
   requestAnimationFrame(()=>requestAnimationFrame(ready))
-  setTimeout(ready,3500)
+  if(!room.ready)room.readyTimer=setTimeout(ready,3500)
+ }
+ function schedule(room,delay){
+  clearTimeout(room.timer)
+  room.timer=setTimeout(()=>sync(room),delay)
  }
  async function sync(room){
   if(room!==active||room.view?.winner!=null)return
   const {token,code,tick,seq}=room
   const commands=room.outbox??=nextBatch(room)
+  const request=room.request={}
   const start=performance.now()
   let data
   try{
-   const signature=room.ready&&!room.started?room.signature:undefined
-   data=await send('sync',{code,token,after:tick,seq:seq+1,commands,ready:room.ready,signature,samples:room.samples})
+   const state=room.started?{live:true}:{ready:room.ready,signature:room.ready?room.signature:undefined}
+   data=await send('sync',{code,token,after:tick,seq:seq+1,...state,
+    commands:commands.length?commands:undefined,samples:room.samples.length?room.samples:undefined})
   }catch{
-   if(active!==room)return
+   if(active!==room||room.request!==request)return
    if(performance.now()-room.last>(room.started?24000:120000))return failure(room,'Connection lost')
    if(room.view){
     status.hidden=false
     status.textContent='Reconnecting to host…'
    }
    room.netStatus.retrying=true
-   room.timer=setTimeout(()=>sync(room),700)
+   schedule(room,room.retryDelay=room.retryDelay?Math.min(700,room.retryDelay*2):150)
    return
   }
-  if(active!==room)return
+  if(active!==room||room.request!==request)return
   if(data.error)return failure(room,data.error)
   room.last=performance.now()
-  room.netStatus.rtt=Math.round(room.last-start)
+  const rtt=Math.max(0,room.last-start-(data.waitMs||0))
+  room.netStatus.rtt=Math.round(rtt)
+  room.retryDelay=0
   room.netStatus.retrying=false
   room.samples=[]
   if(commands.length)room.seq++
@@ -320,7 +339,8 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
     status.hidden=true
     log((room.coop?room.sides.join(' + ')+' vs '+room.rules.enemy:'1 vs 1')+' · '+summary(room.rules))
    }
-   let index=0
+   let index=0,slice=performance.now()
+   room.applying=true
    while(room.tick<data.tick&&room.base.winner===null){
     room.tick++
     while(index<data.commands.length&&data.commands[index][0]===room.tick){
@@ -330,9 +350,16 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
     }
     room.base.step(.05)
     if(room.tick===1||room.tick%100===0)room.samples.push([room.tick,checksum(room.base,room.signature)])
+    if(room.tick<data.tick&&performance.now()-slice>=6){
+     if(globalThis.scheduler?.yield)await globalThis.scheduler.yield()
+     else await new Promise(resolve=>setTimeout(resolve,0))
+     if(active!==room)return
+     slice=performance.now()
+    }
    }
+   room.applying=false
    room.netStatus.tick=room.tick
-   room.refresh()
+   if(room.tick!==tick)room.refresh()
    if(data.left!==null&&room.view.winner===null){
     if(data.left===room.seat)return failure(room,'Connection lost')
     if(room.coop){
@@ -354,7 +381,9 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
     return
    }
   }
-  room.timer=setTimeout(()=>sync(room),data.waiting?300:data.loading?160:43)
+  // Account for transit and simulation time so they don't add to the poll interval.
+  const delay=Math.max(0,Math.min(150,Math.floor((data.nextMs??50)-rtt-(performance.now()-room.last))))
+  schedule(room,data.waiting?300:data.loading?160:room.pending.length?0:delay)
  }
  function queued(room,code,team,owner){
   const sim=room.base,shared=!room.coop||sim.defs[code]?.producer==='B2'
@@ -412,6 +441,19 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   const sim=room.base=createMatch(map,difficulty,null,room.rules),team=room.team,models=new Map()
   const commander=room.commander
   const own=unit=>unit.team===team?0:1
+  // Only blend the rendered copies. Orders, visibility and checksums use the fixed-step simulation.
+  const motion=[]
+  let frameStart=0,span=50
+  function present(now){
+   if(!motion.length)return
+   const left=Math.max(0,1-(now-frameStart)/span)
+   for(const {model,x,z,angle,dx,dz,turn} of motion){
+    model.x=x-dx*left
+    model.z=z-dz*left
+    model.angle=angle-turn*left
+   }
+   if(!left)motion.length=0
+  }
   function queue(cmd){
    cmd=sharedOrder(room,room.seat,cmd)
    if(!cmd)return 'Partner is piloting this unit'
@@ -440,6 +482,11 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
     return result
    }
    room.pending.push(JSON.parse(serialized))
+   // An order can overtake an idle poll. Never replace a batch awaiting its acknowledgement.
+   if(room.started&&room.pending.length===1&&!room.outbox?.length&&!room.netStatus.retrying&&!room.applying){
+    room.outbox=null
+    schedule(room,0)
+   }
    return ''
   }
   const ids=group=>group.filter(u=>!u.team&&u.hp>0).map(u=>u.id)
@@ -469,7 +516,8 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    orders:cmd=>sim.checkOrders(cmd,team,commander)||queue({...cmd,op:'orders'}),
    relays:sim.relays.map(()=>({})),winner:null,time:0,
    step(dt){
-    if(!room.solo||sim.winner!==null)return
+    if(!room.solo)return present(performance.now())
+    if(sim.winner!==null)return
     sim.step(dt)
     room.refresh()
    },
@@ -498,12 +546,30 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    stop:group=>queue({op:'stop',ids:ids(group)}),
    rally:(group,{x,z})=>queue({op:'rally',ids:ids(group),x,z})
   }
+  const sites=new Map()
   function copy(u){
+   if(u?.owner!==undefined&&sites.has(u))return sites.get(u)
    if(!u?.id)return u?.code==='B7'||u?.code==='citadel'?{...u,team:own(u)}:u
    if(!models.has(u.id))models.set(u.id,{})
    return Object.assign(models.get(u.id),u,{team:own(u)})
   }
   room.refresh=()=>{
+   const muted=paused()
+   const elapsed=sim.time-view.time
+   const now=performance.now()
+   present(now)
+   motion.length=0
+   if(room.started&&!room.solo&&!muted&&elapsed>0&&elapsed<=.201&&sim.winner===null){
+    span=Math.min(125,Math.max(50,span*.75+elapsed*250))
+    for(const unit of sim.units){
+     const model=models.get(unit.id)
+     if(!model||unit.building||unit.hp<=0||unit.warp||model.warp)continue
+     const {x,z,angle}=unit,dx=x-model.x,dz=z-model.z,delta=angle-model.angle
+     if(!dx&&!dz&&!delta||dx*dx+dz*dz>64)continue
+     motion.push({model,x,z,angle,dx,dz,turn:Math.atan2(Math.sin(delta),Math.cos(delta))})
+    }
+   }
+   frameStart=now
    view.time=sim.time
    view.winner=sim.winner===null?null:sim.winner===-1?-1:sim.winner===team?0:1
    view.weather=sim.weather
@@ -512,22 +578,32 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    view.objective=sim.objective
    view.units=sim.units.map(copy)
    const localTeam=value=>value==null||value<0?-1:value===team?0:1
-   sim.relays.forEach((r,i)=>Object.assign(view.relays[i],r,{
+   const project=(target,r)=>Object.assign(target,r,{
     owner:localTeam(r.owner),claimant:localTeam(r.claimant),capture:team?-r.capture:r.capture
-   }))
-   const muted=paused()
+   })
+   sim.relays.forEach((r,i)=>{
+    const relay=view.relays[i]
+    const bunker=r.bunker&&project(relay.bunker||{},r.bunker)
+    project(relay,r)
+    relay.bunker=bunker
+    sites.set(r,relay)
+    if(bunker)sites.set(r.bunker,bunker)
+   })
    if(muted)view.events.length=0
    for(const event of sim.events.splice(0)){
     if(event.type==='notice'&&event.team!==undefined&&event.team!==team)continue
     if(event.type==='promotion'&&event.from.team!==team)continue
-    if(team&&event.type==='notice'&&event.from?.owner!==undefined){
-     event.text=event.from.owner<0?'Relay neutralized':event.from.owner===team?'Relay captured':'Enemy captured a relay'
-    }
     const from=copy(event.from),to=copy(event.to)
-    if(!muted)view.events.push({...event,from,to})
+    let text=event.text
+    if(team&&event.type==='notice'&&from?.owner!==undefined){
+     const label=view.relays.includes(from)?'Relay':'Bunker'
+     text=from.owner<0?label+' neutralized':from.owner?'Enemy captured a '+label.toLowerCase():label+' captured'
+    }
+    if(!muted)view.events.push({...event,from,to,text})
    }
    if(view.events.length>768)view.events.splice(0,view.events.length-768)
    for(const [id,obj] of models)if(obj.hp<=0)models.delete(id)
+   present(now)
   }
   room.refresh()
   return view

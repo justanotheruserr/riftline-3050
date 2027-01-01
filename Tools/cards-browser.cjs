@@ -58,7 +58,7 @@ async function run(){
   assert.equal(await drawer.isVisible(),true)
   assert.equal(await tab('build').getAttribute('aria-expanded'),'true')
   assert.deepEqual(await camera(),initialCamera)
-  const structures=Array.from({length:12},(_,index)=>'B'+(index+2)).sort()
+  const structures=Array.from({length:14},(_,index)=>'B'+(index+2)).sort()
   assert.deepEqual(await visibleCodes(),structures)
   const found=[]
   for(const category of ['economy','production','support','defense']){
@@ -71,6 +71,11 @@ async function run(){
    assert.deepEqual(await visibleCodes(),structures)
   }
   assert.deepEqual(found.sort(),structures)
+  for(const [code,label] of [['B15',/Black Market/i],['B14',/Spy Agency/i]]){
+   await page.hover('#catalog [data-code="'+code+'"]')
+   assert.match(await checkCard(code),label)
+   await page.waitForFunction(code=>document.querySelector('#catalog [data-code="'+code+'"] img')?.naturalWidth>0,code)
+  }
   await page.hover('#catalog [data-code="B4"]')
   await checkCard('B4')
   await capture('building')

@@ -7,10 +7,16 @@ const path = require('node:path')
 const {randomUUID} = require('node:crypto')
 const {invitedGame, gameFile, gamePage, hostedPage, pilotPermission} = require('./routing.cjs')
 
-const root = app.getAppPath()
+const updates = require('./updates.cjs')
+const bundled = '1.0.8-r3'
+const patches = path.join(app.getPath('userData'), 'game-releases')
+let root = app.getAppPath()
+let installedBuild = bundled
+let updating = false
 const icon = path.join(__dirname, 'riftline.ico')
 const product = 'Riftline 3050'
-let lobby, online, hostManager
+const liveOrigin = updates.origin
+let lobby, online, hostManager, liveSession
 
 function protect(browserSession, origin) {
   const allowed = (contents, permission, details) => Boolean(contents && !contents.isDestroyed() &&
@@ -108,8 +114,11 @@ function controls(win, remote) {
 
 function connect(url) {
   if (online) return online.focus()
-  const network = session.fromPartition('match-' + randomUUID(), {cache: false})
-  protect(network, url.origin)
+  const live = url.origin === liveOrigin
+  const network = live ? liveSession || session.fromPartition('persist:riftline-live')
+    : session.fromPartition('match-' + randomUUID(), {cache: false})
+  if (!live || !liveSession) protect(network, url.origin)
+  if (live) liveSession = network
   const win = desktopWindow(network)
   online = win
   const title = product + '  |  ' + url.host + '  |  Ctrl + Shift + L returns to lobby'
@@ -177,6 +186,30 @@ function createLobby() {
   ipcMain.on('open-host-manager', event => {
     if (fromLobby(event)) openHostManager()
   })
+  ipcMain.handle('play-live', event => {
+    if (fromLobby(event)) connect(new URL(liveOrigin))
+  })
+  ipcMain.handle('release-status', async event => {
+    if (!fromLobby(event)) return null
+    return {current: installedBuild, build: await updates.latest().catch(() => null)}
+  })
+  ipcMain.handle('apply-release', async (event, build) => {
+    if (!fromLobby(event) || updating || online) return false
+    updating = true
+    try {
+      const next = await updates.install(patches, root, bundled, build, value => {
+        if (!lobby.isDestroyed()) lobby.webContents.send('update-progress', value)
+      })
+      root = next.root
+      installedBuild = next.build
+      await lobby.loadFile(path.join(root, 'Play.html'))
+      return true
+    } catch {
+      return false
+    } finally {
+      updating = false
+    }
+  })
   ipcMain.handle('connect-to-game', (event, address) => {
     if (!fromLobby(event) || typeof address !== 'string') return false
     const url = invitedGame(address)
@@ -196,5 +229,12 @@ function createLobby() {
 
 app.setAppUserModelId('game.riftline3050.desktop')
 app.enableSandbox()
-app.whenReady().then(createLobby)
+app.whenReady().then(async () => {
+  const next = await updates.installed(patches, bundled)
+  if (next) {
+    root = next.root
+    installedBuild = next.build
+  }
+  createLobby()
+})
 app.on('window-all-closed', () => app.quit())

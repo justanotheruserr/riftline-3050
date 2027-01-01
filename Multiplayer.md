@@ -4,6 +4,10 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 ## Internet play
 
+Open **[Riftline multiplayer](https://riftline.129-225-73-191.sslip.io/#multiplayer)** or select **Play latest online** in the desktop lobby, then **Multiplayer**. Skip to step 3 below. The live server handles the connection for both players.
+
+For a private server of your own, start at step 1.
+
 1. In the Windows release choose **Multiplayer → Open host manager → Internet → Start internet host**. Use **Open game** in the host window, or **Copy address** for the desktop app. Keep the host window open until the match ends. You can also use a deployed [game server](DEPLOY.md).
 2. If you copied the address, paste it into **Multiplayer → Connect to server**. Choose **Match rules** before creating a room to adjust the victory condition, weather or supply links.
 3. In **Multiplayer**, choose **Your faction** and either **Co-op vs AI** or **1 vs 1**. For co-op, choose the enemy faction and difficulty. Review the map, then select **Create room**.
@@ -11,7 +15,7 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Both players and the host must use v1.0.7.** The new orbital strike rules require protocol 11. Players running v1.0.6 use protocol 10 and cannot join. Finish your match, restart the host from the v1.0.7 folder and reload both clients. Create a new room and share a fresh invite.
+**Use v1.0.8 on both clients and the host.** Protocol 12 supports the new structures and shared battlefield state. Reload both clients after an update and create a fresh room.
 
 ## Co-op
 
@@ -39,7 +43,7 @@ Select units and press **Shift + 1–9** or **Ctrl + 1–9** to save a group on 
 
 For **War assets**, choose the action and left-click either the battlefield or minimap. Right-click or press **Esc** to cancel.
 
-Both teams get six seconds of warning before an **Orbital strike**. Move completely outside the ring. In versus, either player loses every mobile unit inside or touching an enemy strike ring at impact. In co-op, the same rule applies to both partners when the AI attacks. When you strike the AI, all exposed AI mobile units have a 50% chance to escape together. Otherwise the strike destroys half of them at random, rounding up. Enemy buildings take 480 base damage. A Citadel cannot block the strike. The attacking team's units and buildings are safe.
+After a six-second warning, an orbital strike destroys every mobile unit whose footprint touches the 10-unit blast zone at impact. Both armies are at risk. Shields, bunkers, rank and cover offer no protection. Enemy buildings take 480 base damage before Fortification. Friendly buildings are exempt.
 
 The menu keeps the match running. If network contact drops briefly, leave the page open while it retries. After about 24 seconds without contact, the server marks the disconnected player as gone. Closing or refreshing the page abandons your seat. Multiplayer has no persistent saves or late joins.
 

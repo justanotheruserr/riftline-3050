@@ -283,3 +283,48 @@ function createRelayArt(T,root,kind,beacon){
  }
  return {animate,mask,hitDish}
 }
+
+function createBunkerArt(T,parent,mergeGeometries){
+ const parts=[],lights=[]
+ const concrete=0x817f70,stone=0x595c59,steel=0x3c4a4c,trim=0xa2a594,black=0x192126
+ const beacon=new T.MeshBasicMaterial({color:0xffffff})
+ function block(color,x,y,z,w,h,d,angle=0){
+  const geometry=new T.BoxGeometry(w,h,d).translate(x,y,z).rotateY(angle)
+  if(color===beacon){lights.push(geometry);return}
+  const tint=new T.Color(color),count=geometry.attributes.position.count
+  const colors=new Float32Array(count*3)
+  for(let i=0;i<count;i++)tint.toArray(colors,i*3)
+  geometry.setAttribute('color',new T.BufferAttribute(colors,3))
+  parts.push(geometry)
+ }
+ // Leave four open entrances and a clear sightline to the infantry inside.
+ block(stone,0,-.19,0,5.6,.43,5.6)
+ for(let i=0;i<4;i++){
+  const yaw=i*Math.PI/2
+  block(steel,0,.033,2.43,2,.016,.78,yaw)
+  for(let strip=0;strip<5;strip++)block(trim,0,.044,2.1+.16*strip,1.86,.018,.045,yaw)
+  for(const side of [-1,1]){
+   const x=side*1.72
+   block(stone,x,.08,2.57,1.51,.78,.98,yaw)
+   block(concrete,x,.68,2.59,1.44,.58,.83,yaw)
+   block(steel,x,.99,2.6,1.49,.085,.88,yaw)
+   block(black,x,.68,3.013,1.1,.23,.04,yaw)
+   block(trim,x,.78,3.07,1.19,.06,.13,yaw)
+   block(steel,side*1.11,.51,2.59,.23,1.09,.97,yaw)
+   block(0xd69c3d,side*1.11,1.08,2.59,.24,.08,.92,yaw)
+   block(steel,side*1.66,.22,1.89,.86,.4,.47,yaw)
+   block(trim,side*1.66,.435,1.89,.86,.05,.52,yaw)
+  }
+  block(stone,2.69,.35,2.69,.82,1.53,.82,yaw)
+  block(steel,2.69,1.1,2.69,.9,.2,.9,yaw)
+  block(black,2.69,1.21,2.69,.61,.12,.61,yaw)
+  block(beacon,2.69,1.3,2.69,.46,.11,.46,yaw)
+  block(beacon,0,.051,1.69,.68,.025,.085,yaw)
+ }
+ const frame=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.81,metalness:.13}))
+ frame.name='Infantry bunker'
+ frame.castShadow=true;frame.receiveShadow=true
+ parent.add(frame,new T.Mesh(mergeGeometries(lights),beacon))
+ for(const geometry of [...parts,...lights])geometry.dispose()
+ return beacon
+}

@@ -24,7 +24,7 @@ test('Citadel charges once, lands after two seconds, lasts 45, and upgrades the 
   assert.ok(sim.citadel(0,0))
   assert.equal(player.spent,1200)
   assert.equal(player.credits,0)
-  assert.equal(player.cooldowns.citadel,90)
+  assert.equal(player.cooldowns.citadel,150)
   assert.deepEqual(player.citadel,{x:320,z:-216,hp:6000,maxHp:6000,arrives:2,expires:47})
   assert.equal(count(sim,'citadelDrop'),1)
   player.tech.lattice=true
@@ -41,7 +41,7 @@ test('Citadel charges once, lands after two seconds, lasts 45, and upgrades the 
     assert.equal(game.players[0].citadel,null)
     assert.equal(count(game,'citadelDown'),1)
     assert.ok(game.canCitadel(0,0))
-    game.step(42.95)
+    game.step(102.95)
     game.players[0].credits=2000
     assert.equal(game.canCitadel(0,0),'Citadel recharging')
     game.step(.05)
@@ -158,6 +158,17 @@ test('Deep Scan affects powered radar sight only, including actual contacts',()=
   assert.equal(sim.visible(contact),false)
 })
 
+test('Warp cooldown scales with the distance traveled relative to the map diagonal',()=>{
+  for(const [fromX,fromZ,x,z,seconds] of [
+    [0,0,0,0,60],[0,0,1,1,61],[-160,-108,160,108,90],[-316,-212,320,216,120]
+  ]){
+    const sim=arena([['11',0,fromX,fromZ]])
+    sim.players[0].tech.warp=true
+    assert.equal(sim.warp(sim.units,x,z),'')
+    assert.equal(sim.units[0].warpReadyAt,seconds)
+  }
+})
+
 test('Warp removes only ready friendly ships from orders and preserves stats through a group jump and save',()=>{
   const sim=arena([['11',0,-100,0],['11',0,-77,0],['11',0,-65,0],['11',0,-52,0],['08',0,-34,0],['11',1,80,0]])
   const [ship,second,third,jammed,other,enemy]=sim.units
@@ -174,7 +185,10 @@ test('Warp removes only ready friendly ships from orders and preserves stats thr
   const points=sim.warpPoints(sim.units,320,216)
   assert.equal(points.length,3)
   assert.equal(sim.warp(sim.units,320,216),'')
-  assert.equal(ship.warpReadyAt,45)
+  for(const [index,unit] of [ship,second,third].entries()){
+    const length=Math.hypot(points[index].x-unit.x,points[index].z-unit.z)
+    assert.equal(unit.warpReadyAt,60+Math.ceil(60*length/Math.hypot(640,432)))
+  }
   assert.equal(ship.path.length,0)
   assert.equal(ship.march,null)
   assert.deepEqual(sim.plans()[0].groups[0].ids,[other.id])
@@ -204,7 +218,9 @@ test('Warp removes only ready friendly ships from orders and preserves stats thr
   assert.equal(count(recovering,'warpArrive'),0)
   assert.equal(count(recovering,'warpReady'),3)
   assert.ok(recovering.canWarp([recovering.units[0]],0,0))
-  recovering.step(42.5)
+  recovering.step(ship.warpReadyAt-2.55)
+  assert.ok(recovering.canWarp([recovering.units[0]],0,0))
+  recovering.step(.05)
   assert.equal(recovering.canWarp([recovering.units[0]],0,0),'')
 })
 
@@ -272,7 +288,7 @@ test('the guest network view routes special abilities to the right team and rema
     const setup=require('node:vm').runInNewContext(source+'\nsetupNetwork',{
       createMatch,FIELD,document,fetch,performance,AbortController,
       window:{addEventListener(){}},location:{protocol:'http:'},requestAnimationFrame:callback=>callback(),
-      clearTimeout(){},setTimeout(callback,delay){if(delay===43)sync=callback}
+      clearTimeout(){},setTimeout(callback,delay){if(delay<=50)sync=callback}
     })
     const network=setup({options:()=>({}),log(){},launch:joined=>{
       room=joined

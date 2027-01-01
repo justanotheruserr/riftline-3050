@@ -156,8 +156,8 @@
  }
 
  window.detailStructures=function(T,obj,id,mergeGeometries){
-  const number=Number(id.slice(1))
-  if(!/^B(?:[1-9]|1[0-3])$/.test(id))return
+  const number=id==='B14'?6:id==='B15'?3:Number(id.slice(1))
+  if(!/^B(?:[1-9]|1[0-5])$/.test(id))return
   const lampSites=[
    null,[3.05,2.35,2.59,.56],[2.55,1.31,.385,.79],[2.31,1.47,.415,.72],
    [1.34,.99,.39,.62],[1.34,.99,.39,.62],[2.04,1.41,.39,.74],
@@ -571,6 +571,89 @@
      conduit([[x,y,.424],[sign*2.122,edge*1.481,.447],[sign*2.028,edge*1.312,.517],[sign*1.843,edge*1.303,.537]],.029,rubber)
     }
    }
+  }
+  if(id==='B14'){
+   // A faceted listening dome, stacked observation decks and two antenna spires.
+   const deck=(top,bottom,z,h,paint)=>add(new T.CylinderGeometry(top,bottom,h,8).rotateY(PI/8).translate(0,z,0),paint)
+   deck(1.78,1.99,1.75,1.02,0x344247)
+   deck(1.95,1.78,2.32,.17,iron)
+   deck(1.84,1.84,2.57,.36,blueGlass)
+   deck(1.93,1.93,2.79,.104,bright)
+   deck(1.87,1.96,2.91,.17,charcoal)
+   deck(1.45,1.54,3.04,.14,iron)
+   deck(1.379,1.379,3.129,.052,guide)
+   deck(1.401,1.401,3.201,.112,bright)
+   const dome=new T.IcosahedronGeometry(1.34,3).scale(1,.87,1).translate(0,3.23,0)
+   dome.computeVertexNormals()
+   dome.setIndex(Array.from({length:dome.attributes.position.count},(_,i)=>i))
+   add(dome,0xc2d2cf)
+   for(let j=0;j<8;j++){
+    const angle=j*PI/4
+    const radial=(r,d,z)=>[r*cos(angle)-d*sin(angle),r*sin(angle)+d*cos(angle),z]
+    block(...radial(1.676,0,1.956),.13,1.29,.365,charcoal,angle)
+    for(const side of sides){
+     block(...radial(1.731,side*.53,2.555),.176,.067,.405,iron,angle)
+     block(...radial(1.812,side*.32,2.91),.052,.31,.044,guide,angle)
+     tube(radial(1.74,side*.56,2.25),radial(1.96,side*.56,1.4),.059,bright)
+    }
+    for(let k=-2;k<=2;k++)block(...radial(1.76,k*.147,1.97),.052,.047,.264,iron,angle)
+   }
+   for(const side of sides){
+    const x=.16,y=side*2.025,tip=side===1?5.19:4.64
+    block(x,y,1.5,.771,.538,2.18,charcoal)
+    block(x,y,2.59,.812,.578,.099,bright)
+    tube([x,y,2.59],[x,y,tip],.052,iron)
+    for(let i=0;i<4;i++){
+     const z=2.72+i*.36
+     tube([x-.266,y,z],[x+.266,y,z+.36],.024,bright)
+     tube([x+.266,y,z],[x-.266,y,z+.36],.024,bright)
+    }
+    for(const sign of sides){
+     tube([x+sign*.266,y,2.617],[x+sign*.266,y,4.166],.041,iron)
+     block(x+sign*.258,y,4.13,.103,.17,.31,bright)
+     block(x+sign*.258,y,4.317,.088,.124,.096,guide)
+    }
+    tube([x,y,tip-.09],[x,y,tip+.054],.058,bulb)
+   }
+  }else if(id==='B15'){
+   // Tensioned cloth over the loading bays, with an open central freight hoist.
+   for(const side of sides){
+    const red=0xa63c27,oxide=0x70271f
+    const ridge=side>0?3.22:3.08
+    for(const edge of sides){
+     const y=2.074*edge
+     for(const x of [.81,2.53]){
+      tube([side*x,y,.407],[side*x,y,x<1?ridge:2.288],.054,iron)
+      post(side*x,y,.4,.082)
+     }
+     tube([side*.81,y,ridge],[side*2.53,y,2.288],.041,bright)
+     tube([side*.81,y,ridge-.53],[side*1.694,y,(ridge+2.288)*.5],.033,iron)
+     for(let i=0;i<5;i++)block(side*(1.062+i*.296),y,2.976-i*.133,.12,.086,.071,bulb)
+    }
+    for(let j=0;j<12;j++){
+     const y=-1.925+j*.35
+     const cloth=j%4===0?0xe7c894:j%2?red:0xc34a2a
+     const height=t=>ridge*(1-t)+2.288*t-.21*sin(PI*t)
+     for(let k=0;k<4;k++){
+      const a=height(k*.25),b=height((k+1)*.25)
+      const shape=new T.BoxGeometry(Math.hypot(.43,b-a)+.012,.055,.35)
+      shape.rotateZ(Math.atan2(side*(b-a),.43)).translate(side*(1.025+k*.43),(a+b)*.5,-y)
+      add(shape,cloth)
+     }
+     block(side*2.529,y,2.186,.047,.35,.197,cloth)
+     block(side*2.532,y,2.086,.055,.349,.035,oxide)
+    }
+    for(let i=0;i<3;i++){
+     const y=-.752+i*.721
+     block(side*2.613,y,.555,.447,.68,.517,0x514733)
+     block(side*2.613,y,.82,.452,.699,.048,0xad7c44)
+     for(const sign of sides)block(side*2.613,y+sign*.18,.582,.46,.059,.535,iron)
+    }
+    tube([side*2.535,-2.167,2.288],[side*2.535,2.167,2.288],.049,bright)
+    for(let j=-3;j<=3;j++)block(side*2.56,j*.525,2.001,.082,.244,.076,bulb)
+   }
+   block(.355,0,3.635,1.053,4.331,.091,charcoal)
+   for(let j=-6;j<=6;j++)block(.355,j*.323,3.7,.981,.241,.047,j%3?iron:amber)
   }
   if(!pieces.length)return
   const detail=new T.Mesh(mergeGeometries(pieces),fittings)

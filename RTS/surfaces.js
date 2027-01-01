@@ -7,7 +7,12 @@ window.terrainSurfaces=function(T,theme,ground,stone,grain,roads,width,height,pi
   gravelNoise:{value:grain},scansReady:{value:false},waveTime:breeze
  }
  const textures=[]
- const loading=new T.LoadingManager(()=>{uniforms.scansReady.value=true})
+ const loading=new T.LoadingManager()
+ ground.userData.materialsReady=new Promise(resolve=>{
+  let failed=false
+  loading.onError=()=>{failed=true}
+  loading.onLoad=()=>{uniforms.scansReady.value=!failed;resolve(!failed)}
+ })
  const loader=new T.TextureLoader(loading)
  function bind(name,key){
   const maps=window.fieldScans[key]

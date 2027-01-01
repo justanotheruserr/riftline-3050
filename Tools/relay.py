@@ -1,5 +1,8 @@
 """Run the two-player relay against a controlled match clock."""
+import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,7 +20,7 @@ def sync(seat, tick=0, ready=True, samples=None, commands=None, seq=1):
                 after=tick, seq=seq, commands=commands or [], samples=samples or [])
 
 
-with patch.object(LAN.time, 'monotonic', return_value=100) as clock:
+with patch.object(LAN.time, 'perf_counter', return_value=100) as clock:
     host=call('create',theme='snow',side='AX',rules={'weather':True,'victory':'control'})
     assert sync(host,ready=False)['waiting']
     guest=call('join',side='JP',code=host['code'])
@@ -57,6 +60,7 @@ with patch.object(LAN.time, 'monotonic', return_value=100) as clock:
     assert sync(guest,20,samples=[[1,65]])['verified']==1
     assert not LAN.ROOMS[host['code']]['pending']
     LAN.validate(dict(op='warp',x=560,z=-378,ids=[3,5,9]))
+    LAN.validate(dict(op='orders',action='layout',x=0,z=0,items=[dict(code='B14',x=0,z=0),dict(code='B15',x=1,z=1)]))
     for invalid in [dict(x=561,z=0),dict(x=0,z=-379),dict(x=0),dict(x=False,z=0),dict(x=0,z=0,commander=0)]:
         try:
             LAN.validate(dict(op='citadel',**invalid))
@@ -96,3 +100,50 @@ with patch.object(LAN.time, 'monotonic', return_value=100) as clock:
     assert final['commands']==[[21,1,guest_order],[21,1,pilot],[21,0,host_order]]
     assert sync(host,20,commands=[host_order],seq=2)==final
     print('Passed: co-op factions, seat order, pilot controls, retries, acknowledgements, final co-op orders')
+
+    LAN.ROOMS.clear()
+    host=call('create',theme='grass',side='US',rules={'mode':'coop','difficulty':'hard'})
+    lobby=LAN.room_stats()['rooms'][0]
+    assert not lobby['started'] and len(lobby['players'])==1 and lobby['id']!=host['code']
+    guest=call('join',side='JP',code=host['code'])
+    sync(host)
+    sync(guest)
+    clock.return_value+=1.02
+    packet=dict(action='sync',protocol=LAN.PROTOCOL,live=True,code=host['code'],token=host['token'],
+                after=10,seq=1,commands=[host_order],samples=[[1,71]])
+
+    def during_tick(delay):
+        assert not LAN.LOCK.locked()
+        assert sync(guest,10,commands=[guest_order],samples=[[1,71]])['commands']==[]
+        clock.return_value+=delay
+
+    with patch.object(LAN.time,'sleep',side_effect=during_tick):
+        result=LAN.exchange(packet)
+    assert result['verified']==1 and result['tick']==11 and 29 <= result['waitMs'] <= 31
+    assert 'rules' not in result and 'sides' not in result and 'theme' not in result
+    assert result['commands']==sync(guest,10)['commands']==[[11,0,host_order],[11,1,guest_order]]
+    assert LAN.handle(packet)['commands']==result['commands']
+    print('Live orders reached both peers on tick 11 in one request, relay wait',result['waitMs'],'ms')
+
+    with tempfile.TemporaryDirectory() as directory:
+        path=Path(directory)/'stats.json'
+        LAN.write_stats(path)
+        snapshot=json.loads(path.read_text())
+        assert snapshot==dict(release=LAN.RELEASE,protocol=LAN.PROTOCOL,rooms=[dict(
+            id=lobby['id'],mode='coop',theme='grass',difficulty='hard',started=True,seconds=1,players=[
+                dict(seat=0,faction='US',connected=True,idleSeconds=0),
+                dict(seat=1,faction='JP',connected=True,idleSeconds=0)])])
+        if os.name=='posix':
+            assert path.stat().st_mode & 0o777 == 0o640
+        clock.return_value+=6
+        sync(host,11)
+        LAN.write_stats(path)
+        assert json.loads(path.read_text())['rooms'][0]['players'][1]['connected'] is False
+        assert list(Path(directory).iterdir())==[path]
+        clock.return_value+=LAN.GRACE
+        assert not LAN.room_stats()['rooms']
+        host=call('create',theme='desert',side='CN')
+        guest=call('join',side='AX',code=host['code'])
+        call('leave',code=host['code'],token=guest['token'])
+        assert not LAN.room_stats()['rooms']
+    print('Passed: private room statistics, atomic replacement, stale and closed room filtering')

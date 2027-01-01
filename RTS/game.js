@@ -1,6 +1,10 @@
 'use strict'
 const $=id=>document.getElementById(id)
 async function boot(){
+ const loading=window.riftLoad
+ if(loading.failed)return
+ loading.phase('Starting graphics engine',27)
+ await loading.paint()
  const urls={}
  for(const [key,source] of Object.entries(window.libraries)){
   let code=source
@@ -10,6 +14,9 @@ async function boot(){
   urls[key]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
  }
  const [T,{GLTFLoader},{mergeGeometries}]=await Promise.all(['three.module','GLTFLoader','BufferGeometryUtils'].map(k=>import(urls[k])))
+ for(const url of Object.values(urls))URL.revokeObjectURL(url)
+ loading.phase('Preparing light and reflections',31)
+ await loading.paint()
  const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true,alpha:true})
  renderer.localClippingEnabled=true
  const photograph=createOptics(T,renderer)
@@ -203,7 +210,7 @@ async function boot(){
    theme=atlas.layout.theme
    ui.applyWeather(weather)
    testingMap=playtest
-   if(playtest)begin()
+   if(playtest)window.riftUpdates.gate().then(ok=>{if(ok)begin()})
    else preview()
   },
   pos,ground,sight,clr
@@ -315,26 +322,34 @@ async function boot(){
  const gear=createRunningGear(T)
  async function model(id){
   if(!pool[id])pool[id]=(async()=>{
+   const source=id==='B14'?'B6':id==='B15'?'B3':id
    let data
    if(window.cacheGLB){
-    if(Uint8Array.fromBase64)data=Uint8Array.fromBase64(cacheGLB[id]).buffer
+    if(Uint8Array.fromBase64)data=Uint8Array.fromBase64(cacheGLB[source]).buffer
     else{
-     const bytes=atob(cacheGLB[id]),decoded=new Uint8Array(bytes.length)
+     const bytes=atob(cacheGLB[source]),decoded=new Uint8Array(bytes.length)
      for(let i=0;i<bytes.length;i++)decoded[i]=bytes.charCodeAt(i)
      data=decoded.buffer
     }
-   }else data=await (await fetch('GLB/'+id+'.glb')).arrayBuffer()
+   }else{
+    const path='GLB/'+source+'.glb'
+    const response=await fetch(window.riftAsset?.(path)||path,{signal:AbortSignal.timeout(90000)})
+    if(!response.ok)throw Error('Model '+id+' could not load. Check your connection and retry.')
+    data=await response.arrayBuffer()
+   }
    const obj=(await loader.parseAsync(data,'')).scene
+   if(id==='B14')obj.getObjectByName('Dish')?.removeFromParent()
    articulate(obj,id.slice(3))
    finish(obj,id)
    gear.prepare(obj,id)
    const box=new T.Box3().setFromObject(obj,true),size=box.getSize(vec())
    if(id.startsWith('B'))window.detailStructures(T,obj,id,mergeGeometries)
    else window.detailUnits(T,obj,id,mergeGeometries)
+   if(id!==source)box.setFromObject(obj,true).getSize(size)
    obj.traverse(n=>{if(n.isMesh)n.castShadow=n.receiveShadow=true})
    const ground=id.startsWith('B')||/^\w\w-0[1-6]/.test(id)
    return {obj,size,base:box.min.y,mid:box.getCenter(vec()),shadow:ground?contactShadow(T,obj,box):null}
-  })()
+  })().catch(error=>{delete pool[id];throw error})
   return pool[id]
  }
  const studio=new T.Scene(),portrait=new T.OrthographicCamera(-1,1,1,-1,.01,100)
@@ -343,15 +358,43 @@ async function boot(){
  lamp.position.set(-5,6,2);studio.add(lamp,new T.HemisphereLight(0xeaffff,0xb5babb,1.7))
  const photo=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
  photo.setSize(224,116)
+ const portraitQueue=[]
+ let portraitPending=0
+ function schedulePortraits(){
+  const limit=window.cacheGLB?1:3
+  while(portraitPending<limit&&portraitQueue.length){
+   const image=portraitQueue.shift()
+   if(!image.isConnected)continue
+   portraitPending++
+   requestAnimationFrame(()=>nextPortrait(image))
+  }
+ }
+ async function nextPortrait(image){
+  try{
+   if(image.isConnected)await thumbnail(image.dataset.model,image)
+  }finally{
+   portraitPending--
+   schedulePortraits()
+  }
+ }
  const pendingPortraits=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries)if(isIntersecting){
    pendingPortraits.unobserve(target)
-   if(target.isConnected)thumbnail(target.dataset.model,target)
+   if(!target.isConnected)continue
+   const cached=thumbs[target.dataset.model]
+   if(cached)target.src=cached
+   else portraitQueue.push(target)
   }
+  schedulePortraits()
  },{root:$('catalog'),rootMargin:'35px'})
  async function thumbnail(id,img){
   if(!thumbs[id]){
-   const {obj,size,mid}=await model(id)
+   let source
+   try{source=await model(id)}catch{
+    img.title='Preview unavailable'
+    return
+   }
+   const {obj,size,mid}=source
    if(!img.isConnected)return
    const span=max(size.y*1.05,size.x*.63,size.z*.68)
    portrait.position.copy(mid).add(vec(-6,6,10));portrait.lookAt(mid)
@@ -380,7 +423,7 @@ async function boot(){
   sky.intensity=(climate==='snow'?.62:.53)+.13*night
   scene.environmentIntensity=(climate==='snow'?.62:playing?.395:.52)-.085*night
  }
- function terrain(){
+ function terrain(prepared){
   if(landscapeKey===terrainKey()){
    for(const node of [...map.group.children])if(node.name==='Relay tower'){
     map.group.remove(node);remove(node)
@@ -392,8 +435,15 @@ async function boot(){
    }
   }else{
    if(map)remove(map.group)
-   map=buildMap(T,theme)
+   map=prepared||buildMap(T,theme)
    map.drawTerrain(chart.getContext('2d'))
+   const terrainInk=chart.getContext('2d'),ratio=chart.width/(2*bounds.halfX)
+   terrainInk.fillStyle='#0a161957'
+   for(const obstacle of map.obstacles){
+    terrainInk.beginPath()
+    terrainInk.arc(chart.width/2+obstacle.x*ratio,chart.height/2+obstacle.z*ratio,obstacle.r*ratio,0,tau)
+    terrainInk.fill()
+   }
    landscapeKey=terrainKey()
    shade.width=2*(bounds.halfX+10);shade.height=2*(bounds.halfZ+4)
    scene.add(map.group)
@@ -410,8 +460,29 @@ async function boot(){
    map.updateWorld?.(null,clock)
   }
  }
- async function preview(){
+ let frameReady=false
+ async function prepareFrame(version,view){
+  if(version!==epoch)return
+  loading.phase('Preparing shaders and shadows',89)
+  await loading.paint()
+  if(version!==epoch)return
+  if(renderer.extensions.has('KHR_parallel_shader_compile'))await photograph.prepare?.(scene,view,quality())
+  if(version!==epoch)return
+  loading.phase('Rendering first view',97)
+  await loading.paint()
+  if(version===epoch)frameReady=true
+ }
+ async function preview(initial=false){
+  try{await preparePreview(initial)}catch(error){launchError(error)}
+ }
+ async function preparePreview(initial){
   const version=++epoch
+  frameReady=false
+  if(!initial)loading.start('Preparing battlefield')
+  const start=initial?35:2
+  loading.phase('Preparing battlefield',start)
+  await loading.paint()
+  if(version!==epoch)return
   citadels.reset()
   warps.reset()
   trails.reset()
@@ -420,7 +491,23 @@ async function boot(){
   $('start').disabled=true
   configureField()
   atlasUI.lobby(bounds.atlas,theme)
-  if(landscapeKey!==terrainKey()||!scene.fog)terrain()
+  if(landscapeKey!==terrainKey()){
+   const steps=buildTerrainSteps(T,theme)
+   let step=steps.next()
+   while(!step.done){
+    const {label,fraction}=step.value
+    loading.phase(label,start+fraction*(73-start),regionName())
+    await loading.paint()
+    if(version!==epoch)return
+    step=steps.next()
+   }
+   terrain(step.value)
+  }else if(!scene.fog)terrain()
+  loading.phase('Loading terrain materials',74,regionName())
+  if(await map.materialsReady===false)throw Error('Terrain textures are unavailable. Reload to try again.')
+  if(version!==epoch)return
+  loading.phase('Loading vehicles',79,'0 / 2')
+  await loading.paint()
   const id=key('01'),[{obj,size,mid,base,shadow},jet]=await Promise.all([model(id),model(key('09'))])
   if(version!==epoch)return
   if(showcase)scene.remove(showcase)
@@ -444,15 +531,27 @@ async function boot(){
   scene.add(showcase)
   $('heroName').textContent=roster[id].name
   $('terrainName').textContent=regionName().toUpperCase()+'   /   '+id
-  $('start').textContent=mission?'Launch mission     →':'Launch skirmish     →';$('start').disabled=false
+  loading.phase('Loading vehicles',85,'2 / 2')
+  await prepareFrame(version,film)
+  if(version===epoch){
+   $('start').textContent=mission?'Launch mission     →':'Launch skirmish     →'
+   $('start').disabled=false
+  }
  }
  const relayVisuals=new WeakMap()
  function relay(site){
   const root=new T.Group(),beacon=new T.MeshBasicMaterial({color:clr(-1)})
   const tower=createRelayArt(T,root,site.kind,beacon)
-  relayVisuals.set(site,{beacon,...tower,owner:site.owner,changed:-10,hit:null})
+  const visual={beacon,...tower,owner:site.owner,changed:-10,hit:null}
+  relayVisuals.set(site,visual)
   root.name='Relay tower'
   root.position.set(site.x,elevation(site.x,site.z),site.z);map.group.add(root)
+  if(site.bunker){
+   const pad=new T.Group(),{x,z}=site.bunker
+   pad.position.set(x-site.x,elevation(x,z)-root.position.y,z-site.z)
+   root.add(pad)
+   visual.bunkerLamp=createBunkerArt(T,pad,mergeGeometries)
+  }
  }
  function relayStatus(site){
   const signed=site.capture,amount=Math.abs(signed),claimant=site.claimant??-1
@@ -472,6 +571,79 @@ async function boot(){
  function relayHit(site,point){
   const hit=relayVisuals.get(site)?.hit
   return hit&&Math.abs(point.x-hit.x)<hit.half&&Math.abs(point.y-hit.y)<14
+ }
+ function bunkerMark(ctx,site,x,y,dx,dy){
+  const small=ctx===m,bunker=site.bunker,visual=relayVisuals.get(site)
+  const {color,progress,active}=relayStatus(bunker)
+  const distance=hypot(dx,dy)||1
+  const offset=max(0,(small?27:36)-distance)
+  const mx=x+dx*offset/distance,my=y+dy*offset/distance
+  if(small)visual.bunkerMini={x:mx,y:my}
+  else visual.bunkerHit={x:mx,y:my}
+  ctx.save()
+  ctx.translate(mx,my)
+  if(offset){
+   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x-mx,y-my)
+   ctx.lineWidth=3;ctx.strokeStyle='#081920b3';ctx.stroke()
+   ctx.lineWidth=1;ctx.strokeStyle=color;ctx.stroke()
+  }
+  const taking=active||bunker.contested||progress>0&&progress<1
+  if(taking){
+   ctx.beginPath();ctx.arc(0,0,13,0,tau)
+   ctx.lineWidth=5;ctx.strokeStyle='#06151e';ctx.stroke()
+   ctx.beginPath();ctx.arc(0,0,13,-PI/2,tau*(bunker.contested?1:progress)-PI/2)
+   ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke()
+  }
+  ctx.beginPath()
+  ctx.moveTo(0,-9);ctx.lineTo(8,-6);ctx.lineTo(8,1)
+  ctx.quadraticCurveTo(7,6,0,10);ctx.quadraticCurveTo(-7,6,-8,1)
+  ctx.lineTo(-8,-6);ctx.closePath()
+  ctx.fillStyle='#06151e';ctx.fill()
+  ctx.lineWidth=small?3:2;ctx.strokeStyle=color;ctx.stroke()
+  ctx.fillStyle=color;ctx.fillRect(-4,-3,8,2);ctx.fillRect(-4,1,8,2)
+  ctx.restore()
+  return {mx,my,color,taking,progress}
+ }
+ function bunkerOverlay(site){
+  if(!site.bunker)return
+  const visual=relayVisuals.get(site),bunker=site.bunker
+  visual.bunkerHit=null
+  const point=pos(bunker),radius=scale*window.bunkerRules.radius
+  if(point.x<-radius-40||point.x>width-rail+radius+40||point.y<-radius-40||point.y>height+radius+40)return
+  const relayPos=pos(site)
+  const side=point.y>relayPos.y&&point.y+radius*shrink+46<height-90?1:-1
+  const badgeY=point.y+(scale>=5?side*(radius*shrink+15):0)
+  const {mx,my,color,taking,progress}=bunkerMark(c,site,point.x,badgeY,point.x-relayPos.x,badgeY-relayPos.y)
+  visual.bunkerLamp.color.set(color)
+  const hover=hypot(mouse.x-mx,mouse.y-my)<15||hypot(mouse.x-point.x,(mouse.y-point.y)/shrink)<radius
+  if(scale>=5||hover){
+   c.save()
+   c.setLineDash([6,4])
+   ring(point,radius,color+'c9',hover)
+   c.restore()
+   if(taking&&!bunker.contested)ring(point,max(radius-4,1),color,false,progress)
+  }
+  if(hover||scale>=8||taking&&scale>=5){
+   const status=bunker.contested?'Contested':taking?Math.floor(progress*100)+'%':bunker.owner===0?'Held':bunker.owner===1?'Enemy':'Neutral'
+   const text='Bunker · '+status+(hover?(bunker.owner===0?' · 45% infantry cover':' · Infantry only'):'')
+   c.save();c.font='600 12px Consolas'
+   const half=c.measureText(text).width/2+8
+   label({x:clamp(mx,half,width-rail-half),y:my+side*27+4},text,color)
+   c.restore()
+  }
+ }
+ function hitBunker(point,small=false){
+  for(const site of sim.relays){
+   if(!site.bunker)continue
+   const visual=relayVisuals.get(site)
+   const hit=small?visual.bunkerMini:visual.bunkerHit
+   if(hit&&hypot(point.x-hit.x,point.y-hit.y)<(small?14:13))return site.bunker
+   if(!small&&scale>=5){
+    const center=pos(site.bunker)
+    if(hypot(point.x-center.x,(point.y-center.y)/shrink)<scale*window.bunkerRules.radius)return site.bunker
+   }
+  }
+  return null
  }
  function maskRelayUnits(center,radius){
   for(const [unit,entry] of parts){
@@ -559,7 +731,13 @@ async function boot(){
   const clearance=compact?ringSize:Math.max(radius*shrink,bounds.atlas?0:(3.6*shrink+6.18*tilt)*scale)
   const y=marker&&!detail?center.y:center.y-clearance-(compact?18:30)
   const badgeY=y<96&&center.y>=96?min(height-100,center.y+ringSize*shrink+19):y
-  const badgeX=detail?clamp(center.x,half+4,width-rail-half-4):center.x
+  let badgeX=detail?clamp(center.x,half+4,width-rail-half-4):center.x
+  if(site.bunker&&!compact){
+   const pad=pos(site.bunker),clearance=window.bunkerRules.radius*scale+half+7
+   if(Math.abs(pad.y-badgeY)<window.bunkerRules.radius*scale*shrink+17&&Math.abs(pad.x-badgeX)<clearance){
+    badgeX=clamp(pad.x+(pad.x>center.x?-clearance:clearance),half+4,width-rail-half-4)
+   }
+  }
   if(center.x>=-12&&center.x<=width-rail+12&&badgeY>=0&&badgeY<height){
    visual.hit={x:badgeX,y:badgeY,half}
    c.translate(Math.round(badgeX),Math.round(badgeY))
@@ -603,7 +781,7 @@ async function boot(){
  }
  const slab=new T.BoxGeometry(),footing=new T.CylinderGeometry(1,1.04,1,16)
  const concrete=new T.MeshStandardMaterial({color:0x625d53,roughness:.92})
- const roundBase=code=>['B1','B2','B4','B5','B6','B7','B12','B13'].includes(code)
+ const roundBase=code=>['B1','B2','B4','B5','B6','B7','B12','B13','B14'].includes(code)
  function pavedEdge(u,entry){
   const {length,width}=entry
   const cut=roundBase(u.code)?min(length,width)*.19:.2
@@ -1230,9 +1408,9 @@ async function boot(){
   }
  }
  const buildingGroups=[
-  ['economy','Economy','Power & income',['B12','B3']],
+  ['economy','Economy','Power & income',['B12','B3','B15']],
   ['production','Production','Unit production',['B9','B10','B11','B8']],
-  ['support','Support','Research & support',['B2','B6','B13','B7']],
+  ['support','Support','Research & support',['B2','B6','B14','B13','B7']],
   ['defense','Defense','Base defenses',['B4','B5']]
  ]
  const unitGroups=[
@@ -1315,6 +1493,7 @@ async function boot(){
   const error=issue?purchaseMessage(issue):''
   if(tab!=='tech'){
    if(error)return '<strong>'+error+'</strong>'
+   if(tab==='build'&&sim.defs[hover]?.unique)return sim.defs[hover].desc
    if(tab==='train'&&hover)return 'Click to queue · Right-click to cancel'
    return 'Scroll or filter by '+(tab==='build'?'category':'unit type')
   }
@@ -1363,7 +1542,9 @@ async function boot(){
    if(unit.progress<1)status='Building '+Math.floor(unit.progress*100)+'%'
    else if(unit.connected===false&&sim.rules?.logistics)status='Supply link lost'
    else if(unit.jammed)status='Jammed'
-   else if(unit.building&&sim.defs[unit.code].damage&&player.power<0)status='Offline · Needs power'
+   else if(unit.building&&(sim.defs[unit.code].damage||sim.defs[unit.code].unique)&&player.power<0)status='Offline · Needs power'
+   else if(unit.code==='B14')status=player.sweep?'Sector visible · '+Math.ceil(player.sweep.until-sim.time)+'s':'Next scan · '+Math.ceil(unit.scanIn||0)+'s'
+   else if(unit.code==='B15')status='Online · +'+sim.defs.B15.income+' credits/s'
    else if(head)status=title(head.code,unit)+' '+Math.floor(head.progress*100)+'%'
    else if(unit.fieldTime>0)status='Field active · '+Math.ceil(unit.fieldTime)+'s'
    else if(unit.code==='I6'&&unit.ability>0)status='Healing infantry'
@@ -1377,6 +1558,7 @@ async function boot(){
    else if(unit.response)status=unit.response.label
    else if(unit.code==='I6')status=unit.holdPosition?'Holding · Heal in place':unit.moving?'Moving · Auto-heal':'Ready · Auto-heal'
    else if(unit.code==='I4')status=unit.dash>0?'Dashing':unit.hunt?'Pursuing sniper':unit.ability>0?'Dash ready in '+Math.ceil(unit.ability)+'s':'Dash ready'
+   else if(unit.code==='B1')status='Build radius · '+window.buildRadius(unit)
    else status=unit.building?'Online':unit.holdPosition?'Holding':unit.moving?'Moving':victim?'Engaging':unit.air?'Airborne':'Standing by'
    if(online?.coop)status=(partner(unit)?'Ally ':'')+factionOf(unit)+' · '+status
    if(unit.maxShield||unit.shield>0)status+=' · '+Math.ceil(unit.shield)+' shield'
@@ -1417,12 +1599,21 @@ async function boot(){
    extra='<div class="experience"><strong>'+promoted+' promoted</strong> '+Math.floor(total)+' XP total</div>'
    hint=ranks.map((level,index)=>level.name+' '+selected.filter(member=>member.rank===index).length).join(' · ')
   }
+  const incoming=selected.filter(u=>u.underAttackUntil>sim.time).length
+  const engaged=selected.filter(u=>u.engagedUntil>sim.time).length
+  if(incoming||engaged){
+   const active=incoming||engaged
+   const message=incoming?'Under fire':'Engaged'
+   const prefix=one?message:active+' '+message.toLowerCase()
+   status=/^(Standing by|Engaging|Online)$/.test(status)?prefix:prefix+' · '+status
+  }
   const content='<b>'+name+(badge?'<span>'+badge+'</span>':'')+'</b><div class="unitStatus"><span class="unitState"></span>'+bonus+'</div>'+extra
   if(panel.dataset.content!==content){
    panel.dataset.content=content
    panel.innerHTML=content
   }
   const state=panel.querySelector('.unitState')
+  state.style.color=incoming?'#ff967f':engaged?'#ffd38d':''
   if(state.textContent!==status)state.textContent=status
   cards.selection(one?unit:null)
   if(one){
@@ -1455,7 +1646,7 @@ async function boot(){
   const cooldown=Math.ceil(p.cooldowns.orbital)
   const lock=!uplink?'Build an orbital uplink':uplink.jammed?'Uplink jammed':p.power<0?'Restore grid power':cooldown?'Charging for '+cooldown+'s':''
   assetStatus('orbital',!uplink?'Needs uplink':uplink.jammed?'Jammed':p.power<0?'Low power':cooldown?cooldown+'s':'Ready',lock,
-   'After '+window.orbitalRules.warning+'s, an enemy strike destroys every player-controlled mobile unit still touching the ring or inside it. Against AI defenders, there is a 50% chance all exposed mobile units escape. Otherwise half are destroyed at random, rounded up. Enemy buildings take damage. Recharges in '+window.orbitalRules.cooldown+' powered seconds.')
+   'After '+window.orbitalRules.warning+'s, the strike bypasses all shields and destroys every mobile unit inside or touching the ring, including allies. Only enemy buildings take damage. Recharges in '+window.orbitalRules.cooldown+' powered seconds.')
   const rules=window.citadelRules,cost=rules.cost.toLocaleString('en-US'),dome=p.citadel
   const charging=Math.ceil(p.cooldowns.citadel),reason=sim.canCitadel(0,0)
   let status=charging?charging+'s':reason?'Need '+cost:'Ready · '+cost
@@ -1469,7 +1660,7 @@ async function boot(){
    const delay=Math.ceil(min(...onlineShips.map(u=>u.warpReadyAt||0))-sim.time)
    const issue=sim.canWarp(selected,0,0)
    const label=!p.tech.warp?'Tier V':available.length?available.length+' ready':!onlineShips.length?'Jammed':ships.some(u=>u.warp)?'In transit':delay+'s'
-   assetStatus('warp',label,issue,'Jump ready Sky Dreadnoughts to any map location. Each ship recharges in '+window.warpRules.cooldown+'s.')
+   assetStatus('warp',label,issue,'Jump ready Sky Dreadnoughts to any map location. Each ship recharges in 60–120s. Longer jumps take longer to recharge.')
   }else if(mode==='warp')mode=''
   const target=assets[mode]
   const hint=target?'Left-click to target '+target.name+'. Right-click to cancel.':mapHint
@@ -1505,17 +1696,21 @@ async function boot(){
   $('forces').textContent=(mobile+queued)+' / 65'
   $('forces').title=(mobile-p.airUsed)+' ground · '+p.airUsed+' air · '+queued+' queued'
   $('relayCount').textContent=sim.relays.filter(r=>r.owner===0).length+'/'+sim.relays.length+' RELAYS'
-  $('intel').textContent=p.radar?'RADAR ONLINE':'LOCAL INTEL'
+  $('intel').textContent=p.sweep?'SPY SCAN · '+Math.ceil(p.sweep.until-sim.time)+'s':p.radar?'RADAR ONLINE':'LOCAL INTEL'
   selectionPanel(p)
   const rally=selected.some(canRally),button=$('attack')
   if(rally!==button.classList.contains('rally')){
    button.classList.toggle('rally',rally)
    button.querySelector('svg path').setAttribute('d',rally?'M5 21V3m0 1h15l-4 5 4 5H5':'M4 5l7 7-7 7m8-14 7 7-7 7')
-   button.querySelector('svg').nextSibling.textContent=rally?'Rally ':'Advance '
-   button.title=rally?'Set rally on the battlefield or minimap':'Advance and engage along the way'
+   button.querySelector('svg').nextSibling.textContent=rally?'Rally ':'Attack-move '
+   button.title=rally?'Set rally on the battlefield or minimap':'Click a destination and engage enemies along the way'
   }
   if(mode==='rally'&&!rally)mode=''
   button.classList.toggle('active',mode==='advance'||mode==='rally')
+  button.setAttribute('aria-pressed',String(button.classList.contains('active')))
+  const holding=selected.length>0&&selected.every(unit=>!unit.building&&unit.stance==='hold')
+  $('hold').classList.toggle('active',holding)
+  $('hold').setAttribute('aria-pressed',String(holding))
   ui.refresh(units,queue)
   queueStatus(units,queue)
   sound.weather(!!sim.weather?.active)
@@ -1672,14 +1867,14 @@ async function boot(){
   }
  }
  function processEvents(){
-  let incomingStrike=null,enemyEscapes=0
+  let incomingStrike=null
   for(let i=volley.length-1;i>=0;i--)if(volley[i].at<=clock)fireFrame(volley.splice(i,1)[0])
   for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0,citadelHit} of sim.events.splice(0)){
-   if(type==='evade'){
-    if(a.team&&a.hp>0&&visible(a))enemyEscapes++
-    continue
-   }
    pilot.event(type,a,b)
+   if(type==='charge'&&a.team)sound.warning('incoming')
+   if(type==='warpCharge'&&!a.team)sound.warning('jumping')
+   if(type==='citadelReady'&&!a.team)sound.warning('shieldReady')
+   if((type==='hit'||type==='shield')&&b.team===0&&a.team===1)sound.warning(b.building?'baseAlert':'engaged')
    if(type==='jam'||type==='dash'){
     if(visible(a))sound.event(type,a)
     continue
@@ -1698,6 +1893,10 @@ async function boot(){
     const cue=a.owner!==undefined?(a.owner<0?'neutral':a.owner?'lost':'capture'):
      ready?'ready':text==='Construction complete'?'built':text.endsWith(' complete')||text.endsWith(' adopted')?'research':bad?'cancel':'confirm'
     if(cue==='built'||ready)sound.event(cue,a)
+    if(cue==='capture')sound.warning(text.startsWith('Bunker')?'post':'secured')
+    if(cue==='lost'&&!text.includes('bunker'))sound.warning('relayLost')
+    if(cue==='research')sound.warning('techReady')
+    if(ready)sound.warning('unitReady')
     log(ready?title(text.slice(8),a)+' ready':text,bad,a,cue);continue
    }
    if(type==='promotion'){
@@ -1733,6 +1932,10 @@ async function boot(){
    }
    if(type==='orbital'){
     if(a.team&&b.result)incomingStrike=b.result
+    if(!a.team&&b.result?.friendlyLost){
+     const lost=b.result.friendlyLost
+     log('Allied orbital strike · '+lost+' friendly unit'+(lost===1?'':'s')+' lost',true,null,null)
+    }
     spawnFx('orbital',b,3.85,'#c6f8ff',window.orbitalRules.radius)
     orbit.mark(b,8.9,102)
     orbit.flash(b,groundY(b)+6,0x72ddff,1380,35,1.18)
@@ -1782,7 +1985,6 @@ async function boot(){
    if(!lost&&!buildings)report.push('No allied targets in the ring')
    log(report.join(' · '),lost>0||buildingDamage>0,null,null)
   }
-  if(enemyEscapes)log(enemyEscapes+' visible enemy unit'+(enemyEscapes===1?'':'s')+' evaded the orbital strike',false,null,null)
  }
  function ring(p,r,color,fill=false,amount=1){
   c.beginPath();c.ellipse(p.x,p.y,r,r*shrink,0,-PI/2,tau*amount-PI/2)
@@ -1798,11 +2000,9 @@ async function boot(){
   const timer=document.createElement('strong'),message=document.createElement('span'),jump=document.createElement('button')
   timer.setAttribute('aria-live','off')
   message.textContent=incoming?'Incoming orbital strike':'Allied orbital strike'
-  if(incoming){
-   const action=document.createElement('span')
-   action.textContent='Move clear! Your units inside will be destroyed.'
-   message.append(action)
-  }
+  const action=document.createElement('span')
+  action.textContent='Move clear! All mobile units inside will be destroyed, even under shields.'
+  message.append(action)
   jump.textContent='Locate'
   jump.onclick=()=>{
    ui.jump(site)
@@ -1982,12 +2182,30 @@ async function boot(){
   }
   ctx.restore()
  }
+ function combatMark(ctx,u,x,y,radius,flat=1){
+  const hit=u.underAttackUntil>sim.time
+  if(!hit&&!(u.engagedUntil>sim.time))return
+  const mini=ctx===m
+  const color=hit?($('palette').checked?'#ff80bc':'#ff6642'):'#ffca52'
+  const phase=reduced()?.5:(sim.time*1.35)%1
+  const size=radius+(mini?7:5)*phase
+  ctx.save()
+  ctx.beginPath()
+  for(let i=0;i<4;i++){
+   const middle=(i+.5)*PI/2
+   ctx.moveTo(x+size*cos(middle-.47),y+size*flat*sin(middle-.47))
+   ctx.ellipse(x,y,size,size*flat,0,middle-.47,middle+.47)
+  }
+  ctx.lineWidth=mini?6:4;ctx.strokeStyle='#140c09ba';ctx.stroke()
+  ctx.lineWidth=mini?3.6:2.4;ctx.strokeStyle=color;ctx.stroke()
+  ctx.restore()
+ }
  function minimap(rallies,contacts,objective,targets){
   const midX=mini.width/2,midZ=mini.height/2,ratio=midX/bounds.halfX
   m.drawImage(chart,0,0)
   atlasUI.minimap(m)
-  m.fillStyle='#0a161957'
-  for(const o of map.obstacles){m.beginPath();m.arc(midX+o.x*ratio,midZ+o.z*ratio,o.r*ratio,0,tau);m.fill()}
+  const sweep=sim.players[0].sweep
+  if(sweep)aimCircle(m,midX+ratio*sweep.x,midZ+ratio*sweep.z,ratio*sim.defs.B14.scanRadius,1,'#8cf5ff',false)
   if(sim.players[0].radar){
    for(const station of sim.units)if(!station.team&&station.code==='B6'&&station.progress>=1&&station.hp>0&&!station.jammed){
     const heading=PI-scanAngle(station)
@@ -2025,6 +2243,10 @@ async function boot(){
     m.beginPath();m.arc(0,0,17,-PI/2,tau*(site.contested?1:progress)-PI/2);m.strokeStyle=color;m.lineWidth=3.5;m.stroke()
    }
    m.restore()
+   if(site.bunker){
+    const {x,z}=site.bunker
+    bunkerMark(m,site,midX+x*ratio,midZ+z*ratio,(x-site.x)*ratio,(z-site.z)*ratio)
+   }
   }
   for(const u of sim.units)if(parts.get(u)?.seen){
    const r=u.code==='B1'?10:u.building?6:3.8
@@ -2035,6 +2257,9 @@ async function boot(){
   const left=max(1,midX+(focusX-cx()/scale)*ratio),top=max(1,midZ+(focusZ-zoom/2/shrink)*ratio)
   const right=min(mini.width-1,midX+(focusX+(width-rail-cx())/scale)*ratio),bottom=min(mini.height-1,midZ+(focusZ+zoom/2/shrink)*ratio)
   m.strokeRect(left,top,right-left,bottom-top)
+  for(const unit of sim.units)if(parts.get(unit)?.seen&&(unit.underAttackUntil>sim.time||unit.engagedUntil>sim.time)){
+   combatMark(m,unit,midX+ratio*unit.x,midZ+ratio*unit.z,unit.building?16:10)
+  }
   drawRallies(m,rallies,p=>({x:midX+p.x*ratio,y:midZ+p.z*ratio}),true)
   for(const [team,player] of sim.players.entries())if(player.citadel){
    const {x,z}=player.citadel
@@ -2143,17 +2368,74 @@ async function boot(){
   mask.clearRect(0,0,shade.width,shade.height)
   mask.fillStyle='#091b30a6';mask.fillRect(0,0,shade.width,shade.height)
   mask.globalCompositeOperation='destination-out'
-  for(const u of sim.units)if(!u.team){
-   const r=sight(u)+3
+  function reveal(u,r){
    const x=shade.width/2+u.x,y=shade.height/2+u.z,g=mask.createRadialGradient(x,y,.77*r,x,y,r)
    g.addColorStop(0,'#000');g.addColorStop(1,'#0000')
    mask.fillStyle=g;mask.fillRect(x-r,y-r,2*r,2*r)
   }
+  for(const u of sim.units)if(!u.team)reveal(u,sight(u)+3)
+  if(sim.players[0].sweep)reveal(sim.players[0].sweep,sim.defs.B14.scanRadius+3)
   const p=pos({x:-shade.width/2,z:-shade.height/2})
   c.fillStyle='#07151cbb'
   const w=shade.width*scale,h=shade.height*shrink*scale
   c.drawImage(shade,p.x,p.y,w,h)
   c.beginPath();c.rect(0,0,width,height);c.rect(p.x,p.y,w,h);c.fill('evenodd')
+ }
+ let buildBoundary={key:''}
+ function showBuildBoundary(){
+  const placing=mode==='layout'||mode.startsWith('B')
+  if(!placing&&!selected.some(u=>u.code==='B1'))return
+  const anchors=(placing?sim.units:selected).filter(u=>!u.team&&u.building&&u.hp>0&&u.progress>=1&&(placing||u.code==='B1'))
+  if(!anchors.length)return
+  const key=epoch+'|'+anchors.map(u=>u.id).join(',')
+  if(buildBoundary.key!==key){
+   const rings=anchors.map(anchor=>{
+    const radius=window.buildRadius(anchor),points=[]
+    const neighbors=anchors.filter(u=>u!==anchor&&hypot(anchor.x-u.x,anchor.z-u.z)<radius+window.buildRadius(u))
+    const sample=angle=>{
+     const x=anchor.x+radius*cos(angle),z=anchor.z+radius*sin(angle)
+     const exposed=!neighbors.some(u=>(u.x-x)**2+(u.z-z)**2<window.buildRadius(u)**2)
+     return {x,z,y:elevation(x,z),exposed}
+    }
+    let previous=sample(0)
+    for(let i=1;i<=128;i++){
+     const point=sample(tau*i/128)
+     if(point.exposed!==previous.exposed){
+      let low=tau*(i-1)/128,high=tau*i/128
+      for(let pass=0;pass<6;pass++){
+       const halfway=(low+high)/2
+       if(sample(halfway).exposed===previous.exposed)low=halfway
+       else high=halfway
+      }
+      points.push(sample(low),sample(high))
+     }
+     points.push(point)
+     previous=point
+    }
+    return points
+   })
+   buildBoundary={key,rings}
+  }
+  c.save()
+  c.translate(cx()-focusX*scale,height/2-focusZ*scale*shrink)
+  const outline=new Path2D(),area=new Path2D()
+  for(const points of buildBoundary.rings){
+   const last=points.at(-1)
+   const startX=last.x*scale,startY=(last.z*shrink-last.y*tilt)*scale
+   outline.moveTo(startX,startY);area.moveTo(startX,startY)
+   let visible=last.exposed
+   for(const point of points){
+    const x=point.x*scale,y=(point.z*shrink-point.y*tilt)*scale
+    area.lineTo(x,y)
+    if(visible&&point.exposed)outline.lineTo(x,y)
+    else outline.moveTo(x,y)
+    visible=point.exposed
+   }
+  }
+  c.fillStyle='#b9ff740e';c.fill(area)
+  c.lineWidth=4;c.strokeStyle='#08190880';c.stroke(outline)
+  c.setLineDash([11,5]);c.lineWidth=2;c.strokeStyle='#c7ff82';c.stroke(outline)
+  c.restore()
  }
  function showReach(site,code,active){
   const support=code==='05B'||code==='05D'
@@ -2279,6 +2561,7 @@ async function boot(){
    label({x:p.x,y:p.y-20},'ENEMY HQ',clr(1))
   }
   c.restore()
+  showBuildBoundary()
   if((mode==='B4'||mode==='B5')&&mouse.x<width-rail)showReach(ground(mouse.x,mouse.y),mode,true)
   else if(selected.length===1){
    const tower=selected[0]
@@ -2292,10 +2575,15 @@ async function boot(){
   const overview=scale<5
   routeOverlay(overview)
   sim.relays.forEach(relayOverlay)
+  sim.relays.forEach(bunkerOverlay)
   for(const u of sim.units){
    const e=parts.get(u)
    if(!e?.root?.visible)continue
    const p=pos(u),q=pos(u,u.alt+e.height*u.progress),sel=selected.includes(u),col=unitColor(u)
+   if(u.underAttackUntil>sim.time||u.engagedUntil>sim.time){
+    const point=u.air?pos(u,u.alt):p
+    combatMark(c,u,point.x,point.y,overview?9:max(10,e.radius*scale*1.13)+4,overview?1:shrink)
+   }
    if(overview){
     overviewMark(u,u.air?pos(u,u.alt):p,sel,col)
     if(!sel||selected.length>1)continue
@@ -2345,7 +2633,7 @@ async function boot(){
   let targets=[]
   if(ui.placing())$('mode').textContent=prompt
   else if(mode==='rally')$('mode').textContent='Rally · Click the battlefield or minimap · Esc cancels'
-  else if(mode==='advance')$('mode').textContent='Advance and engage · Click a destination'
+  else if(mode==='advance')$('mode').textContent='Attack-move · Click the battlefield or minimap · Esc cancels'
   else if(asset){
    const pt=mapAim||(field.matches(':hover')?ground(mouse.x,mouse.y):null)
    const outside=pt&&(Math.abs(pt.x)>bounds.halfX||Math.abs(pt.z)>bounds.halfZ)
@@ -2400,6 +2688,8 @@ async function boot(){
   hud()
  }
  function relayOrder(point){
+  const bunker=hitBunker(point)
+  if(bunker)return {x:bunker.x,z:bunker.z}
   for(const site of sim.relays){
    const center=pos(site),dx=point.x-center.x,dy=point.y-center.y
    const dish=relayVisuals.get(site)?.hitDish(dx/scale,dy/scale,shrink,tilt)
@@ -2432,10 +2722,11 @@ async function boot(){
   if(mode==='rally')return setRally(pt)
   if(ui.placing())return ui.place(pt)
   if(mode==='advance'){
-   const error=sim.order(selected,pt.x,pt.z,null,true)
+   const reset=selected.filter(u=>u.stance==='hold'||u.stance==='passive')
+   const error=(reset.length&&sim.orders({action:'set',ids:reset.map(u=>u.id),stance:'auto'}))||sim.order(selected,pt.x,pt.z,null,true)
    if(error)log(error,true)
    else{sound.cue('attack',selected[0]);spawnFx('order',pt,.6,'#ffbf67',1.6)}
-   mode='';return
+   mode='';hud();return
   }
   const err=assets[mode]?assets[mode].use(pt):sim.build(mode,pt.x,pt.z)
   if(err)return assets[mode]?log(err,true):blockedPurchase(err,{code:mode})
@@ -2532,7 +2823,8 @@ async function boot(){
    return
   }
   if(e.button===2||routeMode()){
-   const site=sim.relays.find(s=>hypot((x-s.x)*b.width/(2*bounds.halfX),(z-s.z)*b.height/(2*bounds.halfZ))<10)
+   const site=hitBunker({x:(e.clientX-b.left)*mini.width/b.width,y:(e.clientY-b.top)*mini.height/b.height},true)||
+    sim.relays.find(s=>hypot((x-s.x)*b.width/(2*bounds.halfX),(z-s.z)*b.height/(2*bounds.halfZ))<10)
    if(site){x=site.x;z=site.z}
   }
   if(routeMode()&&e.button===0)place({x,z})
@@ -2554,9 +2846,22 @@ async function boot(){
   closeCatalog()
   if(selected.some(canRally)){mode=mode==='rally'?'':'rally';sound.cue('select');hud();return}
   if(!selected.some(u=>!u.building))return log('Select mobile units',true)
-  mode='advance';sound.cue('select')
+  mode=mode==='advance'?'':'advance'
+  sound.cue(mode?'select':'cancel');hud()
  }
- $('halt').onclick=()=>{closeCatalog();sim.stop(selected);mode='';sound.cue('cancel',selected[0])}
+ function stopSelection(toggleHold){
+  closeCatalog();mode=''
+  const units=selected.filter(u=>!u.building&&u.hp>0)
+  if(!units.length){hud();return log('Select mobile units',true)}
+  const release=toggleHold&&units.every(u=>u.stance==='hold')
+  const stance=toggleHold&&!release?'hold':'auto'
+  const error=(!release&&sim.stop(units))||sim.orders({action:'set',ids:units.map(u=>u.id),stance})
+  if(error)log(error,true)
+  else log(release?'Automatic response restored':toggleHold?'Holding position':'Orders canceled',false,null,toggleHold?'select':'cancel')
+  hud()
+ }
+ $('halt').onclick=()=>stopSelection(false)
+ $('hold').onclick=()=>stopSelection(true)
  $('home').onclick=()=>{closeCatalog();home()}
  for(const [key,asset] of Object.entries(assets))asset.button.onclick=()=>{
   if(!playing||paused)return
@@ -2636,7 +2941,7 @@ async function boot(){
   }
  },true)
  onkeydown=e=>{
-  if(!playing||e.defaultPrevented)return
+  if(loading.active||!playing||e.defaultPrevented)return
   if(e.target.closest?.('select,input,textarea,[contenteditable]')){keys={};return}
   if(e.code==='Space'&&e.target.closest?.('#hud aside button:focus-visible,#pilot:focus-visible'))return
   if(e.code==='Space'&&e.target.closest?.('button:focus-visible')&&paused&&e.target.id!=='resume')return
@@ -2670,9 +2975,41 @@ async function boot(){
   if(action){e.preventDefault();$(action).click()}
  }
  onkeyup=e=>delete keys[e.key.toLowerCase()]
- onblur=()=>{keys={};drag=null;if(playing&&!paused&&!online)pause()}
+ onblur=()=>{keys={};drag=null;if(playing&&!paused&&!online&&!loading.active)pause()}
  onresize=()=>{resize();if(playing){if(priorCamera)zoom=maxZoom();center()}}
+ async function prepareArmy(version,audio){
+  const initial=sim.units.slice()
+  const ids=[...new Set(initial.map(unit=>key(unit.code,unit)))]
+  let next=0,done=0
+  const showProgress=()=>loading.phase('Loading units and structures',22+53*done/max(1,ids.length),done+' / '+ids.length)
+  showProgress()
+  await loading.paint()
+  if(version!==epoch)return
+  async function loadModel(){
+   while(next<ids.length&&version===epoch){
+    await model(ids[next++])
+    if(version!==epoch)return
+    done++
+    showProgress()
+    if(next<ids.length)await loading.paint()
+   }
+  }
+  const loaded=await Promise.all([map.materialsReady,audio,loadModel(),loadModel(),loadModel()])
+  if(loaded[0]===false)throw Error('Terrain textures are unavailable. Reload to try again.')
+  if(version!==epoch)return
+  loading.phase('Deploying forces',80,regionName())
+  await loading.paint()
+  if(version!==epoch)return
+  for(let offset=0;offset<initial.length;offset+=16){
+   await Promise.all(initial.slice(offset,offset+16).filter(u=>u.hp>0).map(mount))
+   if(offset+16<initial.length)await loading.paint()
+   if(version!==epoch)return
+  }
+  await prepareFrame(version,cam)
+ }
  function begin(saved=null,restartRules=null){
+  frameReady=false
+  loading.start(saved?'Restoring match':online?'Joining match':mission?'Launching mission':'Launching skirmish')
   pilot.exit()
   ++epoch
   citadels.reset()
@@ -2712,7 +3049,8 @@ async function boot(){
   if(online)$('sector').textContent=online.coop?'CO-OP / '+$('side').value+' + '+online.sides[1-online.seat]+' vs '+$('enemy').value:(bounds.atlas?regionName():'LIVE')+' / '+$('side').value+' vs '+$('enemy').value
   closeCatalog();resize();home();hud()
   if(saved?.camera){[focusX,focusZ,zoom]=saved.camera;zoom=min(zoom,maxZoom());center()}
-  sound.start(climate)
+  const audio=sound.start(climate)
+  prepareArmy(epoch,audio).catch(launchError)
   log(online?.coop?'Co-op · Your army is cyan, your partner is violet':sim.mission?sim.mission.objective:'Command online · '+$('army').getAttribute('aria-keyshortcuts')+' selects your army')
   if(sim.mission&&!online&&!saved){
    const name=$('campaignDirection').value
@@ -2749,7 +3087,8 @@ async function boot(){
    $('save').textContent='Saved · '+time(sim.time);checkSlot()
   }catch{$('save').textContent='Save unavailable in this browser'}
  }
- $('load').onclick=()=>{
+ $('load').onclick=async()=>{
+  if(!await window.riftUpdates.gate())return
   const original={theme,difficulty,side:$('side').value,enemy:$('enemy').value,mission,selectedAtlas}
   try{
    const data=ui.loadMatch(slot)
@@ -2761,6 +3100,7 @@ async function boot(){
    for(const b of $('levels').children)b.classList.toggle('active',difficulty===b.dataset.id)
   }catch{
    saveError()
+   loading.finish()
    if(playing){
     playing=paused=false;theme=original.theme;difficulty=original.difficulty;selectedAtlas=original.selectedAtlas
     $('side').value=original.side;$('enemy').value=original.enemy;displayMission(original.mission)
@@ -2768,8 +3108,12 @@ async function boot(){
    }
   }
  }
- $('start').onclick=()=>begin()
- $('restart').onclick=()=>{if(bounds.seed)nextSeed=bounds.seed;begin(null,sim.rules)}
+ $('start').onclick=async()=>{if(await window.riftUpdates.gate()&&!playing)begin()}
+ $('restart').onclick=async()=>{
+  if(!await window.riftUpdates.gate()||!paused)return
+  if(bounds.seed)nextSeed=bounds.seed
+  begin(null,sim.rules)
+ }
  $('quit').onclick=()=>{
   if(online){
    network.leave()
@@ -2811,11 +3155,15 @@ async function boot(){
   else show(id)
  }
  resize()
- await preview()
- network.openInvite()
+ await preview(true)
+ if(loading.failed)return
+ if(!window.riftUpdates.required)network.openInvite()
  let lastMapView='',nextMapPaint=0
  function draw(now){
+  if(loading.failed)return
+  if(loading.active&&!frameReady){requestAnimationFrame(draw);return}
   rail=playing&&(tab||ui.open())?dockWidth:0
+  if(frameReady)last=now
   const dt=clamp((now-last)/1000,0,.16);last=now
   if(!playing&&$('atlasStudio').open){requestAnimationFrame(draw);return}
   if(paused&&online&&sim.winner!==null&&!$('resume').hidden){paused=false;pause()}
@@ -2845,7 +3193,7 @@ async function boot(){
     focusZ+=(axis('s','arrowdown')-axis('w','arrowup'))*dt*zoom*.82
     center()
    }
-   sim.step(dt)
+   if(!frameReady)sim.step(dt)
    trails.update()
    selected=selected.filter(u=>u.hp>0)
    processEventsAfterMovement(dt)
@@ -2879,6 +3227,11 @@ async function boot(){
    nextMapPaint=clock+.125
   }
   lastMapView=mapView
+  if(frameReady){
+   frameReady=false
+   last=performance.now()
+   loading.finish()
+  }
   if(playing&&sim.winner!==null){
    if(!alerts.end){
     alerts.end=clock+1.35
@@ -2898,4 +3251,12 @@ async function boot(){
  }
  requestAnimationFrame(draw)
 }
-boot().catch(err=>{$('start').textContent='Launch error · '+err.message;console.error(err)})
+function launchError(error){
+ $('start').textContent='Launch error · '+error.message
+ const graphics=/WebGL|graphics context/i.test(error.message)
+ const message=graphics?'Enable hardware acceleration and WebGL 2, then retry.':
+  /^Model |^Terrain textures/.test(error.message)?error.message:'Could not finish loading. Check the game files or connection and retry.'
+ window.riftLoad.fail(message)
+ console.error(error)
+}
+boot().catch(launchError)

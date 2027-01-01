@@ -178,7 +178,8 @@ async function start(){
  const finish=createSurfaceFinish(T)
  async function showUnit(id){
    const entry=ROSTER.find(u=>u.id===id),ticket=++request
-   const data=window.cacheGLB?Uint8Array.from(atob(cacheGLB[id]),c=>c.charCodeAt(0)).buffer:await (await fetch('GLB/'+id+'.glb')).arrayBuffer()
+   const model='GLB/'+id+'.glb'
+   const data=window.cacheGLB?Uint8Array.from(atob(cacheGLB[id]),c=>c.charCodeAt(0)).buffer:await (await fetch(window.riftAsset?.(model)||model)).arrayBuffer()
    const model=await loader.parseAsync(data,'')
    finish(model.scene,id)
    if(ticket!==request)return

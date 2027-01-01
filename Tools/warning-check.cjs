@@ -28,7 +28,7 @@ function setup(){
    this.onended?.()
   }})
  }
- const clips=Object.fromEntries(['credits','power','factory','site'].map(key=>[key,Buffer.from(key).toString('base64')]))
+ const clips=Object.fromEntries(['credits','power','factory','site','engaged','incoming'].map(key=>[key,Buffer.from(key).toString('base64')]))
  const AudioContext=function(){return context}
  const document={getElementById:id=>settings[id],querySelector:selector=>settings[selector.slice(1)]}
  const sound=vm.runInNewContext(script+'\nsoundEngine()',{
@@ -62,6 +62,25 @@ test('speaks an ordered pair, suppresses repeats and keeps only the latest pendi
  context.currentTime=6
  state.active.stop();await flush()
  assert.equal(state.active,null,'Expired request should not play')
+})
+
+test('danger interrupts routine speech and orbital alerts take precedence without replaying a stale backlog',async()=>{
+ const state=setup(),{sound,played,context}=state
+ await sound.start('grass')
+ sound.warning('credits','power')
+ await flush()
+ sound.warning('engaged')
+ await flush()
+ sound.warning('incoming')
+ sound.warning('site')
+ await flush()
+ state.active.stop()
+ await flush()
+ context.currentTime=8
+ sound.warning('engaged')
+ await flush()
+ assert.deepEqual(played,['credits','engaged','incoming'])
+ assert.equal(state.active,null)
 })
 
 test('effects level, mute, pause and restarts also apply to speech in flight',async()=>{

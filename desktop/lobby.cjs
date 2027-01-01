@@ -1,9 +1,27 @@
 'use strict'
 
-const {ipcRenderer} = require('electron')
+const {ipcRenderer, contextBridge} = require('electron')
+
+contextBridge.exposeInMainWorld('riftDesktop', {
+  status: () => ipcRenderer.invoke('release-status'),
+  install: build => ipcRenderer.invoke('apply-release', build)
+})
+ipcRenderer.on('update-progress', (_event, value) => {
+  const button = document.getElementById('applyRelease')
+  if (button) button.textContent = 'Updating ' + value + '%'
+})
 
 window.addEventListener('DOMContentLoaded', () => {
   if (window.location.protocol !== 'file:' || !window.location.pathname.endsWith('/Play.html')) return
+  const status = document.getElementById('updateStatus')
+  if (status) {
+    const button = document.createElement('button')
+    button.textContent = 'Play latest online'
+    button.addEventListener('click', event => {
+      if (event.isTrusted) ipcRenderer.invoke('play-live')
+    })
+    status.replaceChildren(button)
+  }
   const addHost = () => {
     const slot = document.getElementById('desktopHost')
     if (!slot) return false

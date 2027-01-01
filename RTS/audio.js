@@ -2,7 +2,10 @@ function soundEngine(){
  let ctx,master,loading,session=0,front=false,paused=true,climate,returns
  const tracks={},bank={},loops=[],voices=new Set(),recent=new Map(),buttons=new Set()
  const warningClips=new Map()
- let speaking=null,pendingWarning=null
+ let speaking=null
+ const pendingWarnings=new Map()
+ const alertPriority={incoming:5,baseAlert:4,engaged:3,relayLost:3,secured:1,post:1,techReady:1,unitReady:1,shieldReady:1,jumping:1}
+ const alertInterval={baseAlert:16,engaged:14,unitReady:10,jumping:6,relayLost:9}
  const {min,max,random,hypot}=Math
  const vary=(value,spread=.07)=>value*(1+(2*random()-1)*spread)
  const camera={x:0,z:0,zoom:49,halfWidth:34,rightX:1,rightZ:0}
@@ -72,7 +75,8 @@ function soundEngine(){
  }
  function clearWarnings(){
   const source=speaking?.source
-  speaking=pendingWarning=null
+  speaking=null
+  pendingWarnings.clear()
   if(source)source.stop()
  }
  function warning(key,secondKey){
@@ -80,10 +84,16 @@ function soundEngine(){
   const keys=[...new Set([key,secondKey])].filter(name=>warningClips.has(name))
   if(!keys.length)return
   const id='warning:'+keys.join('/')
-  if(speaking?.id===id||ctx.currentTime-(recent.get(id)?.time??-Infinity)<2)return
-  const request={id,keys,time:ctx.currentTime}
-  if(speaking)pendingWarning=request
-  else speak(request)
+  if(speaking?.id===id||ctx.currentTime-(recent.get(id)?.time??-Infinity)<(alertInterval[key]??2))return
+  const priority=alertPriority[key]??2
+  const request={id,keys,time:ctx.currentTime,priority}
+  if(!speaking)return speak(request)
+  if(priority>=3&&priority>speaking.priority){
+   clearWarnings()
+   return speak(request)
+  }
+  if(speaking.priority>=4&&priority<3)return
+  pendingWarnings.set(priority,request)
  }
  async function speak(request){
   speaking=request
@@ -102,9 +112,11 @@ function soundEngine(){
    if(speaking!==request)return
   }
   speaking=null
-  const next=pendingWarning
-  pendingWarning=null
-  if(next&&ctx.currentTime-next.time<2.5&&warningsEnabled())speak(next)
+  for(const priority of [...pendingWarnings.keys()].sort((a,b)=>b-a)){
+   const next=pendingWarnings.get(priority)
+   pendingWarnings.delete(priority)
+   if(ctx.currentTime-next.time<2.5&&warningsEnabled())return speak(next)
+  }
  }
  function echoPair(taps,stretch){
   const input=ctx.createGain(),outputs=[]

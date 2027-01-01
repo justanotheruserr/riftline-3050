@@ -608,5 +608,5 @@ window.makeAtlasWorld = function(T,theme,atlas){
   }
   if(groundCover)Object.assign(vegetation,groundCover)
   return {atlas,group,obstacles,relays,groundColor,destructibles,drawTerrain,nearby,breeze,vegetation,
-    elevation,hardstand:floorMat.userData.hardstand,updateWorld,dirtyProp}
+    elevation,hardstand:floorMat.userData.hardstand,materialsReady:floorMat.userData.materialsReady,updateWorld,dirtyProp}
 }

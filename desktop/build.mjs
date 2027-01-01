@@ -21,6 +21,7 @@ const name = 'Riftline-3050-' + manifest.version + '-win-x64'
 const appFiles = new Set([
   '', 'package.json', 'Play.html', 'index.html', 'Atlas.html', 'roster.js', 'viewer.js',
   'desktop', 'desktop/main.cjs', 'desktop/lobby.cjs', 'desktop/routing.cjs', 'desktop/riftline.ico',
+  'desktop/updates.cjs',
   'vendor', 'vendor/offline.js', 'vendor/three-r180.js', 'vendor/LICENSE.txt',
   'GLB', 'Blender', 'Views', 'Studio', 'RTS', 'RTS/regions'
 ])

@@ -1,3 +1,13 @@
+# Riftline 3050 · 1.0.8
+
+- Required updates appear at launch or after the current match. Windows downloads changed game files and verifies them before switching builds. The hosted multiplayer server checks both players' builds when opening a room.
+
+- All mobile units caught by an orbital strike at impact are destroyed, including allies, AI and shielded units. The warning lasts six seconds. Recharge takes 180 powered seconds for the uplink, 150 seconds for Citadel and 60 to 120 seconds per warp depending on distance.
+- Hard AI builds defenses, uses war assets, researches warp, takes bunkers and adjusts individual orders. Attack-move groups can close on attackers and resume their route.
+- Q starts Attack-move, X stops and G toggles Hold. The HUD and minimap show combat, bunker control and construction limits. Infantry can secure cover by holding a bunker near a relay.
+- Added the Spy Agency and Black Market for all factions. New processed voice alerts give incoming strikes priority over routine updates.
+- Staged loading, retry controls, terrain rendering changes and protocol 12 improve match startup and order handling. The hosted build reuses unchanged assets and supports release selection through a private console.
+
 # Riftline 3050 · 1.0.7
 December 31, 2026
 

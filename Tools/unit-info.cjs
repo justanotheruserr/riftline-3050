@@ -11,7 +11,7 @@ test('every recruit and building has a complete card with faction-specific spawn
     const sim=create([faction,'JP'])
     const before=save(sim)
     const entries=Object.values(sim.defs).filter(def=>def.r)
-    assert.equal(entries.length,34)
+    assert.equal(entries.length,36)
     for(const def of entries){
       const card=sim.unitInfo(def.code,faction)
       assert.ok(card.strengths&&card.weaknesses,def.code)
