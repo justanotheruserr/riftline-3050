@@ -6,7 +6,7 @@ Extract the whole Windows release. Launch the game and press **Ctrl+Shift+H**, o
 - **Private LAN** shares the game over HTTP on your home network. Send the displayed LAN address to the other player. On a PC with multiple network adapters, use the address for your shared network.
 - **Internet** creates a temporary public HTTPS address for a test session. Anyone with this address can open the game and model gallery while hosting runs. Share it only with trusted friends. The game listens on loopback and Cloudflare carries traffic to it. No account is needed. The link can take a moment to work. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 
-Use **Open game** to launch the address in a browser, or **Copy address** and paste it into the desktop game's connection field. Open Multiplayer and create a room. Send both the URL and room code to your friend. Keep the host manager open until the match ends. **Stop hosting** closes the server and any temporary tunnel. Stopping discards multiplayer rooms. Start a new session for a fresh internet link.
+Use **Open game** to launch the address in a browser, or **Copy address** and paste it into **Server settings** in the offline desktop lobby. Choose **Multiplayer → Host a game → Create room**. You automatically join as host. Share the invite with your friend, then select **Start match** when both players appear. Keep the host manager open until the match ends. **Stop hosting** closes the server and any temporary tunnel. Stopping discards multiplayer rooms. Start a new session for a fresh internet link.
 
 For a permanent deployment with a stable address, follow the [hosting guide](../DEPLOY.md).
 

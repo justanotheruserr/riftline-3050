@@ -21,6 +21,49 @@ def sync(seat, tick=0, ready=True, samples=None, commands=None, seq=1):
 
 
 with patch.object(LAN.time, 'perf_counter', return_value=100) as clock:
+    for mode in ('coop','versus'):
+        host=call('create',theme='grass',side='US',rules=dict(mode=mode),hostStarts=True)
+        assert sync(host)['sides']==['US']
+        guest=call('join',side='JP',code=host['code'])
+        def start(seat,guest_id):
+            return call('sync',code=host['code'],token=seat['token'],startGuest=guest_id,after=0,seq=1)
+        assert sync(host)['guestId'] is None
+        joined=sync(guest)
+        assert joined['waiting'] and joined['sides']==['US','JP']
+        first=joined['guestId']
+        assert start(guest,first)['waiting']
+        call('leave',code=host['code'],token=guest['token'])
+        assert start(host,first)['sides']==['US']
+        guest=call('join',side='JP',code=host['code'])
+        assert sync(guest)['guestId']!=first
+        assert start(host,first)['waiting']
+        for _ in range(4):
+            clock.return_value+=5
+            waiting=sync(host)
+        assert waiting['sides']==['US'] and not waiting['guestId']
+        guest=call('join',side='CN',code=host['code'])
+        new=sync(guest)['guestId']
+        assert sync(host)['guestId']==new
+        assert start(host,new)['loading']
+        assert sync(guest)['loading']
+        assert sync(host)['tick']==0
+        clock.return_value+=1
+        assert sync(guest)['tick']==10
+        LAN.ROOMS.clear()
+    for cancel in (True,False):
+        host=call('create',theme='grass',side='US',hostStarts=True)
+        guest=call('join',side='JP',code=host['code'])
+        if cancel:
+            call('leave',code=host['code'],token=host['token'])
+        else:
+            clock.return_value+=LAN.LOBBY_GRACE+1
+        try:
+            sync(guest)
+        except ValueError as error:
+            assert 'Room unavailable' in str(error)
+        else:
+            raise AssertionError('Closed room still accepted a guest')
+    print('Passed: host-only start, guest replacement, heartbeat loss, host cancellation and synchronized loading in both modes')
     for profile in ([10]*6, [101]*7, [True]*7, [-1]*7, 'unexpected'):
         try:
             call('create',theme='snow',side='AX',rules=dict(mode='coop',difficulty='hard',profile=profile))

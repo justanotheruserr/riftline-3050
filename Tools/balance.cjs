@@ -38,7 +38,7 @@ function main() {
   if (values.help) return console.log(help)
   if (values.list) {
     const rows = roster.map(({code,cost,hp,maxShield,desc}) => {
-      const model = ROSTER.find(unit => unit.id === 'US-' + code)
+      const model = ROSTER.find(unit => unit.id === (defs[code].faction || 'US') + '-' + code)
       return {code, role:code.startsWith('I') ? model.name : model.role, cost, hp, shield:maxShield || 0, desc}
     })
     return values.json ? console.log(JSON.stringify(rows,null,2)) : console.table(rows)

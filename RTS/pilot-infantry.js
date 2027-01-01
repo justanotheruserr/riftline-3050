@@ -11,7 +11,7 @@ window.createPilotInfantry=function({T,code,faction}){
  const [paint,trim,accent]=factionColors[faction]||factionColors.US
  const [designation,signal]={
   I1:['PULSE',accent],I2:['ARC',0xffbd4c],I3:['PRISM',0x74dbff],I4:['VEIL',0xc49bff],I5:['REPAIR',0x77ffb6],
-  I6:['MEDIC',0x63ffca]
+  I6:['MEDIC',0x63ffca],I7:['LUNARA',0xff89c8]
  }[code]
  const black=0x14191c,dark=0x253035,iron=0x414c51,steel=0x859092,rim=0xb8c3c3
  const amber=0xe99b32,leather=0x393b39,cloth=0x55574b
@@ -529,19 +529,45 @@ window.createPilotInfantry=function({T,code,faction}){
   gauntlet(.005,-.085,.064)
   tip.position.set(0,.012,-.29)
  }
+ function moon(){
+  const gold=0xe9b457,red=0x801b39
+  gauntlet(0,-.122,0)
+  strut(red,[.039,-.214,.03],[.19,-.317,.24],.081,.113,soft)
+  strut(gold,[.045,-.218,.037],[.055,-.224,.053],.086,.089)
+  for(const radius of [.116,.133])band(gold,0,0,0,radius,.004)
+  for(let i=0;i<8;i++){
+   const theta=i*PI/4
+   const x=.127*cos(theta),y=.127*sin(theta)
+   panel(gold,x,y,.003,.027,.027,.013,[0,0,theta+PI/4])
+   panel(red,x,y,.012,.02,.02,.011,[0,0,theta+PI/4],glass)
+  }
+  for(let i=0;i<24;i++){
+   const theta=i*PI/12
+   pad(signal,.1*cos(theta),.1*sin(theta),.003,.002,.002,.002,[],powered)
+  }
+  const crescent=[]
+  for(let i=0;i<=32;i++){
+   const theta=(.35+i*.044)*PI
+   crescent.push([.060*cos(theta),.060*sin(theta),.014])
+  }
+  cable(gold,crescent,.009)
+  pad(signal,0,0,.019,.024,.031,.024,[],powered)
+  tip.position.set(0,0,-.02)
+ }
  const [build,x,y,z,tilt,yaw,roll]={
   I1:[pulse,.275,-.236,-.468,.15,.402,-.084],
   I2:[arc,.344,-.24,-.517,.12,.397,-.077],
   I3:[prism,.28,-.243,-.495,.143,.351,-.056],
   I4:[veil,.354,-.136,-.48,.016,-.14,-.34],
   I5:[repair,.299,-.235,-.48,.131,.417,-.095],
-  I6:[medic,.257,-.209,-.513,.169,.35,-.051]
+  I6:[medic,.257,-.209,-.513,.169,.35,-.051],
+  I7:[moon,.285,-.137,-.498,.1,.22,-.15]
  }[code]
  build();bake()
  let cycle=0
  frame.userData.update=({dt=0,focus=0,flash=0,motion=false,reduced=false,walk=0,ready=true,reach=0,patient=null})=>{
   if(code==='I6')vitals(ready,patient)
-  else if(code!=='I4')readout(ready,Number(reach.toFixed(1)))
+  else if(code!=='I4'&&code!=='I7')readout(ready,Number(reach.toFixed(1)))
   if(!reduced)cycle+=dt
   const pace=motion&&!reduced?(1-focus):0
   const idle=reduced?0:sin(cycle*2.8)*.0023*(1-focus)

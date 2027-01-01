@@ -18,7 +18,7 @@ function steer(sim,unit,values,ticks){
   }
 }
 const mobile=Object.values(defs).filter(def=>def.speed>0)
-assert.equal(mobile.length,21)
+assert.equal(mobile.length,22)
 for(const {code,banks,speed} of mobile){
   test(code+' moves and uses only its aimed action on the held trigger',()=>{
     const action=code==='I6'?'heal':code==='I5'?'repair':'fire'

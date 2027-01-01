@@ -3,7 +3,7 @@
 Download the Windows x64 ZIP from the latest release. Extract the entire folder and open **Riftline 3050.exe**. Keep the Host and resources folders next to the executable. The portable release includes Electron and the complete model library. Skirmish and campaign work offline. Hardware acceleration and WebGL 2 are required.
 
 - **F11** toggles full screen. Tap **Alt** to see the Game menu.
-- **Ctrl+Shift+H** opens the host manager from the offline game. You can also choose **Multiplayer → Open host manager** or launch **Host/RiftlineHost.exe**.
+- **Ctrl+Shift+H** opens the host manager from the offline game. You can also choose **Server settings → Open host manager** or launch **Host/RiftlineHost.exe**.
 - **Ctrl+Shift+L** closes a server window and returns to the offline lobby. Leave the match first to avoid abandoning your seat.
 
 ## Game updates
@@ -16,9 +16,11 @@ An offline launch uses the installed game unless it already knows a required upd
 
 ## Play together
 
-1. The host opens the host manager, chooses **Internet** and starts hosting. Keep the manager open until both players have finished. The temporary HTTPS address is public while hosting is active. Share it with a trusted friend.
-2. Open the game at that address or paste it into **Multiplayer → Connect to server** in the desktop game. Choose your faction, select co-op or 1 vs 1 and create a room.
-3. Send the invite link to your friend. They can paste the link into the same desktop field or open it in a browser. Each player can choose a different faction.
+1. Choose **Multiplayer** to connect to the official server. Select **Host a game**, choose your faction and mode and select **Create room**. You automatically join as host.
+2. Send the invite link privately to your friend. They can paste it into **Server settings** in the offline desktop lobby, open it in a browser or use **Join a game** with the room code. Each player can choose a different faction.
+3. When both players appear, select **Start match**. The match clock waits for both maps.
+
+For a private server choose **Server settings → Open host manager → Internet** and start hosting. Use **Open game** or paste the temporary address into **Server settings → Connect**. Keep the manager open until both players have finished.
 
 The desktop connection field accepts HTTPS links and HTTP on the same PC. For **Private LAN**, the other player should open the displayed LAN address in a browser. See the [host guide](Host/README.md) for the optional Windows firewall permission and the [deployment guide](DEPLOY.md) for permanent hosting.
 

@@ -27,13 +27,14 @@ ROOMS = {}
 LOCK = threading.Lock()
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 SIDES = {'US','RU','CN','JP','AX'}
-PROTOCOL = 15
-RELEASE = '1.0.11'
+PROTOCOL = 16
+RELEASE = '1.0.12'
 TICK_RATE = 20
 MAX_BODY = 24576
 MAX_PENDING = 524288
 GRACE = 24
 LOADING_GRACE = 120
+LOBBY_GRACE = 15
 FORMATIONS = ('grid','line','column','wedge','screen')
 STANCES = ('auto','hold','passive','aggressive','returnFire')
 REGIONS = {
@@ -200,7 +201,7 @@ def room_stats():
         now = time.perf_counter()
         for room in ROOMS.values():
             started = room['start'] is not None
-            grace = GRACE if started else LOADING_GRACE if len(room['sides']) == 2 else 15
+            grace = GRACE if started else LOADING_GRACE if len(room['sides']) == 2 and not room['lobby'] else LOBBY_GRACE
             if (room['left'] is not None or now - min(room['seen'][:len(room['sides'])]) > grace
                     or now - room['created'] > 14400):
                 continue
@@ -241,12 +242,21 @@ def stats_feed(path, stop):
         stop.wait(5)
 
 
+def release_guest(room):
+    room['sides'].pop()
+    room['tokens'].pop()
+    room['guestReady'] = False
+
+
 def handle(data):
     # On older Python builds on Windows, monotonic() advances in 15.6 ms jumps.
     now = time.perf_counter()
     for code, room in list(ROOMS.items()):
-        if now-max(room['seen'])>LOADING_GRACE or now-room['created']>14400:
+        if (now-max(room['seen'])>LOADING_GRACE or now-room['created']>14400
+                or room['lobby'] and now-room['seen'][0]>LOBBY_GRACE):
             del ROOMS[code]
+        elif room['lobby'] and len(room['sides'])==2 and now-room['seen'][1]>LOBBY_GRACE:
+            release_guest(room)
     if data.get('protocol') != PROTOCOL:
         raise ValueError('Game version changed. Refresh both windows.')
     action = data.get('action')
@@ -282,6 +292,7 @@ def handle(data):
                 break
         ROOMS[code]=room=dict(id=secrets.token_hex(12), created=now, seen=[now,now], start=None, left=None, sides=[data['side']], theme=data['theme'],
                               rules=rules, atlas=atlas, signatures=[None, None], ready=[False, False],
+                              lobby=data.get('hostStarts') is True, guestId=0, guestReady=False,
                               verified=-1, samples={}, mismatch=None,
                               tokens=[secrets.token_urlsafe(24)], commands=[], pending=[], seq=[0,0], cursor=[0,0])
         return dict(code=code, token=room['tokens'][0])
@@ -289,16 +300,23 @@ def handle(data):
     if not room:
         raise ValueError('Room unavailable')
     if action == 'join':
-        if len(room['sides']) != 1 or room['left'] is not None or now-room['seen'][0]>15:
+        if len(room['sides']) != 1 or room['left'] is not None or now-room['seen'][0]>LOBBY_GRACE:
             raise ValueError('Room is full or closed')
         room['tokens'].append(secrets.token_urlsafe(24))
         room['sides'].append(data['side'])
+        room['guestId']+=1
         room['seen'][1]=now
         return dict(token=room['tokens'][1])
     if data.get('token') not in room['tokens']:
         raise ValueError('Seat unavailable')
     slot=room['tokens'].index(data['token'])
     if action=='leave':
+        if room['lobby']:
+            if slot==0:
+                del ROOMS[data['code']]
+            else:
+                release_guest(room)
+            return {}
         if room['left'] is None:
             room['left']=slot
         if len(room['tokens'])==1:
@@ -306,6 +324,17 @@ def handle(data):
         return {}
     if action!='sync':
         raise ValueError('Invalid request')
+    if room['lobby']:
+        room['seen'][slot]=now
+        if slot==1:
+            room['guestReady']=True
+        launch=data.get('startGuest')
+        if (slot==0 and room['guestReady'] and type(launch) is int and launch==room['guestId']):
+            room['lobby']=False
+        else:
+            return dict(waiting=True,sides=list(room['sides']),rules=room['rules'],theme=room['theme'],
+                        region=room['atlas']['layout'] if room['atlas'] else None,
+                        guestId=room['guestId'] if room['guestReady'] else None)
     if len(room['sides']) < 2:
         room['seen'][slot]=now
         return dict(waiting=True)

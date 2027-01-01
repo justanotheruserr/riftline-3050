@@ -94,29 +94,30 @@ window.createVapor=function(T,scene,elevation=()=>0){
  }
  const colors={grass:[.56,.54,.50],snow:[.55,.60,.65],desert:[.66,.56,.44]}
  const exhaust=[.74,.73,.71]
- function emit(kind,origin,destination,life,size=1,theme='grass'){
+ function emit(kind,origin,destination,life,size=1,theme='grass',detail=1){
   if(kind!=='rocket'&&kind!=='shot')return
   const rocket=kind==='rocket',lightShot=!rocket&&size<.8
   const {x,y,z}=origin,dx=destination.x-x,dy=destination.y-y,dz=destination.z-z
   const distance=hypot(dx,dz),lift=rocket?min(destination.profile?.arc??3.95,distance*(destination.profile?.rise??.30)):0
   const length=max(.001,hypot(distance,dy+lift*PI)),dirX=dx/length,dirY=(dy+lift*PI)/length,dirZ=dz/length
-  const count=lightShot?2:rocket?7:size>1.2?10:4
+  const count=Math.ceil((lightShot?2:rocket?7:size>1.2?10:4)*detail)
   const phase=random()*PI*2
   for(let i=0;i<count;i++){
    const angle=phase+i*2.4
    const reach=size*(.21+random()*.85),side=size*cos(angle)*(.25+random()*.29)
    const duration=(lightShot?.46:rocket?1.38:min(1.78,size*1.05))*(.68+.42*random())
-   const opacity=(lightShot?.14:rocket?.30:size>1.2?.32:.23)*(.72+random()*.42)
+   const opacity=(lightShot?.14:rocket?.30:size>1.2?.32:.23)*(.72+random()*.42)/sqrt(detail)
    add(x,y,z,.036*i/count,duration,size*(.56+random()*.44),opacity,
     dirX*reach-dirZ*side,dirY*reach+size*(.2+.23*sin(angle)),dirZ*reach+dirX*side,
     angle,.56,colors[theme]||colors.grass)
   }
   if(!rocket)return
-  const steps=min(104,max(4,ceil(hypot(distance,dy,lift*2)/.34)))
+  const density=max(.56,detail)
+  const steps=max(4,ceil(min(104,hypot(distance,dy,lift*2)/.34)*density))
   for(let i=0;i<steps;i++){
    const u=(i+.12*random())/steps
    const angle=phase+u*16+random()*.85
-   const radius=(.52+.18*random())*(.86+.14*size)
+   const radius=(.52+.18*random())*(.86+.14*size)/sqrt(density)
    const duration=1.44+random()*.47
    add(x+dx*u,y+dy*u+sin(PI*u)*lift,z+dz*u,u*life*.6,duration,radius,.52+random()*.21,
     .11*cos(angle),.08+.06*cos(angle*1.2),.11*sin(angle),angle,.86,exhaust)

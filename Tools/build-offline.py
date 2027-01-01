@@ -11,8 +11,10 @@ root = Path(__file__).resolve().parents[1]
 
 def build(destination):
     models = sorted((root / "GLB").glob("*.glb"), key=lambda path: path.name)
-    if len(models) != 118:
-        raise ValueError(f"Expected 118 models in GLB. Found {len(models)}.")
+    if len(models) != 119:
+        raise ValueError(f"Expected 119 models in GLB. Found {len(models)}.")
+    if {path.stem for path in models if path.stem.endswith("-I7")} != {"JP-I7"}:
+        raise ValueError("Expected JP-I7.glb as the only Lunara model in GLB.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = tempfile.NamedTemporaryFile(dir=destination.parent, delete=False)
     try:

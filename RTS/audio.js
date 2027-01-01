@@ -18,6 +18,7 @@ function soundEngine(){
  const engines=new Map()
  const shots={
   I1:['crack',1.06,.37,'piston'],I2:['exhaust',1.12,.39,'blastShort'],I3:['punch',.92,.55,'crack'],I4:['snap',1.15,.24,'cycle'],
+  I7:['flux',1.25,.25,'glints'],
   '01':['cannon',.97,.66,'cycle'],'02':['blastShort',1.15,.43,'piston'],'03':['shock',.85,.61,'howl'],'04':['howl',.94,.44,'snap'],
   '05A':['snap',1.08,.34,'crack'],'05B':['snap',1.17,.25,'spark'],'05C':['flux',1.15,.23,'bolt'],'05D':['surge',1.13,.27,'plate'],
   '05F':['crack',1.19,.24,'airlock'],'06':['rattle',.96,.39,'plate'],'07':['spark',1.21,.26,'piston'],'08':['exhaust',1.18,.33,'salvo'],
@@ -29,7 +30,7 @@ function soundEngine(){
   '05A':['scout',1.16],'05B':['engine',1.05],'05C':['scout',1.02],'05D':['engine',.85],'05F':['scout',.89],
   '06':['carrier',1.02],'07':['fan',1.14],'08':['rotor',1.02],'09':['flight',1.16],'10':['jet',.95],'11':['turbine',.78]
  }
- const kit={I1:['strap',1.04],I2:['buckle',.82],I3:['cloth',.97],I4:['strap',1.22],I5:['buckle',1.12],I6:['cloth',1.15]}
+ const kit={I1:['strap',1.04],I2:['buckle',.82],I3:['cloth',.97],I4:['strap',1.22],I5:['buckle',1.12],I6:['cloth',1.15],I7:['cloth',.89]}
  const actions={
   warpCharge:[54,1.8,.55,['spool',.52,1.69,0,0]],
   warpArrive:[66,2,.74,['tear',.59,1],['shockwave',.34,1.22,.065]],
@@ -40,6 +41,7 @@ function soundEngine(){
   citadelDown:[58,1.4,.59,['collapseField',.42,1],['shards',.2,.85,.24]],
   jam:[24,.61,.32,['jammer',.22,1.11]],
   heal:[16,.42,.14,['airlock',.092,1.4],['glints',.065,1.18,.07]],
+  ensnare:[65,2.35,.25,['ensnare',.56,1,0,0],['glints',.13,1.05,.06],['glints',.08,.83,.95]],
   dash:[17,.5,.12,['dash',.18,1.23],['strap',.08,1.08]],
   construct:[29,.64,.3,['footing',.32,.91],['rig',.18,1.07,.42]],
   built:[26,.55,.2,['jack',.21,.91],['latch',.12,1.04,.47]],

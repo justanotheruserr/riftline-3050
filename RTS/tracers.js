@@ -25,6 +25,7 @@ window.createTracers=function(c){
   I4:['eff9ff',.92,.245],
   I5:['90ffb1',.84,.532],
   I6:['49ffb4',.76,.64],
+  I7:['ff78ba',.79,.344],
   block:['7cdfff',1.23,.373],
   drones:['5bffdc',.97,.616],
   B4:['ffd38c',1.13,.462,2,.155,4.4,.46],
@@ -158,7 +159,7 @@ window.createTracers=function(c){
    if(i%2===0)glow(end,color,width*4,fade*.82)
   }
  }
- function ignition(p,heading,size,seed,t,heavy,small,rocket,alien){
+ function ignition(p,heading,size,seed,t,heavy,small,rocket,alien,detail){
   const age=t/(rocket?.23:heavy?.37:.33)
   if(age>=2)return
   const reach=size*(small?.84:heavy?1.63:1.21)
@@ -180,7 +181,7 @@ window.createTracers=function(c){
     c.restore()
    }
   }
-  const count=heavy?16:small?5:9
+  const count=Math.ceil((heavy?16:small?5:9)*detail)
   const pixel=min(2.6,.48+reach*.017)
   for(let i=0;i<count;i++){
    const phase=seed+i*2.39
@@ -278,7 +279,7 @@ window.createTracers=function(c){
   stamp(bloom('#fff4bd'),0,0,thickness*2.8,thickness*1.8,exposure)
   c.restore()
  }
- function draw(f,p,r,t,dest,scale){
+ function draw(f,p,r,t,dest,scale,detail=1){
   if(t>=1)return
   const dx=dest.x-p.x,dy=dest.y-p.y,distance=hypot(dx,dy)
   const style=f.other?.profile,role=style?.role
@@ -381,11 +382,11 @@ window.createTracers=function(c){
   }
 
   const angle=atan2(dy-PI*lift*cos(PI*head),dx)
-  if(!beam)ignition(p,heading,size,seed,t,heavy,small,rocket,alien)
+  if(!beam)ignition(p,heading,size,seed,t,heavy,small,rocket,alien,detail)
 
   if(beam){
    plume(p,heading,size*1.31,color,clamp(1-t/.35)**1.45)
-   sparks(p,heading,1.46,size*1.74,seed,t/.72,color,5)
+   sparks(p,heading,1.46,size*1.74,seed,t/.72,color,Math.ceil(5*detail))
    const start=clamp((t-.6)/.4)
    const tail=point(role==='I3'?max(start,head-.49):start)
    const pulse=fade*(.91+.09*cos(seed+t*21))
@@ -401,7 +402,7 @@ window.createTracers=function(c){
     c.beginPath();c.moveTo(tail.x,tail.y);c.lineTo(q.x,q.y);c.stroke()
    }
    const pulseSpan=min(head-start,role==='I3'?.49:1)
-   for(let i=0;i<5;i++){
+   for(let i=0;i<Math.ceil(5*detail);i++){
     const u=(t*2.3+i*.2)%1
     const spark=point(head-pulseSpan*u)
     const end=point(head-pulseSpan*min(1,u+.13))
@@ -437,9 +438,10 @@ window.createTracers=function(c){
     for(let i=1;i<=count;i++)stamp(bloom(hue),-size*.34*i,0,size*.25,size*.14,thrust*(1-i*.11))
    }else stamp(streak,-size*.66,0,size*.7,size*.6,thrust)
    c.restore()
-   sparks(q,angle+PI,.36,size*1.64,seed,1-burning*(.73+.18*sin(21*t)),'#ff8131',6)
-   for(let i=0;i<5;i++){
-    const fraction=(i+1)/6
+   const embers=Math.ceil(5*detail)
+   sparks(q,angle+PI,.36,size*1.64,seed,1-burning*(.73+.18*sin(21*t)),'#ff8131',Math.ceil(6*detail))
+   for(let i=0;i<embers;i++){
+    const fraction=(i+1)/(embers+1)
     const ember=point(max(0,head-fraction*span))
     ember.x+=size*.09*fraction*sin(seed+fraction*6+t*9)
     ember.y-=size*.19*fraction*(1+.5*cos(seed+fraction*9+t*4))

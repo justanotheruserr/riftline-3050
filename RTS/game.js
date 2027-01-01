@@ -22,6 +22,8 @@ async function boot(){
  const photograph=createOptics(T,renderer)
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),film=new T.PerspectiveCamera(32,1,.15,200)
  const vec=(...a)=>new T.Vector3(...a),loader=new GLTFLoader(),pool={},thumbs={},parts=new Map()
+ const lunara=createLunara(T)
+ if(window.LUNARA_PORTRAIT)thumbs['JP-I7']=window.LUNARA_PORTRAIT
  const c=$('fx').getContext('2d'),m=$('mini').getContext('2d'),sound=soundEngine()
  const tracers=createTracers(c),plumes=createPlumes(c),orbit=createOrbit(T,scene,c,elevation)
  const vapor=createVapor(T,scene,elevation),volley=[]
@@ -113,12 +115,13 @@ async function boot(){
  function factionOf(owner=0){
   if(typeof owner==='string')return owner
   if(typeof owner==='object'){
+   if(owner.ensnared>0&&owner.faction)return owner.faction
    if(online?.coop&&!owner.team)return online.sides[owner.commander??0]
    owner=owner.team
   }
   return owner?$('enemy').value:$('side').value
  }
- const key=(code,owner=0)=>code.startsWith('B')?code:factionOf(owner)+'-'+code
+ const key=(code,owner=0)=>code.startsWith('B')?code:code==='I7'?'JP-I7':factionOf(owner)+'-'+code
  const partner=unit=>online?.coop&&!unit.team&&unit.commander!==undefined&&unit.commander!==online.seat
  const rallySources=new Set(['B8','B9','B10','B11'])
  const canRally=unit=>!unit.team&&unit.hp>0&&rallySources.has(unit.code)
@@ -320,6 +323,7 @@ async function boot(){
   }
  }
  const gear=createRunningGear(T)
+ const unitBatches=createUnitBatches(T,scene)
  async function model(id){
   if(!pool[id])pool[id]=(async()=>{
    const source=id==='B14'?'B6':id==='B15'?'B3':id
@@ -339,12 +343,14 @@ async function boot(){
    }
    const obj=(await loader.parseAsync(data,'')).scene
    if(id==='B14')obj.getObjectByName('Dish')?.removeFromParent()
-   articulate(obj,id.slice(3))
-   finish(obj,id)
-   gear.prepare(obj,id)
+   if(id!=='JP-I7'){
+    articulate(obj,id.slice(3))
+    finish(obj,id)
+    gear.prepare(obj,id)
+   }
    const box=new T.Box3().setFromObject(obj,true),size=box.getSize(vec())
    if(id.startsWith('B'))window.detailStructures(T,obj,id,mergeGeometries)
-   else window.detailUnits(T,obj,id,mergeGeometries)
+   else if(id!=='JP-I7')window.detailUnits(T,obj,id,mergeGeometries)
    if(id!==source)box.setFromObject(obj,true).getSize(size)
    obj.traverse(n=>{if(n.isMesh)n.castShadow=n.receiveShadow=true})
    const ground=id.startsWith('B')||/^\w\w-0[1-6]/.test(id)
@@ -823,12 +829,12 @@ async function boot(){
   const ent={ports:[],moves:[]};parts.set(u,ent)
   const {obj,size,mid,base,shadow}=await model(key(u.code,u))
   if(!parts.has(u))return
-  const body=obj.clone(),root=new T.Group()
+  const body=u.code==='I7'?lunara.mount(obj,ent):obj.clone(),root=new T.Group()
   ent.root=root;ent.body=body;root.add(body)
   ent.stance=!u.air&&!u.building&&!u.code.startsWith('I')?new T.Group().add(root):root
   scene.add(ent.stance)
   const infantry=u.code.startsWith('I')
-  const factor=u.building?1:infantry?(key(u.code,u).startsWith('AX')?1.03:.93)/size.y:
+  const factor=u.building?1:infantry?(u.code==='I7'?1.08:key(u.code,u).startsWith('AX')?1.03:.93)/size.y:
    sim.defs[u.code].span/max(size.x,size.z)
   root.scale.setScalar(factor);ent.height=size.y*factor;body.position.y=-base
   ent.length=size.x*factor;ent.width=size.z*factor
@@ -887,6 +893,7 @@ async function boot(){
    ent.site=createConstruction(T,body,size)
    root.add(ent.site.group)
   }
+  if(!u.building&&u.code!=='11'&&!ent.animateLunara)unitBatches.attach(ent,obj)
  }
  function removeRig(entry){
   if(!entry.site)return
@@ -941,6 +948,8 @@ async function boot(){
  function clearModels(){
   updateRemembered([])
   for(const entry of parts.values()){
+   unitBatches.detach(entry)
+   entry.releaseLunara?.()
    removeRig(entry)
    entry.apron?.geometry.dispose()
    entry.signal?.light.dispose()
@@ -1048,6 +1057,8 @@ async function boot(){
  function visible(u){return !u.team||sim.visible(u,0,false)}
  function updateBodies(dt){
   for(const [u,e] of parts)if(u.hp<=0&&!(e.until>sim.time)){
+   unitBatches.detach(e)
+   e.releaseLunara?.()
    removeRig(e)
    e.apron?.geometry.dispose()
    e.signal?.light.dispose()
@@ -1197,7 +1208,8 @@ async function boot(){
      const speed=sim.defs[u.code].speed
      e.stride+=(reverse?-1:1)*dt*(7+speed*1.27)*min(1.65,e.pace/max(.32,amplitude))
      e.body.position.y=e.rest+e.walk*(.035*cos(e.stride*2)-.039)
-     const torso=e.torso??=e.body.getObjectByName('Body')
+     if(e.animateLunara)e.animateLunara(clock,dt,twist,reduced())
+     const torso=e.animateLunara?null:(e.torso??=e.body.getObjectByName('Body'))
      if(torso){
       e.twist=(e.twist||0)+(twist-(e.twist||0))*(1-Math.exp(-dt*20))
       torso.rotation.y=e.twist+.091*sin(e.stride)*e.walk
@@ -1379,6 +1391,7 @@ async function boot(){
   const cat=$('catalog')
   if(group){const h=document.createElement('h4');h.textContent=group;cat.append(h)}
   for(const code of ids){
+   if(code==='I7'&&(producerFaction(code)||factionOf())!=='JP')continue
    const b=document.createElement('button'),id=key(code,producerFaction(code)),d=sim.defs[code],r=roster[id]
    b.dataset.code=code
    if(r){
@@ -1419,7 +1432,7 @@ async function boot(){
   ['defense','Defense','Base defenses',['B4','B5']]
  ]
  const unitGroups=[
-  ['B9','Infantry',['I1','I2','I3','I4','I5','I6']],
+  ['B9','Infantry',['I1','I2','I3','I4','I5','I6','I7']],
   ['B10','Vehicles',['02','06','05A','05B','05C','05D','05F']],
   ['B11','Heavy',['01','03','04']],
   ['B8','Air',['07','08','09','10','11']]
@@ -1551,6 +1564,8 @@ async function boot(){
    else if(unit.building&&(sim.defs[unit.code].damage||sim.defs[unit.code].unique)&&player.power<0)status='Offline · Needs power'
    else if(unit.code==='B14')status=player.sweep?'Sector visible · '+Math.ceil(player.sweep.until-sim.time)+'s':'Next scan · '+Math.ceil(unit.scanIn||0)+'s'
    else if(unit.code==='B15')status='Online · +'+sim.defs.B15.income+' credits/s'
+   else if(unit.ensnared>0)status='Ensnared · '+Math.ceil(unit.ensnared)+'s left'
+   else if(unit.code==='I7')status=unit.ensnareCooldown>0?'Ensnare in '+Math.ceil(unit.ensnareCooldown)+'s':'Auto-ensnare ready'
    else if(head)status=title(head.code,unit)+' '+Math.floor(head.progress*100)+'%'
    else if(unit.fieldTime>0)status='Field active · '+Math.ceil(unit.fieldTime)+'s'
    else if(unit.code==='I6'&&unit.ability>0)status='Healing infantry'
@@ -1729,7 +1744,7 @@ async function boot(){
   $('money').textContent='◆ '+Math.floor(p.credits).toLocaleString('en-US')+'  +'+p.income+'/s'
   $('energy').textContent=p.power+' free'
   $('energy').style.color=p.power<0?'#ff8468':''
-  const mobile=units.filter(u=>!u.building).length,queued=queue.filter(q=>sim.defs[q.code].r).length
+  const mobile=sim.units.filter(u=>!(u.originalTeam??u.team)&&!u.building).length,queued=queue.filter(q=>sim.defs[q.code].r).length
   $('forces').textContent=(mobile+queued)+' / 65'
   $('forces').title=(mobile-p.airUsed)+' ground · '+p.airUsed+' air · '+queued+' queued'
   $('relayCount').textContent=sim.relays.filter(r=>r.owner===0).length+'/'+sim.relays.length+' RELAYS'
@@ -1772,9 +1787,9 @@ async function boot(){
    }
    b.classList.toggle('lock',!!err&&!p.tech[k]&&!q.length);b.classList.toggle('active',!!p.tech[k]||mode===k)
    b.classList.toggle('queued',!!q.length)
-   b.setAttribute('aria-disabled',String(!!err&&!q.length))
+   b.setAttribute('aria-disabled',String(!!err&&(!q.length||k==='I7')))
    const limit=sim.defs[k].limit
-   const count=limit?' · '+(units.filter(unit=>unit.code===k&&unit.hp>0).length+q.length)+'/'+limit:''
+   const count=limit?' · '+(sim.units.filter(unit=>unit.code===k&&unit.hp>0&&!(unit.originalTeam??unit.team)).length+queue.filter(v=>v.code===k).length)+'/'+limit:''
    const cost=b.querySelector('span'),value=p.tech[k]?'✓ Done':'◆ '+sim.defs[k].cost+count
    if(cost.textContent!==value)cost.textContent=value
    const badge=b.querySelector('em')
@@ -1864,10 +1879,10 @@ async function boot(){
   else if(guardId!=null)stopTracer(sim.units.find(unit=>unit.id===guardId),origin,b,dest,life,index)
   dest.lift=min(arc,hypot(dest.x-origin.x,dest.z-origin.z)*rise)*tilt
   spawnFx(kind,origin,life,color,size,origin.y-groundY(origin),dest)
-  vapor.emit(kind,origin,{...dest,y:dest.y+groundY(dest)},life,size,climate)
+  vapor.emit(kind,origin,{...dest,y:dest.y+groundY(dest)},life,size,climate,effectDetail())
   if(entry&&!a.building&&!capital)entry.kick={start:clock,size:heavy?.32:a.air?.038:small?.046:.083,duration:heavy?.41:small?.105:.25}
   orbit.flash(origin,origin.y,color,heavy?43:small?5:11,heavy?7:small?2.8:4,small?.068:.14)
-  if(index){
+  if(index&&(index===1||effectDetail()===1)){
    spawnFx('sparks',dest,.21,citadelHit?'#97efff':'#ffe39d',.38,dest.y,null,life*.6)
   }
  }
@@ -1876,7 +1891,7 @@ async function boot(){
    sound.event(type,target)
    return
   }
-  const known=unit=>!unit.team||(unit.hp<=0?parts.get(unit)?.seen:visible(unit))
+  const known=unit=>!unit.team||(parts.get(unit)?.seen??visible(unit))
   if(type==='fire'||type==='repair'||type==='heal'){
    if(!known(source))return
    const {count,gap}=effectFor(source,type)
@@ -1911,15 +1926,58 @@ async function boot(){
    orbit.flash(point,groundY(point)+2.5,tint,64,7,.36)
   }
  }
+ let denseVolley=false
+ function effectDetail(){
+  if(pilot.active||!denseVolley)return 1
+  return clamp(scale/36,.4,1)
+ }
  function processEvents(){
   let incomingStrike=null
-  for(let i=volley.length-1;i>=0;i--)if(volley[i].at<=clock)fireFrame(volley.splice(i,1)[0])
-  for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0,citadelHit} of sim.events.splice(0)){
+  denseVolley=fx.length+volley.length+sim.events.length>=72
+  let warnedBase=false,warnedArmy=false
+  for(let i=volley.length-1;i>=0;i--)if(volley[i].at<=clock)fireFrame(volley[i])
+  let pending=0
+  for(const event of volley)if(event.at>clock)volley[pending++]=event
+  volley.length=pending
+  const events=sim.events.splice(0)
+  for(const {type,from:a,to:b,text,bank=0,guardId,absorbed=0,citadelHit} of events){
    pilot.event(type,a,b)
    if(type==='charge'&&a.team)sound.warning('incoming')
    if(type==='warpCharge'&&!a.team)sound.warning('jumping')
    if(type==='citadelReady'&&!a.team)sound.warning('shieldReady')
-   if((type==='hit'||type==='shield')&&b.team===0&&a.team===1)sound.warning(b.building?'baseAlert':'engaged')
+   if((type==='hit'||type==='shield')&&b.team===0&&a.team===1){
+    if(b.building&&!warnedBase){sound.warning('baseAlert');warnedBase=true}
+    if(!b.building&&!warnedArmy){sound.warning('engaged');warnedArmy=true}
+   }
+   if(type==='resist'){
+    if(!a.team)log('Ensnare resisted · Retrying in '+window.ensnareRules.retry+'s',false,a,null)
+    continue
+   }
+   if(type==='ensnare'){
+    if(a.team&&!visible(a)&&!visible(b)&&b.originalTeam!==0)continue
+    const targets=[b],height=(b.alt||0)+(parts.get(b)?.height||1)*.6
+    const source=parts.get(a)
+    if(source)source.castUntil=clock+1.4
+    const point=visible(a)?a:b
+    sound.event(type,point,{})
+    const lost=events.find(event=>event.type==='ensnared'&&event.from===a&&event.to.originalTeam===0&&
+     (!online?.coop||event.to.originalCommander===online.seat))?.to
+    if(lost)log('Your units are gooning! · Enemy control for '+window.ensnareRules.duration+'s',true,lost,null)
+    else log((a.team?'Enemy Lunara':'Lunara')+' · Ensnare active for '+window.ensnareRules.duration+'s',!!a.team,b,null)
+    spawnFx('moon',b,3.8,'#ffaadb',1.4,height,{targets,caster:a,known:b.originalTeam===0})
+    if(!reduced())orbit.flash(b,groundY(b)+height+3,0xff83b9,99,9,1.1)
+    continue
+   }
+   if(type==='ensnared'){
+    const moon=fx.findLast(item=>item.kind==='moon'&&item.other.caster===a)
+    if(moon&&!moon.other.targets.includes(b)){
+     const count=moon.other.targets.push(b)
+     moon.x+=(b.x-moon.x)/count
+     moon.z+=(b.z-moon.z)/count
+     moon.y=max(moon.y,(b.alt||0)+(parts.get(b)?.height||1)*.6)
+    }
+    continue
+   }
    if(type==='jam'||type==='dash'){
     if(visible(a))sound.event(type,a)
     continue
@@ -1960,7 +2018,7 @@ async function boot(){
    if(type==='heal'&&a.team&&!visible(a))continue
    const point=atSource?pos(a,(a.alt||0)+parts.get(a).height*.65):pos(b,b.alt||0)
    const pan=(point.x-cx())/cx(),volume=clamp(1.42-hypot(pan,(point.y-height/2)/height*2),0,1)
-   const code=a.code,y=groundY(b)-elevation(b.x,b.z)+(b.alt||0)+(parts.get(b)?.height||1)*.42
+   const code=a.code
    const delay=.6*flightTime(a)
    dispatchSound(type,a,b,delay,bank,absorbed)
    if(type==='hit'&&!b.team&&b.building&&(!alerts.base||sim.time>alerts.base)){
@@ -1971,10 +2029,13 @@ async function boot(){
     continue
    }
    if(b.team&&b.building&&!parts.get(b)?.seen)continue
-   if(type!=='orbital'&&((!volume&&!atSource&&!(pilot.active&&parts.get(b)?.root?.visible))||b.team===1&&!visible(b)&&a.team)){
+   if(type!=='orbital'&&((!volume&&!atSource&&!(pilot.active&&parts.get(b)?.root?.visible))||b.team===1&&a.team&&!(parts.get(b)?.seen??visible(b)))){
     if(type==='explode')fell(b,b.r+1)
     continue
    }
+   const targetEntry=parts.get(b)
+   const platform=targetEntry?.platformY
+   const y=(platform==null?0:platform-elevation(b.x,b.z))+(b.alt||0)+(targetEntry?.height||1)*.42
    if(type==='orbital'){
     if(a.team&&b.result)incomingStrike=b.result
     if(!a.team&&b.result?.friendlyLost){
@@ -1991,7 +2052,7 @@ async function boot(){
    }else if(type==='fire'||supportAction){
     const e=parts.get(a),ports=e?.ports
     const round=['I2','04','03','B4','10','08','09'].includes(code),heavy=['01','02','03'].includes(code)
-    const kind=supportAction?type:round?'rocket':code==='B5'||code==='I3'||code==='11'?'beam':code==='I4'?'slash':'shot'
+    const kind=supportAction?type:round?'rocket':code==='B5'||code==='I3'||code==='I7'||code==='11'?'beam':code==='I4'?'slash':'shot'
     const profile=effectFor(a,kind)
     if(supportAction){
      if(type==='heal'&&e)e.aim={target:b,until:clock+.85}
@@ -2009,8 +2070,14 @@ async function boot(){
      }
     }
    }else if(type==='hit'){
-    const target=parts.get(b)
-    if(absorbed&&target)target.flashUntil=clock+delay+.31
+    if(absorbed&&targetEntry)targetEntry.flashUntil=clock+delay+.31
+    if(targetEntry&&effectDetail()<1){
+     const impact=clock+delay
+     const signature=absorbed?'shield':code
+     if(Math.abs(impact-targetEntry.lastImpact)<.045&&targetEntry.lastSignature===signature)continue
+     targetEntry.lastImpact=impact
+     targetEntry.lastSignature=signature
+    }
     spawnFx('sparks',b,.45,absorbed?'#7cfaff':'#ffe39d',.88,y,null,delay)
     if(code==='11')orbit.flash(b,elevation(b.x,b.z)+y+.6,0x79dcff,26,5,.28,delay)
     if(!absorbed&&['01','02','03','04','B4','10','I2'].includes(code)){
@@ -2115,6 +2182,7 @@ async function boot(){
   splinters.count=count
   if(count)splinters.instanceMatrix.needsUpdate=splinters.instanceColor.needsUpdate=true
   c.save()
+  const detail=effectDetail()
   for(const f of fx){
    if(f.t<0){
     f.t+=dt
@@ -2130,6 +2198,10 @@ async function boot(){
     f.other.x=patient.x;f.other.z=patient.z
    }
    const t=min(1,f.t/f.life),p=pos(f,f.y),r=f.r*scale,k=f.kind
+   if(k==='moon'){
+    lunara.moon(c,f,t,pilot.active?pilot.project:pos,scale,reduced(),visible)
+    f.t+=dt;continue
+   }
    if(pilot.active&&k!=='burst'){
     pilot.effect(f,t);f.t+=dt;continue
    }
@@ -2147,9 +2219,9 @@ async function boot(){
      }
     }
     if(pilot.active)pilot.effect(f,t)
-    else if(k!=='orbital')plumes.draw(f,p,r,t)
+    else if(k!=='orbital')plumes.draw(f,p,r,t,detail)
    }else if(f.other){
-    tracers.draw(f,p,r,t,pos(f.other,f.other.y),scale)
+    tracers.draw(f,p,r,t,pos(f.other,f.other.y),scale,detail)
    }
    f.t+=dt
   }
@@ -2158,7 +2230,10 @@ async function boot(){
    plumes.draw(f,pos(f),f.r*scale*.63,age/f.life)
    orbit.draw(pos(f),f.r*scale,age,shrink)
   }
-  c.restore();fx=fx.filter(f=>f.t<f.life)
+  c.restore()
+  let live=0
+  for(const f of fx)if(f.t<f.life)fx[live++]=f
+  fx.length=live
  }
  function weather(){
   const storm=playing&&sim.weather?.active
@@ -2623,7 +2698,7 @@ async function boot(){
    const tower=selected[0]
    if(tower.code==='B4'||tower.code==='B5')showReach(tower,tower.code,tower.progress>=1&&!tower.jammed&&sim.players[0].power>=0)
    if(tower.code==='05B'||tower.code==='05D')showReach(tower,tower.code,!tower.jammed&&(!tower.ability||tower.fieldTime>0))
-   if(tower.code==='I6')showReach(tower,tower.code,!tower.jammed)
+   if(tower.code==='I6'||tower.code==='I7')showReach(tower,tower.code,!tower.jammed&&!tower.ensnareCooldown)
   }
   const edge=pos({x:-bounds.halfX,z:-bounds.halfZ})
   c.strokeStyle='#ffe8a791';c.lineWidth=2;c.setLineDash([12,7])
@@ -2658,7 +2733,17 @@ async function boot(){
    }
    if(u.jammed)label({x:q.x,y:q.y-22},'JAM','#ffa461')
    if(!u.team&&u.connected===false&&sim.rules?.logistics)label({x:q.x,y:q.y-22},'LINK LOST','#ffd08a')
-   drawVitals(c,u,q,scale,sel,col)
+   const vitalsTop=drawVitals(c,u,q,scale,sel,col)
+   if(u.ensnared>0&&!overview){
+    const at=u.air?pos(u,u.alt):p
+    ring(at,max(12,e.radius*scale*1.16)+2,'#ff9bd76b',false,min(1,u.ensnared/window.ensnareRules.duration))
+    if(scale>=12||sel){
+     c.save()
+     c.globalAlpha=sel ? .92 : .76
+     label({x:q.x,y:vitalsTop-9},Math.ceil(u.ensnared)+'s','#f5c2de')
+     c.restore()
+    }
+   }
    if(e.promotion&&!overview){
     const age=clock-e.promotion.at
     if(age<2){
@@ -2804,7 +2889,7 @@ async function boot(){
    mode='';drag=null;keys={};mapAim=null;mapPan=false;cards.hide()
    updateRemembered([]);shadowExtent(34)
   },
-  restore(){keys={};drag=null;selected=selected.filter(u=>u.hp>0);center();hud()}
+  restore(){keys={};drag=null;selected=selected.filter(u=>u.hp>0&&!u.team);center();hud()}
  })
  const cards=createUnitCard({
   thumbnail,
@@ -3024,7 +3109,7 @@ async function boot(){
     hud()
    }else if(groups[slot]){
     const now=performance.now()
-    choose(groups[slot].filter(u=>u.hp>0),false,slot)
+    choose(groups[slot].filter(u=>u.hp>0&&!u.team),false,slot)
     if(slot===lastGroup&&now-lastTap<380&&selected[0])ui.jump(selected[0])
     lastTap=now;lastGroup=slot
    }
@@ -3258,7 +3343,8 @@ async function boot(){
    }
    if(!frameReady)sim.step(dt)
    trails.update()
-   selected=selected.filter(u=>u.hp>0)
+   selected=selected.filter(u=>u.hp>0&&!u.team)
+   for(const slot in groups)if(groups[slot].some(u=>u.team))groups[slot]=groups[slot].filter(u=>!u.team)
    processEventsAfterMovement(dt)
    if(sim.time>=nextHud){hud();nextHud=sim.time+.2}
   }

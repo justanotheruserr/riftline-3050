@@ -18,59 +18,108 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
  const dialog=document.createElement('dialog')
  dialog.id='lanDialog'
  dialog.setAttribute('aria-labelledby','lanTitle')
- dialog.innerHTML=`<div class="tag">MULTIPLAYER &nbsp; / &nbsp; TWO PLAYERS</div>
- <h2 id="lanTitle">Play together</h2>
- <div id="lanOffline">
-  <p>Open the same game server as your friend. Each player can choose a faction, then play co-op against the AI or challenge each other in a duel.</p>
+ dialog.innerHTML=`<div class="tag">MULTIPLAYER &nbsp; / &nbsp; <span id="lanSignal">UPLINK</span></div>
+ <h2 id="lanTitle">Connecting to server</h2>
+ <div id="lanLink" hidden>
+  <div class="lanScope" aria-hidden="true">
+   <div class="lanSweep"></div>
+   <svg viewBox="0 0 320 142" fill="none" stroke="currentColor">
+    <path opacity=".45" d="M0 71h320M160 0v142M59 0l202 142M59 142L261 0"/>
+    <circle cx="160" cy="71" r="22"/><circle cx="160" cy="71" r="43"/><circle cx="160" cy="71" r="64"/>
+    <path d="M87 71h10m126 0h10M160 0v10m0 122v10M154 71h12m-6-6v12"/>
+    <path opacity=".55" d="M119 91l41-20 34-28" stroke-dasharray="3 3"/>
+    <g stroke="none" fill="currentColor"><circle cx="119" cy="91" r="3"/><circle cx="194" cy="43" r="3"/><circle cx="160" cy="71" r="2"/></g>
+   </svg>
+   <small>01 / NET</small><small>SCAN</small>
+  </div>
+  <p id="lanPhase" role="status"></p>
+ </div>
+ <div id="lanOffline" hidden>
+  <p>Enter a server address or paste your invitation.</p>
   <form class="duo" id="lanConnect">
    <input id="serverAddress" aria-label="Game server address" placeholder="https://your-server.example" required autocomplete="off" spellcheck="false">
-   <button class="primary" id="connectServer">Connect to server</button>
+   <button class="primary" id="connectServer">Connect</button>
   </form>
   <div id="desktopHost"></div>
   <details id="lanInstructions"><summary>Host on a local network</summary>
    <p>Run <b>LAN.py</b> with Python in the game folder. Type <b>LAN</b> and press Enter, then have your friend open the network address in their browser. For two windows on this computer, press Enter without typing LAN.</p>
   </details>
  </div>
- <div id="lanLive">
+ <div id="lanLive" hidden>
   <div id="lanOptions">
-   <div id="lanIdentity"><label for="lanFaction">Your faction</label><select id="lanFaction"></select></div>
-   <div id="lanColumns">
-    <div>
-     <h3>Create a room</h3>
-     <label>Mode<select id="lanMode"><option value="coop">Co-op vs AI</option><option value="versus">1 vs 1</option></select></label>
-     <div id="lanBot" class="duo">
-      <label>Enemy AI<select id="lanEnemy"></select></label>
-      <label>Difficulty<select id="lanDifficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
-     </div>
-     <label>Host map<select id="lanMap"><option value="grass">Grassland</option><option value="snow">Tundra</option><option value="desert">Desert</option></select></label>
-     <p id="lanRules"></p>
-     <button class="primary" id="hostRoom">Create room</button>
-    </div>
-    <div>
-     <h3>Join a room</h3>
-     <form id="lanJoin">
-      <label for="lanCode">Room code</label>
-      <div class="duo"><input id="lanCode" placeholder="ABC123" maxlength="6" minlength="6" required autocomplete="off" spellcheck="false"><button id="joinRoom">Join</button></div>
-     </form>
-     <p>The host sets the mode and map. Each player picks their own faction.</p>
-     <div class="tag">HOW TO PLAY</div>
-     <p><b>Co-op</b> · Fight the AI from allied bases. Share credits and upgrades. Select your own army with the Army button or drag to command both.</p>
-     <p><b>1 vs 1</b> · Command opposing armies with separate bases and resources.</p>
-    </div>
+   <div id="lanTabs" class="duo" role="group" aria-label="Room action">
+    <button id="lanHostTab" aria-controls="lanCreate">Host a game</button>
+    <button id="lanJoinTab" aria-controls="lanJoin">Join a game</button>
    </div>
+   <div id="lanIdentity"><label for="lanFaction">Your faction</label><select id="lanFaction"></select></div>
+   <div id="lanCreate">
+    <div class="duo">
+     <label>Mode<select id="lanMode"><option value="coop">Co-op vs AI</option><option value="versus">1 vs 1</option></select></label>
+     <label>Battlefield<select id="lanMap"><option value="grass">Grassland</option><option value="snow">Tundra</option><option value="desert">Desert</option></select></label>
+    </div>
+    <div id="lanBot" class="duo">
+     <label>Enemy AI<select id="lanEnemy"></select></label>
+     <label>Difficulty<select id="lanDifficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+    </div>
+    <p id="lanRules"></p>
+    <button class="primary" id="hostRoom">Create room</button>
+   </div>
+   <form id="lanJoin" hidden>
+    <label for="lanCode">Room code</label>
+    <div class="duo"><input id="lanCode" placeholder="ABC123" maxlength="6" minlength="6" required autocomplete="off" spellcheck="false"><button class="primary" id="joinRoom">Join room</button></div>
+    <p>Use the six-character code from your host. The host starts the match once you join.</p>
+   </form>
   </div>
   <div id="lanWait" hidden>
    <p id="waitSummary"></p>
-   <output id="roomCode"></output>
-   <p id="inviteText"></p>
-   <div class="duo" id="inviteRow"><input readonly id="inviteUrl" aria-label="Room invite link"><button id="copyInvite">Copy invite</button></div>
-   <p>Waiting for the second player. The match starts when both maps are ready.</p>
+   <div id="lanSeats">
+    <div><small id="lanHostLabel"></small><strong id="lanHostSide"></strong></div>
+    <div><small id="lanGuestLabel"></small><strong id="lanGuestSide"></strong></div>
+   </div>
+   <div id="lanShare">
+    <output id="roomCode" aria-label="Room code"></output>
+    <p id="inviteText"></p>
+    <div class="duo" id="inviteRow"><input readonly id="inviteUrl" aria-label="Room invite link"><button id="copyInvite">Copy invite</button></div>
+   </div>
+   <p id="lanWaitState" role="status"></p>
+   <button class="primary" id="lanStart" aria-describedby="lanWaitState" disabled>Start match</button>
   </div>
  </div>
- <p id="lanError" role="alert"></p><button id="lanBack">Back</button>`
+ <p id="lanError" role="alert"></p>
+ <button id="lanRetry" class="primary" hidden>Retry connection</button>
+ <button id="lanBack">Back</button>`
  document.body.append(dialog)
- if(!browserMode&&window.RIFTLINE_SERVER&&!byId('serverAddress').value)byId('serverAddress').value=window.RIFTLINE_SERVER
+ const protocol=16
  const localHost=host=>['localhost','127.0.0.1','[::1]'].includes(host)
+ let attempt=null
+ function stopConnecting(){
+  if(!attempt)return
+  clearTimeout(attempt.timer)
+  attempt.abort()
+  attempt=null
+ }
+ function panel(id,title,signal){
+  for(const name of ['lanOffline','lanLive','lanLink'])byId(name).hidden=id!==name
+  byId('lanTitle').textContent=title
+  byId('lanSignal').textContent=signal
+  byId('lanError').textContent=''
+  byId('lanRetry').hidden=true
+  byId('lanBack').textContent=id==='lanLink'?'Cancel':'Back'
+  if(!dialog.open)dialog.showModal()
+ }
+ function serverSettings(){
+  stopConnecting()
+  panel('lanOffline','Server settings','CUSTOM SERVER')
+  byId('serverAddress').focus()
+ }
+ if(!browserMode){
+  byId('serverAddress').value=window.RIFTLINE_SERVER||''
+  const settings=document.createElement('button')
+  settings.id='lanSettings'
+  settings.textContent='Server settings'
+  settings.onclick=serverSettings
+  byId('releaseInfo').prepend(settings)
+ }
  byId('lanConnect').onsubmit=e=>{
   e.preventDefault()
   const address=byId('serverAddress').value.trim()
@@ -134,13 +183,76 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   byId('lanBot').hidden=byId('lanMode').value!=='coop'
   mapChoice.onchange()
  }
- byId('lanOffline').hidden=browserMode
- byId('lanLive').hidden=!browserMode
  for(const option of byId('side').options){
   byId('lanFaction').add(option.cloneNode(true))
   byId('lanEnemy').add(option.cloneNode(true))
  }
- button.onclick=()=>{
+ function chooseAction(join){
+  byId('lanHostTab').setAttribute('aria-pressed',String(!join))
+  byId('lanJoinTab').setAttribute('aria-pressed',String(join))
+  byId('lanCreate').hidden=join
+  byId('lanJoin').hidden=!join
+  byId('lanError').textContent=''
+ }
+ byId('lanHostTab').onclick=()=>chooseAction(false)
+ byId('lanJoinTab').onclick=()=>{chooseAction(true);byId('lanCode').focus()}
+ function lobby(){
+  panel('lanLive','Multiplayer lobby','CONNECTED')
+  byId('lanOptions').hidden=false
+  byId('lanWait').hidden=true
+  byId('lanOptions').inert=false
+  mapChoice.onchange()
+ }
+ async function connectLobby(){
+  if(active||attempt)return
+  const request=attempt=new AbortController()
+  const reduced=byId('motion').checked||window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  byId('lanLink').classList.toggle('still',reduced)
+  panel('lanLink','Connecting to server','UPLINK')
+  byId('lanPhase').textContent=browserMode?'Checking server link…':'Opening the Riftline network…'
+  byId('lanBack').focus()
+  if(!browserMode){
+   if(!window.RIFTLINE_SERVER)return serverSettings()
+   request.timer=setTimeout(()=>{
+    const field=byId('serverAddress'),previous=field.value
+    field.value=window.RIFTLINE_SERVER
+    byId('lanConnect').requestSubmit()
+    field.value=previous
+    if(window.riftDesktop){
+     stopConnecting()
+     dialog.close()
+    }else request.timer=setTimeout(()=>{
+     serverSettings()
+     byId('lanError').textContent='Server did not respond. Check your connection and try again.'
+    },12000)
+   },reduced?0:550)
+   return
+  }
+  request.timer=setTimeout(()=>request.abort(),6500)
+  try{
+   const [reply]=await Promise.all([
+    fetch('/healthz',{signal:request.signal,cache:'no-store',redirect:'error'}).then(res=>res.ok?res.json():null),
+    new Promise(done=>setTimeout(done,reduced?0:740))
+   ])
+   if(attempt!==request)return
+   if(reply?.status!=='ok')throw Error('Unavailable')
+   if(reply.protocol!==protocol){
+    panel('','Update required','VERSION MISMATCH')
+    byId('lanError').textContent='The server uses another game version. Update both players and the host, then reopen the game.'
+    return
+   }
+   lobby()
+   byId('lanFaction').focus()
+  }catch{
+   if(attempt!==request)return
+   panel('','Server unavailable','OFFLINE')
+   byId('lanError').textContent='Check your connection or ask the host to keep the server open.'
+   byId('lanRetry').hidden=false
+   byId('lanRetry').focus()
+  }finally{if(attempt===request)stopConnecting()}
+ }
+ byId('lanRetry').onclick=connectLobby
+ function openLobby(code=''){
   byId('lanFaction').value=byId('side').value
   byId('lanEnemy').value=byId('enemy').value
   byId('lanDifficulty').value=options().difficulty||'normal'
@@ -148,26 +260,62 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   mapChoice.querySelector('[value="atlas"]')?.remove()
   if(atlas)mapChoice.add(new Option(Atlas.layouts[atlas.layout].name,'atlas'))
   mapChoice.value=atlas?'atlas':theme
-  mapChoice.onchange()
-  waiting(false);dialog.showModal()
-  if(!browserMode)byId('serverAddress').focus()
+  byId('lanCode').value=code
+  chooseAction(!!code)
+  connectLobby()
  }
- function waiting(on){
-  byId('lanOptions').hidden=on
-  byId('lanWait').hidden=!on
-  byId('lanBack').textContent=on?'Cancel room':'Back'
+ button.onclick=()=>openLobby()
+ function showRoom(room,data){
+  const host=room.seat===0
+  const {rules,sides,theme,region,guestId}=data
+  if(room.guestId===guestId&&room.guestSide===sides[1]&&room.inLobby)return
+  room.guestSide=sides[1]
+  room.inLobby=true
+  const guestLeft=room.hadGuest&&!sides[1]
+  room.hadGuest ||= !!sides[1]
+  if(room.guestId!==guestId)room.startGuest=null
+  room.guestId=guestId
+  const map=region?Atlas.layouts[region]?.name:({grass:'Grassland',desert:'Desert',snow:'Tundra'})[theme]
+  byId('lanTitle').textContent=host?'Room created':'Room joined'
+  byId('waitSummary').textContent=(rules.mode==='coop'?'Co-op vs '+rules.enemy+' · '+rules.difficulty:'1 vs 1')+' · '+map
+  byId('lanOptions').hidden=true
+  byId('lanWait').hidden=false
+  byId('lanBack').textContent=host?'Cancel room':'Leave room'
+  byId('lanHostLabel').textContent=host?'HOST · YOU':'HOST'
+  byId('lanGuestLabel').textContent=host?'PLAYER 2':'PLAYER 2 · YOU'
+  byId('lanHostSide').textContent=sides[0]+' · Joined'
+  byId('lanGuestSide').textContent=guestId?sides[1]+' · Joined':sides[1]?'Connecting…':'Waiting…'
+  byId('lanShare').hidden=!host||!!guestId
+  const start=byId('lanStart')
+  start.hidden=!host
+  start.disabled=!guestId||!!room.startGuest
+  start.textContent=room.startGuest?'Starting match…':'Start match'
+  const message=!host?'You joined the room. Waiting for the host to start the match.':
+   guestId?'Both players joined. Start the match when ready.':
+   guestLeft?'Player 2 left. The same invite still works.':
+   'You joined as host. Start match unlocks when player 2 joins.'
+  if(byId('lanWaitState').textContent!==message)byId('lanWaitState').textContent=message
+ }
+ byId('lanStart').onclick=()=>{
+  if(active?.seat!==0||!active.guestId||active.startGuest)return
+  active.startGuest=active.guestId
+  byId('lanStart').disabled=true
+  byId('lanStart').textContent='Starting match…'
+  clearTimeout(active.timer)
+  sync(active)
  }
  async function send(action,data){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
    const build=action==='create'||action==='join'?window.RIFTLINE_BUILD:undefined
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:15,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}
  }
  function leave(){
+  stopConnecting()
   const current=active
   active=null
   status.hidden=true
@@ -181,19 +329,24 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
  dialog.oncancel=leave
  window.addEventListener('pagehide',leave)
  async function enter(host){
-  if(window.riftUpdates&&!await window.riftUpdates.gate())return
   if(active)return
   byId('lanError').textContent=''
   const side=byId('lanFaction').value
   const room={code:byId('lanCode').value.trim().toUpperCase(),seat:host?0:1,tick:0,pending:[],seq:0,
    ready:false,started:false,samples:[],netStatus:{tick:0,verified:-1,rtt:0,retrying:false,waiting:true}}
   active=room
+  byId('lanOptions').inert=true
   byId('hostRoom').disabled=byId('joinRoom').disabled=true
   try{
+   if(window.riftUpdates&&!await window.riftUpdates.gate()){
+    if(active===room)active=null
+    return
+   }
+   if(active!==room)return
    const rules=host?hostRules():null
    if(host&&mapChoice.value==='atlas'&&!competitive(rules.atlas))throw Error(mapWarning)
    const theme=rules?.atlas?Atlas.layouts[rules.atlas.layout].theme:mapChoice.value
-   const res=await send(host?'create':'join',host?{side,theme,rules}:{side,code:room.code})
+   const res=await send(host?'create':'join',host?{side,theme,rules,hostStarts:true}:{side,code:room.code})
    if(res.requiredBuild)window.riftUpdates?.requireBuild(res.requiredBuild)
    if(res.error)throw Error(res.error)
    Object.assign(room,res)
@@ -203,13 +356,12 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    }
    if(host){
     byId('roomCode').textContent=room.code
-    byId('waitSummary').textContent=(rules.mode==='coop'?'Co-op vs '+rules.enemy+' · '+rules.difficulty:'1 vs 1')+' · '+mapChoice.selectedOptions[0].textContent
     const local=localHost(location.hostname)
     byId('inviteRow').hidden=local
-    byId('inviteText').textContent=local?'Send your partner the network address printed by the host and the code above.':'Share this invite privately. Your partner opens it, chooses a faction and selects Join.'
+    byId('inviteText').textContent=local?'Share the network address and room code with your friend.':'Send your friend the invite or the code above.'
     byId('inviteUrl').value=location.origin+'/#multiplayer='+room.code
     byId('copyInvite').textContent='Copy invite'
-    waiting(true)
+    showRoom(room,{rules,theme,sides:[side],region:rules.atlas?.layout,guestId:null})
    }
    room.last=performance.now()
    sync(room)
@@ -219,6 +371,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    byId('lanError').textContent=/^(Room|Game version|No free|Map |Invalid match)/.test(error.message)?error.message:'Cannot reach the game server. Check the connection and try again.'
   }finally{
    if(active===room||!active){
+    byId('lanOptions').inert=!!active
     byId('joinRoom').disabled=false
     byId('hostRoom').disabled=mapChoice.value==='atlas'&&!competitive(options().atlas)
    }
@@ -230,11 +383,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   if(!browserMode)return
   const invite=location.hash.match(/^#multiplayer(?:=([A-Z0-9]{6}))?$/i)
   if(!invite)return
-  button.click()
-  if(invite[1]){
-   byId('lanCode').value=invite[1].toUpperCase()
-   byId('lanFaction').focus()
-  }
+  openLobby(invite[1]?.toUpperCase())
   history.replaceState(null,'',location.pathname+location.search)
  }
  function failure(room,message){
@@ -242,8 +391,8 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    room.view.ended=message
    room.view.winner=-1
   }else{
-   waiting(false)
-   byId('lanError').textContent=message
+   lobby()
+   byId('lanError').textContent=message==='Room unavailable'?'Room closed or expired. Ask the host for a new invite.':message
   }
   leave()
  }
@@ -305,15 +454,19 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   const start=performance.now()
   let data
   try{
-   const state=room.started?{live:true}:{ready:room.ready,signature:room.ready?room.signature:undefined}
+   const state=room.started?{live:true}:{ready:room.ready,signature:room.ready?room.signature:undefined,startGuest:room.startGuest||undefined}
    data=await send('sync',{code,token,after:tick,seq:seq+1,...state,
     commands:commands.length?commands:undefined,samples:room.samples.length?room.samples:undefined})
   }catch{
    if(active!==room||room.request!==request)return
-   if(performance.now()-room.last>(room.started?24000:120000))return failure(room,'Connection lost')
+   if(performance.now()-room.last>(room.started?24000:room.view?120000:15000))return failure(room,'Connection lost')
    if(room.view){
     status.hidden=false
     status.textContent='Reconnecting to host…'
+   }else{
+    byId('lanError').textContent='Connection interrupted. Reconnecting…'
+    byId('lanStart').disabled=true
+    room.inLobby=false
    }
    room.netStatus.retrying=true
    schedule(room,room.retryDelay=room.retryDelay?Math.min(700,room.retryDelay*2):150)
@@ -329,8 +482,13 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   room.samples=[]
   if(commands.length)room.seq++
   room.outbox=null
-  if(!data.waiting){
+  if(data.waiting){
+   byId('lanError').textContent=''
+   if(data.sides)showRoom(room,data)
+  }else{
    if(!room.view){
+    if(data.loading&&data.left!=null)return failure(room,'Player left before launch. Create a new room.')
+    room.startGuest=null
     if(data.rules.atlas&&!competitive(data.rules.atlas))return failure(room,'Map settings are invalid. Refresh both windows.')
     launchReady(room,data)
    }
@@ -564,7 +722,9 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
    if(u?.owner!==undefined&&sites.has(u))return sites.get(u)
    if(!u?.id)return u?.code==='B7'||u?.code==='citadel'?{...u,team:own(u)}:u
    if(!models.has(u.id))models.set(u.id,{})
-   return Object.assign(models.get(u.id),u,{team:own(u)})
+   const model=Object.assign(models.get(u.id),u,{team:own(u)})
+   if(u.originalTeam!=null)model.originalTeam=u.originalTeam===team?0:1
+   return model
   }
   room.refresh=()=>{
    const muted=paused()

@@ -244,6 +244,7 @@ window.createFirstPerson=function(ctx){
   if(!unit)return false
   const sim=ctx.sim()
   if(unit.hp<=0||!sim.units.includes(unit)){exit('Unit lost');return false}
+  if(unit.team){exit('Unit switched sides');return false}
   const reason=sim.canDirect(unit)
   if(reason||sim.winner!==null){exit(reason);return false}
   return true
@@ -299,7 +300,9 @@ window.createFirstPerson=function(ctx){
   el('pilotShield').style.width=clamp(unit.shield/(unit.maxShield||window.supportRules.shieldHP)*100,0,100)+'%'
   const condition=unit.jammed?'Systems jammed':unit.shield?Math.ceil(unit.shield)+' shield':unit.pivoting?'Turning':
    unit.reversing?'Reversing':unit.air?'Airborne':unit.moving?'Moving':'Stationary'
-  text('pilotCondition',sim.time<healedUntil?condition+' · + HP':condition)
+  const skill=unit.ensnared>0?'Ensnared · '+Math.ceil(unit.ensnared)+'s':unit.code==='I7'?
+   (unit.ensnareCooldown>0?'Ensnare in '+Math.ceil(unit.ensnareCooldown)+'s':'Auto-ensnare ready'):condition
+  text('pilotCondition',sim.time<healedUntil?skill+' · + HP':skill)
   const strike=sim.players[1].descent
   const alarm=strike&&hypot(unit.x-strike.x,unit.z-strike.z)<=window.orbitalRules.radius+unit.r+4
   el('pilotWarning').hidden=!alarm
@@ -479,6 +482,6 @@ window.createFirstPerson=function(ctx){
   c.moveTo(source.x+(end.x-source.x)*back,source.y+(end.y-source.y)*back)
   c.lineTo(source.x+(end.x-source.x)*front,source.y+(end.y-source.y)*front);c.stroke();c.restore()
  }
- return {configure,enter,exit,input,draw,event,effect,camera,renderInterior,get active(){return !!unit},get unit(){return unit},
+ return {configure,enter,exit,input,draw,event,effect,project,camera,renderInterior,get active(){return !!unit},get unit(){return unit},
   get heading(){return heading},get pitch(){return pitch},get target(){return target}}
 }

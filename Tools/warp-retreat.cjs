@@ -35,22 +35,55 @@ test('Loss of shields under fire triggers withdrawal before serious hull damage'
   assert.ok(ship.warp&&distance(ship.warp,workshop)<1)
 })
 
-test('Ships turn down a landing watched by a scouted anti-air tower, with no knowledge through fog',()=>{
-  for(const scouted of [true,false]){
-    const sim=start()
-    const [,,,left,right]=seed(sim,[...rows,['11',1,170,-80],['11',1,180,-60],['B4',0,15,0],
-      ...(scouted?[['07',1,18,0]]:[])],true)
-    for(const unit of sim.units)unit.stance='passive'
-    sim.players[1].tech.warp=true
-    sim.step(4.2)
-    assert.equal(!!left.warp,!scouted)
-    assert.equal(!!right.warp,!scouted)
-  }
+const pair=[['11',1,170,-80],['11',1,180,-60]]
+function evaluateLanding(level,nearby){
+  const sim=start(level)
+  const [,,,left,right]=seed(sim,[...rows,...pair,...nearby],true)
+  for(const unit of sim.units)unit.stance='passive'
+  sim.players[1].tech.warp=true
+  sim.step(4.2)
+  assert.equal(!!left.warp,!!right.warp)
+  return !!left.warp
+}
+for(const level of ['easy','normal','hard']){
+  test(level+' waits for current scouting and avoids a losing jump',()=>{
+    const scout=['07',1,0,10]
+    assert.equal(evaluateLanding(level,[]),false,'No vision')
+    assert.equal(evaluateLanding(level,[['07',1,19,0]]),false,'Only one slot visible')
+    assert.equal(evaluateLanding(level,[scout,['B4',0,0,16]]),false,'Known tower')
+    assert.equal(evaluateLanding(level,[scout,['09',0,0,16]]),false,'Fighter in range')
+    assert.equal(evaluateLanding(level,[scout,['B4',0,0,-30]]),true,'Unseen tower cannot influence the decision')
+    const armor=Array.from({length:5},(_,index)=>['01',0,index*4-8,16])
+    assert.equal(evaluateLanding(level,[scout,...armor]),false,'Outnumbered')
+    const reinforcements=armor.map(([code,,x])=>[code,1,x,-12])
+    assert.equal(evaluateLanding(level,[scout,...armor,...reinforcements]),true,'Favorable with support')
+  })
+}
+
+test('A previously scouted anti-air tower still deters a jump after leaving sight',()=>{
+  const game=start()
+  const [,,,left,right,scout,tower]=seed(game,[...rows,...pair,['07',1,0,-16],['B4',0,0,-30]],true)
+  for(const unit of game.units)unit.stance='passive'
+  game.players[1].tech.warp=true
+  game.step(.2)
+  assert.ok(game.visible(tower,1))
+  scout.z=10
+  game.step(4)
+  assert.ok(!game.visible(tower,1)&&!left.warp&&!right.warp)
+})
+
+test('A scout covering the second relay allows the pair to skip the blind first relay',()=>{
+  const game=createMatch({relays:[{x:0,z:0},{x:0,z:100}],obstacles:[]},'normal')
+  const [,,,left,right]=seed(game,[...rows,...pair,['07',1,0,112]],true)
+  game.players[1].tech.warp=true
+  game.step(4.2)
+  assert.equal(left.warp.z,100)
+  assert.equal(right.warp.z,100)
 })
 
 test('The next charge after an offensive jump is reserved for escape, respecting the real cooldown',()=>{
   const sim=start()
-  const [,,workshop,left,right]=seed(sim,[...rows,['11',1,170,0],['11',1,180,0]],true)
+  const [,,workshop,left,right]=seed(sim,[...rows,['11',1,170,0],['11',1,180,0],['07',1,0,12]],true)
   sim.players[1].tech.warp=true
   sim.step(7)
   assert.ok(distance(left,{x:0,z:0})<10)

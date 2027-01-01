@@ -70,7 +70,7 @@ function createUnitCard({inspect,thumbnail,enabled}){
   if(power)metric('Power',(power>0?'+':'')+number(power))
   if(banks>1)metric('Banks',number(banks))
   const [strengths,weaknesses]=find('Traits').querySelectorAll('span')
-  strengths.textContent=data.strengths
+  strengths.textContent=data.code==='I7'?'Auto-ensnare · 50% chance to turn up to 3 enemies for 60s. Retry in 30s on failure or 300s on success. Limit 2 per army.':data.strengths
   weaknesses.textContent=data.weaknesses
   const details=[]
   if(cost)details.push('◆ '+number(cost))

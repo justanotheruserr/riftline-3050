@@ -4,5 +4,6 @@ const structures=['Command center','Research lab','Supply depot','Rocket defense
 for(const prefix of teams){
  const faction=ROSTER.find(u=>u.id.startsWith(prefix)).faction
  infantry.forEach((name,i)=>ROSTER.push({id:prefix+'-I'+(i+1),name,role:'Infantry',faction}))
+ if(prefix==='JP')ROSTER.push({id:'JP-I7',name:'Lunara',role:'Infantry',faction})
 }
 structures.forEach((name,i)=>ROSTER.push({id:'B'+(i+1),name,role:'Structure',faction:'Shared'}))

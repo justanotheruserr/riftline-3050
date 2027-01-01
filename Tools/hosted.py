@@ -41,7 +41,7 @@ with LAN.GameServer(('127.0.0.1',0),origin) as server:
         assert request('/healthz')==dict(status='ok',protocol=LAN.PROTOCOL,release=LAN.RELEASE)
         assert b'Play' in request()
         for route in ('/RTS/regions/grass.jpg','/RTS/regions/desert.jpg','/RTS/regions/snow.jpg',
-                      '/RTS/interface.css','/RTS/running-gear.js','/GLB/US-02.glb','/vendor/three-r180.js'):
+                      '/RTS/interface.css','/RTS/unit-batch.js','/RTS/running-gear.js','/GLB/US-02.glb','/vendor/three-r180.js'):
             request(route,method='HEAD')
         request('/LAN.py',404)
         request('/vendor/offline.js',404)

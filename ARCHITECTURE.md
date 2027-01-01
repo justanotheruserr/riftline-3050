@@ -106,9 +106,9 @@ The simulation resolves impacts from positions at the shared tick. There is no r
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 15
+## Multiplayer protocol 16
 
-Both players and the host must run v1.0.11. Protocol 15 adds cancellation of queued construction sites and synchronizes the new formation, escape and promotion rules. The relay rejects older clients.
+Both players and the host must run v1.0.12. Protocol 16 adds the host start command and synchronizes Lunara’s temporary team changes and revised AI decisions. The relay rejects older clients.
 
 The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 

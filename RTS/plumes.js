@@ -112,7 +112,7 @@ window.createPlumes=function(c){
    if(i%3===0)stamp(ion?blue:glow,x,y,width*3.6,a*.74)
   }
  }
- function explosion(f,r,t,start){
+ function explosion(f,r,t,start,detail){
   const orbital=f.kind==='orbital',major=orbital||f.other?.major
   const large=major&&r>=14
   const burn=t/(major?.34:.66),front=1-exp(-burn*6.6)
@@ -120,14 +120,14 @@ window.createPlumes=function(c){
   const spin=table[start]*PI*2
   stamp(shade,0,r*.15,r*(.83+front*1.15),.82*(1-t),r*(.5+front*.64))
   if(burn<1&&r>8){
-   const count=large?18:8,shock=1-exp(-burn*4)
+   const count=large?18:Math.ceil(8*detail),shock=1-exp(-burn*4)
    for(let i=0;i<count;i++){
     const angle=spin+2*PI*i/count
     const distance=r*shock*(1.3+table[start+i]*.46),size=r*(.19+.68*sqrt(burn))
     stamp(clouds[i&3][3],cos(angle)*distance,sin(angle)*distance*.82,size,(1-burn)**1.7*.81,size*.77)
    }
   }
-  const count=large?11:r>8?6:3
+  const count=large?11:r>8?Math.ceil(6*detail):3
   for(let i=0;i<count;i++){
    const n=start+i*7,angle=spin+2.4*i,core=i===count-1
    const delay=core?0:table[n]*.24
@@ -149,7 +149,7 @@ window.createPlumes=function(c){
    stamp(hot,0,-r*.15,r*(1+front*1.18),flash*.51+.13*sat(1-burn))
    stamp(hot,0,0,r*1.45,flash*.49,r*.48)
    c.globalCompositeOperation='source-over'
-   fragments(r,burn/1.4,start+121,large?32:10,orbital,true)
+   fragments(r,burn/1.4,start+121,large?32:Math.ceil(10*detail),orbital,true)
   }
   if(large&&t>.12&&t<.82){
    for(let i=0;i<12;i++){
@@ -160,7 +160,7 @@ window.createPlumes=function(c){
    }
   }
  }
- function draw(f,p,r,t){
+ function draw(f,p,r,t,detail=1){
   const pad=r*4
   if(t>=1||r<=0||p.x< -pad||p.x>c.canvas.width+pad||p.y< -pad||p.y>c.canvas.height+pad)return
   const start=floor((f.seed||0)*9123)&32767
@@ -169,8 +169,8 @@ window.createPlumes=function(c){
   else if(f.kind==='sparks'){
    const ion=f.color==='#7cfaff'
    stamp(ion?blue:glow,0,0,r*1.3,sat(1-t*2.4))
-   fragments(r,t,start,r<7?4:8,ion,false)
-  }else explosion(f,r,t,start)
+   fragments(r,t,start,Math.ceil((r<7?4:8)*detail),ion,false)
+  }else explosion(f,r,t,start,detail)
   c.restore()
  }
  return {draw}

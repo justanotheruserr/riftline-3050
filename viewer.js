@@ -178,15 +178,30 @@ async function start(){
  const finish=createSurfaceFinish(T)
  async function showUnit(id){
    const entry=ROSTER.find(u=>u.id===id),ticket=++request
-   const model='GLB/'+id+'.glb'
-   const data=window.cacheGLB?Uint8Array.from(atob(cacheGLB[id]),c=>c.charCodeAt(0)).buffer:await (await fetch(window.riftAsset?.(model)||model)).arrayBuffer()
+   const path='GLB/'+id+'.glb'
+   const data=window.cacheGLB?Uint8Array.from(atob(cacheGLB[id]),c=>c.charCodeAt(0)).buffer:await (await fetch(window.riftAsset?.(path)||path)).arrayBuffer()
    const model=await loader.parseAsync(data,'')
-   finish(model.scene,id)
    if(ticket!==request)return
-   if(id.startsWith('B'))window.detailStructures(T,model.scene,id,mergeGeometries)
-   else window.detailUnits(T,model.scene,id,mergeGeometries)
+   if(id==='JP-I7')model.scene.rotation.y=-Math.PI/2
+   else{
+    finish(model.scene,id)
+    if(id.startsWith('B'))window.detailStructures(T,model.scene,id,mergeGeometries)
+    else window.detailUnits(T,model.scene,id,mergeGeometries)
+   }
    motion(false);clearShots()
-   if(ship){scene.remove(ship);ship.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}
+   if(ship){
+    scene.remove(ship)
+    const skins=new Set(),textures=new Set()
+    ship.traverse(o=>{
+     if(!o.isMesh)return
+     if(o.isSkinnedMesh){
+      skins.add(o.skeleton)
+      for(const value of Object.values(o.material))if(value?.isTexture)textures.add(value)
+     }
+     o.geometry.dispose();o.material.dispose()
+    })
+    for(const resource of [...skins,...textures])resource.dispose()
+   }
    selected=entry;ship=model.scene;scene.add(ship);ship.updateMatrixWorld(true)
    points=[];ports=[];motions=[]
    let tris=0

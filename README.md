@@ -179,7 +179,11 @@ These are the total bonuses at each rank. XP stays with a unit for that match, i
 
 Choose **Match rules** in Skirmish and select **Apply rules**. Opponent strategy sets one of nine AI styles. Difficulty separately changes the pace and size of its forces.
 
-**Hard** can split a wave between a central group and one or two flanks. The groups assemble separately and time their approach to arrive together. Ready dreadnoughts can jump in pairs to support an attack or defend a threatened position. Long-range units use their cooldowns to make space, nearby units coordinate fire, and medics and engineers pull away from danger.
+On every difficulty, the AI recruits infantry to suit the battle. It can train engineers to repair vehicles, medics to support wounded troops, snipers against infantry and assassins against spotted snipers. It can also rebuild a lost barracks.
+
+Enemy battlecruisers attack by warp only in healthy pairs. Both landing spots must be in sight and clear of known anti-air coverage, orbital danger and enemy Citadel shields. The AI requires an estimated 35% local strength advantage. Unseen reinforcements can still turn the fight. A ship can retreat or return to defend its base on its own.
+
+**Hard** can split a wave between a central group and one or two flanks. The groups assemble separately and time their approach to arrive together. Local defenders respond to raids on outlying buildings. Long-range units use their cooldowns to make space, nearby units coordinate fire, and medics and engineers pull away from danger.
 
 Hard watches visible troop movement to anticipate relay captures. After a completed Hard skirmish with at least three scouting samples, it remembers your mix of aircraft, vehicles and infantry, early pressure and preferred relay lanes on this device. Those habits influence its next opening. New sightings take priority within four samples. Campaigns and easier difficulties do not use that history.
 
@@ -200,6 +204,10 @@ At strategic zoom, squares are buildings, dots are ground units and chevrons are
 Engineers repair allied vehicles, aircraft and completed buildings within eight units of the target's edge, even on the move. They favor heavily damaged allies and those under fire. Right-click a damaged ally to put it first. Idle engineers on Automatic look for damage within 19 units and can leave their post to get in range. Use **X** to keep an engineer in place while it repairs nearby allies. Repair jeeps and service bays also restore vehicles and aircraft.
 
 Train a **Medic** at any Barracks for 170 credits. Medics stay behind the squad and automatically treat one wounded allied soldier at a time, including other medics and your co-op partner's infantry. Each pulse restores up to 12 HP every 0.95 seconds at base rank within eight units. They prioritize severe wounds and incoming fire. Right-click a wounded soldier to treat them first, or use **X** to heal in place. Medics earn XP for healing. They cannot attack, treat themselves, revive casualties or repair vehicles, aircraft or buildings.
+
+Japan can train [Lunara](Views/JP-I7.png) for 950 credits at a Japanese barracks. Open **Units → Infantry**. Two slots are shared across the army, including pending orders. She holds the rear of a formation and has a base range of 37, farther than any other mobile unit.
+
+**Ensnare** triggers automatically in combat. One roll gives a 50% chance to turn up to three visible enemy combat units clustered within six map units of her target. A glowing moon appears over the group on success. The new allies fight their former side for 60 seconds. Surviving units then return to their original commander. The countdown above each affected unit shows the time remaining. Lunara retries after 30 seconds on failure and recharges for 300 seconds on success.
 
 Select a barracks, factory, advanced factory or airstrip to see the exit for the next recruit. Right-click the ground or minimap to set a rally point. Follow the flag, route and minimap marker to find it again.
 
@@ -249,7 +257,7 @@ Before leaving the result screen, open **Match review & replay**. Play or step t
 
 ## Multiplayer
 
-Open **Multiplayer → Open host manager → Internet → Start internet host** in the Windows release. Open the generated game address, choose **Multiplayer → Co-op vs AI → Create room**, then use **Copy invite**. The link is public while you host. Share it privately. Your friend can pick a different faction and join from a browser or the desktop app. Keep the host running until the game ends.
+Choose **Multiplayer** to connect directly. Choose **Host a game**, set the mode, map and factions, then select **Create room**. You automatically join as the host. Share **Copy invite** privately. Your friend can follow the link or use **Join a game** with the room code. When both players appear, select **Start match**. For a private server, use **Server settings → Open host manager** in the Windows offline lobby.
 
 Each commander has a separate army and production buildings. Both share the HQ, power, credits, research and vision. Select a partner's factory to train their units. If one commander leaves while the server stays up, the other can continue against the AI. In a 1 vs 1 match, leaving concedes.
 
@@ -263,7 +271,9 @@ For Atlas maps, see the [system audit](MAP_SYSTEM_AUDIT.md), [generator specific
 
 ## Models and source
 
-The 118 game models include 75 vehicles, 30 infantry figures and 13 shared structures. Blender contains editable scenes, GLB contains game exports, and Views contains matching front, side, top and back projections. The separate concept atlas represents the earlier art direction. Use the model projections for geometry.
+The 119 game models include 75 vehicles, 31 infantry figures and 13 shared structures. Blender contains editable scenes, GLB contains game exports, and Views contains matching front, side, top and back projections. The separate concept atlas represents the earlier art direction. Use the model projections for geometry.
+
+[Lunara's rig](Blender/JP-I7.blend) uses the [MakeHuman base mesh and skin](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) with a custom head, outfit, hair and tail. Her [game model](GLB/JP-I7.glb) uses simplified meshes and smaller textures. The client animates the rig in RTS/lunara.js.
 
 The gallery includes a Studio render link for 28 models. The Studio folder contains their editable Blender lighting setups and Cycles renders. These use the same geometry as the corresponding game models. The lighting and procedural materials differ between Cycles and the live Three.js view. To generate another render, run `blender -b --factory-startup --python Source/studio.py -- US-02` from this folder with the desired ID. It replaces the matching Studio files.
 

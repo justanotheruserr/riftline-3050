@@ -1,4 +1,13 @@
-# Riftline 3050 · 1.0.11
+# Riftline 3050 · 1.0.12
+
+- Japan can recruit up to two Lunaras per army from the Barracks. Lunara stays at the rear and automatically attempts Ensnare at long range.
+- Each attempt has a 50% chance to switch up to three nearby enemies to her side for 60 seconds. Success triggers a five-minute cooldown. A miss allows another attempt after 30 seconds.
+- A rising moon marks a successful cast. Faint links, rings and countdowns mark the affected units. Their original commander receives a warning with a Locate button.
+- Multiplayer connects directly to the server. Creating a room seats the host, who can select Start match once the guest joins.
+- Battlecruisers weigh local support before warping into a fight. The AI recruits infantry specialists as needed. Large battles group model draws and reduce overlapping effects during volleys.
+- Multiplayer requires protocol 16 on both clients and the host. Reopen an online Host Manager from v1.0.10 or newer to install the signed update.
+
+## 1.0.11
 
 - Grid, Line, Column, Wedge and Screen now space units by size. Long columns split into parallel files and large wedges fill the center.
 - Order a move or attack-move outside an orbital warning ring to scatter immediately. AI battlecruisers prioritize retreat and reserve a return jump after attacking.

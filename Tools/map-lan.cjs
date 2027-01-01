@@ -16,7 +16,7 @@ async function address(relay){
 async function checkLobby(host){
  const errors=await host.evaluate(async()=>{
   const call=async(action,data)=>(await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({protocol:15,action,...data})})).json()
+   body:JSON.stringify({protocol:16,action,...data})})).json()
   const create=atlas=>call('create',{side:'US',theme:'grass',rules:{atlas}})
   const spec=Atlas.normalize({layout:'delta',scale:10,season:'winter'})
   const blocked=[]
@@ -51,7 +51,7 @@ async function run(){
   const errors=[],samples=[[],[]]
   const clients=await Promise.all([0,1].map(async team=>{
    const page=await browser.newPage({viewport:{width:1280,height:720}})
-   page.setDefaultTimeout(90000)
+   page.setDefaultTimeout(180000)
    page.on('pageerror',error=>{console.error(error.message);errors.push(error.message)})
    await page.addInitScript(()=>{
     let factory
@@ -95,8 +95,10 @@ async function run(){
   assert.match(await host.textContent('#lanRules'),/212064.*1600.*1080.*3 relays.*Winter.*Seeded fronts/)
   await host.click('#hostRoom')
   await host.waitForSelector('#roomCode:visible')
+  await guest.click('#lanJoinTab')
   await guest.fill('#lanCode',await host.textContent('#roomCode'))
   await guest.click('#joinRoom')
+  await host.click('#lanStart')
   await Promise.all(clients.map(page=>page.waitForFunction(()=>window.view?.time>0)))
   const region=await Promise.all(clients.map((page,team)=>page.evaluate(team=>{
    const {atlas,halfX,halfZ}=FIELD

@@ -90,9 +90,9 @@ test('Three wings actually converge from opposing flanks, including after a mid-
   assert.deepEqual(save(sim),save(copy))
 })
 
-test('A pair of ready dreadnoughts jumps together to separate slots and pays both cooldowns',()=>{
+test('A pair of ready dreadnoughts jumps together to a scouted relay and pays both cooldowns',()=>{
   const sim=match([{x:0,z:0}])
-  const [,,left,right]=seed(sim,[base,target,['11',1,190,0],['11',1,140,20]],true)
+  const [,,left,right]=seed(sim,[base,target,['11',1,190,0],['11',1,140,20],['07',1,0,12]],true)
   sim.players[1].tech.warp=true
   sim.step(4.1)
   assert.equal(left.warp.arrives,right.warp.arrives)
@@ -193,4 +193,62 @@ test('Hidden formations do not train Hard or influence its production',()=>{
   sim.step(22)
   assert.equal(sim.lessons(),null)
   assert.ok(!sim.units.some(u=>u.team&&u.code==='B4'))
+})
+
+for(const level of ['easy','normal','hard']){
+  test(level+' trains the infantry role needed from a working barracks',()=>{
+    const cases=[
+      ['I1',['I4',0,212,-84]],['I2',['01',0,212,-84]],['I3',['I2',0,212,-84]],
+      ['I4',['I3',0,212,-84]],['I5',['02',1,214,-80]],['I6',['I1',1,214,-80]]
+    ]
+    for(const [role,contact] of cases){
+      const sim=match([],{},level)
+      const [,barracks,,,,,subject]=seed(sim,[base,['B9',1,223,-81],['02',1,217,-84],
+        ['B10',1,227,-94],['B3',1,242,-88],target,contact],true)
+      for(const unit of sim.units)unit.stance='passive'
+      if(subject.team)subject.hp*=.6
+      sim.step(4.2)
+      assert.equal(barracks.queue[0]?.code,role)
+      assert.ok(sim.players[1].spent>=sim.defs[role].cost)
+      sim.step(7)
+      assert.ok(sim.units.some(unit=>unit.team&&unit.code===role),role)
+    }
+  })
+}
+
+test('Rebuilding a lost barracks comes before recruiting the replacement engineer',()=>{
+  const sim=match()
+  const [,tank]=seed(sim,[base,['02',1,217,-84],['B10',1,227,-94],target],true)
+  tank.hp*=.6
+  const damaged=tank.hp
+  sim.step(5)
+  const barracks=sim.units.find(unit=>unit.team&&unit.code==='B9')
+  assert.ok(barracks&&barracks.progress<1&&!barracks.queue.length)
+  sim.step(16)
+  assert.ok(barracks.progress===1&&sim.units.some(unit=>unit.team&&unit.code==='I5'))
+  assert.ok(tank.hp>damaged)
+})
+
+test('Hard sends local defenders to a raided outer depot and leaves the opposite flank alone',()=>{
+  const sim=match()
+  const [,,depot,guard,distant,raider]=seed(sim,[base,target,['B3',1,206,-84],
+    ['02',1,224,-84],['02',1,272,-84],['I1',0,194,-84]],true)
+  sim.step(4.1)
+  assert.ok(depot.hp<depot.maxHp)
+  assert.equal(guard.target,raider)
+  assert.equal(guard.task,'guard')
+  assert.ok(!distant.target&&!distant.task)
+})
+
+test('Hard prioritizes exposed targets while the enemy Citadel is active',()=>{
+  const sim=match()
+  const [,,tank,sheltered,exposed]=seed(sim,[base,target,['01',1,0,0],['02',0,8,0],['02',0,-13,0]],true)
+  sim.players[0].cooldowns.citadel=0
+  assert.equal(sim.citadel(27,0),'')
+  for(const unit of [tank,sheltered,exposed])unit.stance='passive'
+  sim.step(2.1)
+  tank.stance='hold'
+  sim.step(.6)
+  assert.equal(tank.lastVictim,exposed.id)
+  assert.ok(exposed.hp<exposed.maxHp&&sheltered.hp===sheltered.maxHp)
 })

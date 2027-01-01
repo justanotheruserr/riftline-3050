@@ -82,5 +82,6 @@ window.drawVitals=function(c,u,q,scale,sel,col){
   c.stroke()
  }
  c.restore()
+ return y
 }
 

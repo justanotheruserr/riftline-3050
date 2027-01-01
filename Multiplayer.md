@@ -4,18 +4,16 @@ Two people can fight as allies against the AI or play a 1 vs 1 match. Both playe
 
 ## Internet play
 
-Open **[Riftline multiplayer](https://riftline.129-225-73-191.sslip.io/#multiplayer)** or select **Play latest online** in the desktop lobby, then **Multiplayer**. Skip to step 3 below. The live server handles the connection for both players.
+Select **Multiplayer** from the main menu. The radar sweep shows the connection check. You can also open [Riftline multiplayer](https://riftline.129-225-73-191.sslip.io/#multiplayer) in a browser.
 
-For a private server of your own, start at step 1.
+1. **Host** — Select **Host a game**, choose your faction, mode and battlefield, then select **Create room**. In co-op, choose an enemy faction and difficulty too. The room shows **Host · You** because creating the room joins you automatically.
+2. **Invite** — Send **Copy invite** privately to your friend or share the six-character code. Keep the room open.
+3. **Guest** — Open the link, choose a faction and select **Join room**. With a code, select **Multiplayer → Join a game** on the same server and enter the code. Wait for the host to start.
+4. **Host** — Confirm the second faction appears and select **Start match**. Both maps must finish loading before the match clock starts. If your guest leaves before launch, the same invite works for a replacement.
 
-1. In the Windows release choose **Multiplayer → Open host manager → Internet → Start internet host**. Use **Open game** in the host window, or **Copy address** for the desktop app. Keep the host window open until the match ends. You can also use a deployed [game server](DEPLOY.md).
-2. If you copied the address, paste it into **Multiplayer → Connect to server**. Choose **Match rules** before creating a room to adjust the victory condition, weather or supply links.
-3. In **Multiplayer**, choose **Your faction** and either **Co-op vs AI** or **1 vs 1**. For co-op, choose the enemy faction and difficulty. Review the map, then select **Create room**.
-4. Choose **Copy invite** and share the link privately. Your friend can open the link in a browser or paste it into **Connect to server**. They choose their own faction and select **Join**. If joining from the server lobby, they can enter the room code manually.
+For a private server, choose **Server settings → Open host manager → Internet → Start internet host** in the Windows offline lobby. Use **Open game** in the host window, or paste the address or invite into **Server settings → Connect**. Keep the manager running. You can also use a [deployed server](DEPLOY.md).
 
-The match clock waits for both maps to load. Allow up to two minutes on slower systems.
-
-**Both clients and the host need v1.0.11 with protocol 15.** The [Windows host manager](Host/README.md#automatic-host-updates) checks for updates when opened. Finish any active match before reopening it.
+**Both clients and the host need v1.0.12 with protocol 16.** The [Windows host manager](Host/README.md#automatic-host-updates) checks for updates when opened. Finish any active match before reopening it.
 
 ## Co-op
 

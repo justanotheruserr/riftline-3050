@@ -189,8 +189,36 @@ h1 span{
 dialog:not(#atlasStudio){background:linear-gradient(127deg,#162c36,#0b181f 70%);border-radius:5px;box-shadow:0 16px 48px #0008}
 dialog::backdrop{background:#020c1391;backdrop-filter:blur(7px)}
 dialog h2{letter-spacing:-.6px}
-#lanDialog{width:min(670px,95vw);padding:22px 26px}
-#lanDialog:has(#lanOffline:not([hidden])),#lanDialog:has(#lanWait:not([hidden])){width:min(525px,95vw)}
+#lanDialog{width:min(504px,95vw);padding:22px 26px}
+#lanDialog h2{font-size:clamp(22px,3vw,28px);letter-spacing:-.025em;margin:10px 0 18px}
+#lanSettings{padding:5px 9px;font:inherit;white-space:nowrap}
+#lanSignal{color:var(--cyan)}
+#lanTabs{gap:0;border:1px solid #4a6671;border-radius:3px;overflow:hidden;margin-bottom:16px}
+#lanTabs button{border:0;border-radius:0;color:#adc1c9;background:#0c1d24;font-weight:650}
+#lanTabs button[aria-pressed=true]{color:var(--lime);background:#253d36;box-shadow:inset 0 -2px var(--lime)}
+#lanTabs button:hover{background:#324a48;color:white}
+#lanSeats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#lanSeats div{border:1px solid #365761;border-left:3px solid var(--cyan);padding:10px 13px;background:#122a34}
+#lanSeats small{font:700 11px var(--mono);color:var(--cyan);letter-spacing:1px}
+#lanSeats strong{display:block;font-size:16px;margin-top:3px}
+#lanDialog #lanWaitState{color:var(--lime);font-weight:600}
+#lanDialog #lanStart,#lanDialog #lanRetry{width:100%;margin-top:6px}
+#lanDialog #lanStart:disabled{cursor:default;background:#253a40;border-color:#526b73;color:#cde0e6;box-shadow:none}
+#lanDialog #lanPhase{color:var(--cyan);font:600 13px var(--mono);display:flex;align-items:center;gap:9px;margin-bottom:0}
+#lanPhase:before{content:'';width:6px;height:6px;background:var(--cyan);box-shadow:0 0 7px var(--cyan)}
+.lanScope{height:156px;position:relative;isolation:isolate;overflow:hidden;color:#75dcd99e;border:1px solid #365661;
+ background:linear-gradient(#71bcc215 1px,transparent 1px) center/19px 19px,linear-gradient(90deg,#71bcc215 1px,transparent 1px) center/19px 19px,radial-gradient(circle,#18413b,#071920 68%)}
+.lanScope svg{display:block;position:absolute;inset:0;width:100%;height:100%}
+.lanScope g{color:var(--lime);filter:drop-shadow(0 0 3px #cbfb84);animation:lanPing 1.5s ease-in-out infinite}
+.lanScope small{position:absolute;top:12px;left:12px;color:var(--cyan);font:600 10px var(--mono);letter-spacing:1px}
+.lanScope small:last-child{inset:auto 12px 12px auto}
+.lanSweep{position:absolute;inset:0;margin:auto;height:140px;width:140px;border-radius:50%;
+ background:conic-gradient(transparent 68%,#9ddc7326 86%,#bffc746b 99%,#d9ff96);
+ animation:lanSweep 1.5s linear infinite}
+@keyframes lanSweep{to{transform:rotate(360deg)}}
+@keyframes lanPing{50%{opacity:.35}}
+#lanLink.still .lanSweep,#lanLink.still g{animation:none}
+@media(prefers-reduced-motion:reduce){.lanSweep,.lanScope g{animation:none}}
 #lanDialog h3{font-size:17px;margin:0 0 14px}
 #lanDialog label{display:block;font-size:13px;font-weight:600}
 #lanDialog select{width:100%;padding-block:8px}
@@ -202,13 +230,10 @@ dialog h2{letter-spacing:-.6px}
 #desktopHost:not(:empty){border-top:1px solid var(--edge);padding-top:18px;margin-top:20px}
 #lanDialog #lanError{color:#ffbb8a;font-weight:600;margin:10px 0 0}
 #lanError:empty{display:none}
-#lanColumns{display:grid;grid-template-columns:1.15fr 1fr;gap:24px}
-#lanColumns>div:first-child{border-right:1px solid #354954;padding-right:24px}
 #lanIdentity{display:grid;align-items:center;grid-template-columns:1fr 1.35fr;background:#152d37;border:1px solid var(--edge);padding:8px 12px;margin-bottom:16px}
 #lanIdentity select{margin-top:0}
 #lanIdentity label{font-size:15px;color:var(--cyan)}
 #lanBot{margin:10px 0}
-#lanBot[hidden]+label{margin-top:10px}
 #lanJoin{padding-bottom:3px}
 #lanJoin .duo{margin-top:5px}
 #lanJoin .duo button,#lanConnect button,#inviteRow button{flex:none}
@@ -222,8 +247,10 @@ dialog h2{letter-spacing:-.6px}
 #lanDialog #lanRules{font:12px/1.5 var(--mono);color:var(--cyan)}
 #lanDialog #roomCode{border:1px dashed #8eac68;border-radius:4px}
 @media(max-width:630px){
- #lanColumns{grid-template-columns:1fr;gap:16px}
- #lanColumns>div:first-child{border-right:0;padding-right:0}
+ #lanSeats div{padding:8px}
+ #lanSeats strong{font-size:14px}
+ #releaseInfo:has(#lanSettings){gap:6px;flex-wrap:wrap;justify-content:center}
+ .lanScope small{display:none}
  #lanConnect{flex-wrap:wrap}
  #lanConnect input{flex-basis:100%}
 }
