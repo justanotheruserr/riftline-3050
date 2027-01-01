@@ -201,8 +201,8 @@ function createOperationsPanel(ctx,{el,text,button,read,write}){
  const placing=()=>['waypoint','capture','layout'].includes(mode())
  const letters='ABCD',routeColors=['#bcf778','#7eedff','#ffd378','#c1b0ff']
  const formations={grid:'Auto grid',line:'Line',column:'Column',wedge:'Wedge',screen:'Screen'}
- const stances={auto:'Automatic',hold:'Hold position',passive:'Passive',aggressive:'Aggressive'}
- const names={auto:'Return fire while moving. Respond to nearby threats when idle.',hold:'Stay in place and engage in range.',passive:'Only fire at a target you designate.',aggressive:'Seek nearby threats.'}
+ const stances={auto:'Automatic',hold:'Hold position',passive:'Passive',aggressive:'Aggressive',returnFire:'Stop fire and move'}
+ const names={auto:'Return fire while moving. Respond to nearby threats when idle.',hold:'Stay in place and engage in range.',passive:'Only fire at a target you designate.',aggressive:'Seek nearby threats.',returnFire:'When fired on, the whole formation stops to engage the attackers, then resumes its route.'}
  const mobiles=()=>selected().filter(u=>u.hp>0&&!u.team&&!u.building)
  const own=()=>sim().units.filter(u=>u.hp>0&&!u.team)
  const filters={

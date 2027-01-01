@@ -225,12 +225,14 @@ class Panel:
         self.root.destroy()
 
 
-def launch(session, release):
+def launch(session, release, notice=''):
     if os.name=='nt':
         ctypes.windll.user32.SetProcessDPIAware()
     root = tk.Tk()
     atexit.register(session.stop)
-    Panel(root,session,release)
+    panel = Panel(root,session,release)
+    if notice:
+        panel.note.configure(text=notice,fg=WARNING)
     try:
         root.mainloop()
     finally:

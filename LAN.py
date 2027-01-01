@@ -27,15 +27,15 @@ ROOMS = {}
 LOCK = threading.Lock()
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 SIDES = {'US','RU','CN','JP','AX'}
-PROTOCOL = 13
-RELEASE = '1.0.9'
+PROTOCOL = 14
+RELEASE = '1.0.10'
 TICK_RATE = 20
 MAX_BODY = 24576
 MAX_PENDING = 524288
 GRACE = 24
 LOADING_GRACE = 120
 FORMATIONS = ('grid','line','column','wedge','screen')
-STANCES = ('auto','hold','passive','aggressive')
+STANCES = ('auto','hold','passive','aggressive','returnFire')
 REGIONS = {
     'heartland':'grass', 'divide':'snow', 'delta':'grass', 'isles':'grass',
     'city':'grass', 'works':'desert', 'frost':'snow', 'caldera':'desert',

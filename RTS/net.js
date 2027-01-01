@@ -162,7 +162,7 @@ function setupNetwork({launch,log,options,paused=()=>false,blockedPurchase}){
   const timeout=setTimeout(()=>controller.abort(),3800)
   try{
    const build=action==='create'||action==='join'?window.RIFTLINE_BUILD:undefined
-   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:13,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
+   const res=await fetch('/lan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:14,build,action,...data}),signal:controller.signal,keepalive:action==='leave'})
    if(!res.ok)throw Error('Server unavailable')
    return await res.json()
   }finally{clearTimeout(timeout)}

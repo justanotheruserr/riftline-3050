@@ -1,7 +1,7 @@
 'use strict'
 ;(()=>{
  const formations=['grid','line','column','wedge','screen']
- const stances=['auto','hold','passive','aggressive']
+ const stances=['auto','hold','passive','aggressive','returnFire']
  const field=()=>window.FIELD||{halfX:320,halfZ:216}
  const finite=Number.isFinite
  const integer=Number.isInteger
@@ -39,6 +39,8 @@
     }
     const x=layout.x+item.x,z=layout.z+item.z,code=item.code
     let error=sim.checkBuild(code,x,z,team,commander)
+    const pending=result.items.filter(entry=>entry.code===code).length
+    if(def.limit&&pending)error=sim.purchaseIssue(code,team,commander,pending)?.message||error
     if(def.unique&&result.items.some(item=>item.code===code))error='Only one '+def.unique+' per team'
     for(const other of result.items)if(Math.hypot(x-other.x,z-other.z)<def.r+sim.defs[other.code].r+1.2){
      error='Structures overlap'
@@ -49,7 +51,7 @@
     result.items.push({code,x,z,error})
     if(!result.error&&error){
      result.error=error
-     const issue=sim.purchaseIssue(code,team,commander)
+     const issue=sim.purchaseIssue(code,team,commander,pending)
      if(issue?.message===error)result.issue=issue
     }
    }

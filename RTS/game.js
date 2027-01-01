@@ -1733,7 +1733,9 @@ async function boot(){
    b.classList.toggle('lock',!!err&&!p.tech[k]&&!q.length);b.classList.toggle('active',!!p.tech[k]||mode===k)
    b.classList.toggle('queued',!!q.length)
    b.setAttribute('aria-disabled',String(!!err&&!q.length))
-   const cost=b.querySelector('span'),value=p.tech[k]?'✓ Done':'◆ '+sim.defs[k].cost
+   const limit=sim.defs[k].limit
+   const count=limit?' · '+units.filter(unit=>unit.code===k&&unit.hp>0).length+'/'+limit:''
+   const cost=b.querySelector('span'),value=p.tech[k]?'✓ Done':'◆ '+sim.defs[k].cost+count
    if(cost.textContent!==value)cost.textContent=value
    const badge=b.querySelector('em')
    badge.hidden=!q.length

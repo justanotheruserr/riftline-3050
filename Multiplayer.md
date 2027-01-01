@@ -15,9 +15,11 @@ For a private server of your own, start at step 1.
 
 The match clock waits for both maps to load. Allow up to two minutes on slower systems.
 
-**Use v1.0.9 on both clients and the host.** Protocol 13 synchronizes the Hard AI strategy profile. If you run the Windows host manager, extract the new Windows ZIP before creating a room.
+**Both clients and the host need v1.0.10 with protocol 14.** The [Windows host manager](Host/README.md#automatic-host-updates) checks for updates when opened. Finish any active match before reopening it.
 
 ## Co-op
+
+The allied team shares a limit of five supply depots, ten rocket turrets and ten laser turrets. Unfinished sites count. The enemy team has the same building and army limits.
 
 In Hard co-op, the host keeps a separate local history of completed co-op matches. The room shares seven percentages with both players at setup so the AI uses the same opening. They describe the unit mix it spotted, early pressure and activity in three relay lanes. Solo history stays on the device. The AI updates its decisions as it scouts both armies.
 

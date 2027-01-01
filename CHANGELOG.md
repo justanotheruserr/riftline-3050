@@ -1,4 +1,11 @@
-# Riftline 3050 · 1.0.9
+# Riftline 3050 · 1.0.10
+
+- All sides can field 65 units, including queued recruits. Each team can build five supply depots, ten rocket turrets and ten laser turrets. The build menu shows the counts.
+- Hard AI scouts repeatedly, adapts its production and defense mix to sightings and Spy Agency scans, and launches larger attack groups. Offensive battlecruiser jumps require at least two ships.
+- Select **Orders → Stance → Stop fire and move** to halt a formation under fire, engage its attackers and resume the route when clear. Stragglers catch up at their own speed before matching the formation.
+- Multiplayer requires protocol 14. The Windows Host Manager now checks for signed updates on launch. [Upgrade older hosts once](Host/README.md#automatic-host-updates) with the small host-only ZIP.
+
+## 1.0.9
 
 - Hard AI coordinates flanking groups and dreadnought jumps, predicts relay captures and adjusts production to what it scouts.
 - Hard units coordinate fire, reposition between shots and evacuate orbital warning zones. The strike still destroys every mobile unit caught at impact.

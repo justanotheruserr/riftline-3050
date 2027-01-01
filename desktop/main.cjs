@@ -8,7 +8,7 @@ const {randomUUID} = require('node:crypto')
 const {invitedGame, gameFile, gamePage, hostedPage, pilotPermission} = require('./routing.cjs')
 
 const updates = require('./updates.cjs')
-const bundled = '1.0.9'
+const bundled = '1.0.10'
 const patches = path.join(app.getPath('userData'), 'game-releases')
 let root = app.getAppPath()
 let installedBuild = bundled
@@ -71,7 +71,8 @@ function openHostManager() {
     return
   }
   try {
-    const processHandle = spawn(file, [], {cwd: folder, shell: false, stdio: 'ignore'})
+    const processHandle = spawn(file, [], {cwd: folder, shell: false, stdio: 'ignore',
+      env: {...process.env, RIFTLINE_INSTALLED_GAME: root}})
     hostManager = processHandle
     processHandle.once('exit', () => { hostManager = null })
     processHandle.once('error', () => {

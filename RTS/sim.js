@@ -155,6 +155,9 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     define('B'+(i+1),null,cost,sec,r,hp,0,...gun,desc,power)
   })
   defs.B13.range=12
+  defs.B3.limit=5
+  defs.B4.limit=10
+  defs.B5.limit=10
   Object.assign(defs.B14,{unique:'Spy Agency',scanRadius:54,scanDuration:8,scanInterval:40})
   Object.assign(defs.B15,{unique:'Black Market',income:15})
   defs['05C'].supportRange=12
@@ -515,9 +518,22 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     return {reason:credits&&energy?'both':credits?'credits':'power',message:'Short by '+deficits.join(' and ')}
   }
   const producerNames={B2:'research lab',B9:'barracks',B10:'factory',B11:'advanced factory',B8:'airstrip'}
-  function purchaseIssue(code,team=0,commander=0){
+  const unitLimit=65
+  function armySize(team){
+    let total=0
+    for(const unit of units)if(unit.team===team&&unit.hp>0){
+      if(mobile(unit))total++
+      else if(unit.code!=='B2')total+=unit.queue.length
+    }
+    return total
+  }
+  function purchaseIssue(code,team=0,commander=0,pending=0){
     const player=players[team],def=defs[code]
     if(!def||code==='B1')return {reason:'unavailable',message:'Unavailable'}
+    if(def.limit&&pending+units.filter(u=>u.team===team&&u.code===code&&u.hp>0).length>=def.limit){
+      const name={B3:'Supply depot',B4:'Rocket turret',B5:'Laser turret'}[code]
+      return {reason:'limit',message:name+' limit reached · '+def.limit+' per team'}
+    }
     if(def.unique&&units.some(u=>u.team===team&&u.code===code&&u.hp>0)){
       return {reason:'unavailable',message:'Only one '+def.unique+' per team'}
     }
@@ -530,8 +546,8 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
         return {reason:player.tech[code]?'complete':'queued',message:'Already researched or queued'}
       }
       if(source.queue.length>=6)return {reason:'queue',message:'Queue full · 6 / 6'}
-      if(def.r&&units.filter(v=>v.team===team).reduce((sum,v)=>sum+(mobile(v)?1:v.code==='B2'?0:v.queue.length),0)>=65){
-        return {reason:'limit',message:'Unit limit reached · 65 / 65'}
+      if(def.r&&armySize(team)>=unitLimit){
+        return {reason:'limit',message:'Unit limit reached · '+unitLimit+' / '+unitLimit}
       }
     }
     return resourceIssue(def.cost,def.power,team)
@@ -742,6 +758,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       u.goal=u.target=null;u.path=[];u.moving=false;u.engage=false
       u.holdPosition=true;u.response=null;u.anchor=null;u.nextDecision=0;u.hunt=null
       u.counterMove=null
+      delete u.haltReports
       for(const report of [u.pressure,u.assistance])if(report?.until>sim.time){
         delete report.origin
         for(const hit of report.others||[])delete hit.origin
@@ -1198,6 +1215,60 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   }
   const attacks=[],moves=[],speedFactors=[],impacts=[],incoming=new Map(),pressure=new Map(),engaged=new Set()
   const assistance=new Map(),assistRadius=16
+  const halts=new Map()
+  function registerAmbush(victim,attacker){
+    if(!victim.path.length||victim.target||victim.response)return
+    const group=victim.march?units.filter(u=>u.march?.id===victim.march.id&&u.team===victim.team):[victim]
+    if(!group.some(u=>u.stance==='returnFire'))return
+    for(const unit of group){
+      const reports=unit.haltReports??={}
+      reports[attacker.id]={x:attacker.x,z:attacker.z,until:sim.time+4}
+    }
+  }
+  function prepareHalts(){
+    halts.clear()
+    const groups=new Map()
+    for(const unit of units)if(unit.haltReports){
+      if(!unit.path.length||unit.target||unit.direct){delete unit.haltReports;continue}
+      const id=unit.march?.id??-unit.id
+      if(!groups.has(id))groups.set(id,[])
+      groups.get(id).push(unit)
+    }
+    for(const group of groups.values()){
+      const reports=group[0].haltReports
+      const contacts=[]
+      if(group.some(unit=>unit.stance==='returnFire')){
+        for(const enemy of units){
+          const report=reports[enemy.id]
+          if(!report||enemy.hp<=0)continue
+          const seen=visible(enemy,group[0].team,false)
+          const point=seen?enemy:report
+          let closest=Infinity
+          for(const unit of group){
+            const def=defs[unit.code]
+            if(!def.damage||unit.stance==='passive'||!compatible(unit,enemy))continue
+            closest=min(closest,dist(unit,point)-enemy.r-window.unitReach(def,players[unit.team]))
+          }
+          if(closest<=0&&seen||closest<=42&&report.until>sim.time)contacts.push({enemy,point,closest})
+          else for(const unit of group)delete unit.haltReports[enemy.id]
+        }
+      }
+      if(!contacts.length){
+        for(const unit of group)delete unit.haltReports
+        continue
+      }
+      const firing=contacts.some(contact=>contact.closest<=0)
+      for(const unit of group){
+        const range=window.unitReach(defs[unit.code],players[unit.team])
+        let target=null,gap=Infinity
+        for(const contact of contacts)if(compatible(unit,contact.enemy)){
+          const distance=dist(unit,contact.point)-contact.enemy.r
+          if(distance<gap){target=contact;gap=distance}
+        }
+        halts.set(unit,{focus:gap<=range?target.enemy:null,approach:!firing&&target&&gap>range?target:null})
+      }
+    }
+  }
   function reportFire(inbox,defender,attacker){
     let sources=inbox.get(defender)
     if(!sources){sources=new Map();inbox.set(defender,sources)}
@@ -1209,6 +1280,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   function incomingFire(victim,attacker){
     if(pressure.get(victim)?.has(attacker.id))return
     victim.underAttackUntil=sim.time+4
+    registerAmbush(victim,attacker)
     reportFire(pressure,victim,attacker)
     scan(victim,assistRadius,victim.team,ally=>{
       if(ally!==victim&&defs[ally.code].damage&&compatible(ally,attacker)&&
@@ -1382,23 +1454,29 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     if(helping)u.response.assisting=true
     return true
   }
-  function advanceUnderFire(unit,range){
+  function advanceUnderFire(unit,range,halt){
     const active=unit.counterMove
-    const allowed=unit.engage&&!unit.target&&!unit.hunt&&!unit.recovery&&!unit.response&&
+    const allowed=(halt?halt.approach:unit.engage)&&!unit.target&&!unit.hunt&&!unit.recovery&&!unit.response&&
       unit.path.length&&unit.stance!=='hold'&&unit.stance!=='passive'
     if(active){
       const enemy=units.find(other=>other.id===active.source&&other.hp>0)
       const report=active.helping?unit.assistance:unit.pressure
-      if(allowed&&enemy&&unit.path[0].counter&&sim.time<active.until&&recentAttack(report,enemy.id)&&
+      if(allowed&&enemy&&unit.path[0].counter&&sim.time<active.until&&(halt?halt.approach.enemy===enemy:recentAttack(report,enemy.id))&&
          !(active.helping&&unit.pressure?.until>sim.time)&&dist(unit,enemy)>range+enemy.r)return
       unit.counterMove=null
       route(unit,unit.goal)
       if(unit.march)unit.march.refresh=true
     }
     if(!allowed||sim.time<(unit.nextCounter||0)||
-       !(unit.pressure?.until>sim.time||unit.assistance?.until>sim.time))return
+       !(halt||unit.pressure?.until>sim.time||unit.assistance?.until>sim.time))return
     unit.nextCounter=sim.time+.35
-    const counter=counterPoint(unit,range)
+    let counter
+    if(halt){
+      const {enemy,point}=halt.approach
+      const ratio=(range+enemy.r-.75)/max(.01,dist(unit,point))
+      const spot={x:point.x+(unit.x-point.x)*ratio,z:point.z+(unit.z-point.z)*ratio}
+      counter={source:enemy,spot,helping:false,leash:44}
+    }else counter=counterPoint(unit,range)
     if(!counter)return
     const {source,spot,helping,leash}=counter
     if(outside(spot.x,spot.z,unit.r)||dist(unit,spot)>leash)return
@@ -1616,8 +1694,9 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     const canHit=v=>compatible(u,v)&&(!world||visible(v,u.team))
     if(!u.evasion)initiative(u,range,canHit)
     if(focus&&!canHit(focus)&&focus.team!==u.team){u.target=focus=null}
-    if(c==='I4'&&!u.march&&!u.evasion)focus=closeOnSniper(u,focus)
-    if(d.damage&&(u.counterMove||u.engage&&u.path.length))advanceUnderFire(u,range)
+    const halt=halts.get(u)
+    if(c==='I4'&&!u.march&&!u.evasion&&!halt&&u.stance!=='returnFire')focus=closeOnSniper(u,focus)
+    if(d.damage&&(u.counterMove||halt||u.engage&&u.path.length))advanceUnderFire(u,range,halt)
     const hold=focus&&dist(u,focus)<=(focus.team===u.team?(rearSupport(u)?range:u.r+1):range-.12)+focus.r
     if(focus&&!hold){
       u.repath-=dt
@@ -1626,7 +1705,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
         else route(u,focus)
       }
     }
-    u.moving=!hold&&u.path.length>0
+    u.moving=!hold&&u.path.length>0&&(!halt||!!u.counterMove)
     if(c==='I6'&&u.moving&&u.march?.escort==null&&(focus||u.engage)&&exposedApproach(u,u.path[0],1))u.moving=false
     if(c==='I4')updateDash(u,dt)
     const passive=u.stance==='passive'
@@ -1634,6 +1713,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       u.moving=false
       if(u.march&&!(hard&&u.team&&u.task==='wave'))engaged.add(u.march.id)
     }
+    if(halt&&!passive)focus=halt.focus
     if((!passive||focus&&focus.team!==u.team)&&d.damage&&!u.cooldown){
       for(let bank=0;bank<(d.banks||1);bank++)attacks.push({u,range,focus,canHit,overrun,bank})
     }
@@ -1932,16 +2012,19 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
         }
         routeMarch(members)
       }
-      let rear=0
+      let rear=0,paceSetter=0
       for(const entry of group.members){
         const u=entry.unit,wp=u.path[0]
         entry.remaining=wp?dist(u,wp)+(wp.left??dist(wp,u.goal)):0
         rear=max(rear,entry.remaining)
+        if(entry.speed===group.speed)paceSetter=max(paceSetter,entry.remaining)
       }
       for(const entry of group.members){
         const lead=rear-entry.remaining
         const floor=clamp(1-lead/(4+sqrt(group.members.length)*2),0,.4)
-        entry.speed=max(group.speed*floor,group.speed-2.5*lead)
+        const catchUp=max(0,entry.remaining-paceSetter-9)
+        const pace=min(entry.speed,group.speed+catchUp*1.8)
+        entry.speed=max(group.speed*floor,pace-2.5*lead)
         if(entry.unit.march?.escort!=null)entry.escortSpeed=group.speed
         if(entry.unit.march)entry.unit.march.waiting=entry.speed<group.speed*.25
       }
@@ -2060,7 +2143,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     if(!operation.sent&&sim.time>=dispatch[0]){
       operation.sent=true
       const group=dispatch.slice(2)
-      if(units.filter(u=>!u.team&&mobile(u)).length+group.length<=65){
+      if(armySize(0)+group.length<=unitLimit){
         group.forEach((code,i)=>spawn(code,0,base.x+15+i*3.5,base.z+6))
         notify(base,dispatch[1])
       }else{
@@ -2222,11 +2305,22 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
   }
   function placeEnemy(code){
     const extra=owns(1,code)
+    if(extra&&(code==='B4'||code==='B5')){
+      const front=atan2(baseZ,-baseX)
+      const offset=code==='B4'?.5:-.5
+      for(const radius of [24,31,18,38]){
+        for(let index=0;index<16;index++){
+          const step=index%2?-(index+1)/2:index/2
+          const angle=front+(step+offset)*PI/8
+          if(!build(code,baseX+radius*cos(angle),-baseZ+radius*sin(angle),1))return true
+        }
+      }
+    }
     const preferred={B3:[12,11],B12:[12,-7],B4:extra?[-14,-11]:[-19,5],B5:extra?[-14,13]:[-18,-5],B2:[-3,15],
       B11:[-14,-15],B13:[-11,6],B6:[8,17],B7:[10,-15],B8:[-8,-16],B14:[-2,-22],B15:[20,3]}
     const [x,z]=preferred[code]||[-12,-3]
     if(!build(code,baseX+x,z-baseZ,1))return true
-    for(let i=0;i<46;i++){
+    for(let i=0;i<86;i++){
       const radius=9+Math.floor(i/10)*4
       if(!build(code,baseX+radius*cos(i*2.4),-baseZ+radius*sin(i*2.4),1))return true
     }
@@ -2331,6 +2425,9 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     if(!canCitadel(home.x,home.z,1)){
       let shelter=side.find(unit=>unit.building&&threatened(unit))
       if(!shelter&&incursion.length>=2)shelter=home
+      if(!shelter&&hard)shelter=army.find(ship=>ship.code==='11'&&!ship.warp&&
+        (threatened(ship)||seen.some(enemy=>dist(enemy,ship)<25))&&
+        army.some(ally=>ally!==ship&&ally.code==='11'&&!ally.warp&&dist(ally,ship)<window.citadelRules.radius))
       if(!shelter&&!easy){
         const radius=window.citadelRules.radius
         let count=2
@@ -2342,7 +2439,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(shelter)citadel(shelter.x,shelter.z,1)
     }
     if(!p.tech.warp)return
-    const fleet=hard?warpShips(army,1).filter(ship=>!ship.recovery&&ship.hp>=ship.maxHp*.55):[]
+    const fleet=warpShips(army,1).filter(ship=>!ship.recovery&&ship.hp>=ship.maxHp*.55)
     if(fleet.length>=2){
       const meet=brain.rendezvous
       const due=meet&&meet.at-sim.time<=4&&meet.at>=sim.time-3
@@ -2354,26 +2451,15 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(target)jumpGroup(fleet,target)
     }
     for(const ship of warpShips(army,1)){
-      const retreat=hard&&ship.hp<ship.maxHp*.4
-      if(!retreat&&hard&&!incursion.length&&(fleet.length>=2||side.some(b=>b.queue[0]?.code==='11'&&
-        b.queue[0].progress>.5)||army.some(other=>
-        other!==ship&&other.code==='11'&&other.hp>=other.maxHp*.55&&other.warpReadyAt>sim.time&&
-        other.warpReadyAt<=sim.time+18)))continue
-      if(!retreat&&(ship.hp<ship.maxHp*.55||ship.recovery))continue
-      let destination
-      if(retreat)destination=side.find(unit=>unit.code==='B13'&&ready(unit))||home
-      else if(incursion.length)destination=home
-      else if(!threatened(ship)){
-        const support=army.find(unit=>unit!==ship&&threatened(unit)&&!unit.warp)
-        const relay=relays.find(site=>site.contested||site.owner===0)
-        destination=support||relay||relays.find(site=>site.owner!==1)
-        if(!destination&&seen.length){
-          const contact=seen[0],fraction=min(1,16/max(1,dist(home,contact)))
-          destination={x:contact.x+(home.x-contact.x)*fraction,z:contact.z+(home.z-contact.z)*fraction}
-        }
+      const retreat=ship.hp<ship.maxHp*.4
+      if(!retreat&&(!incursion.length||ship.hp<ship.maxHp*.55||ship.recovery))continue
+      let destination=retreat&&side.find(unit=>unit.code==='B13'&&ready(unit)&&dist(unit,home)<40)||home
+      if(dist(ship,destination)<(retreat?18:48))continue
+      if(unsafe(destination,ship.r)){
+        destination=Array.from({length:12},(_,i)=>({x:home.x+7*cos(i*PI/6),z:home.z+7*sin(i*PI/6)}))
+          .find(point=>!outside(point.x,point.z,ship.r)&&!unsafe(point,ship.r))
+        if(!destination)continue
       }
-      if(!destination||dist(ship,destination)<(retreat?18:48))continue
-      if(hard&&unsafe(destination,ship.r))continue
       if(!warp([ship],destination.x,destination.z,1)){
         if(retreat){ship.task='';ship.recovery=sim.time+20;brain.retreats++}
         else{ship.task='relay';ship.duty=sim.time+9}
@@ -2545,7 +2631,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     if(hard)observeStrategy(seen,home)
     useAssets(p,home,side,army,seen,incursion)
     for(const v of seen)brain.intel[v.id]={code:v.code,x:v.x,z:v.z,time:sim.time}
-    for(const id in brain.intel)if(sim.time-brain.intel[id].time>12)delete brain.intel[id]
+    for(const id in brain.intel)if(sim.time-brain.intel[id].time>(hard?24:12))delete brain.intel[id]
     const observed=Object.values(brain.intel).map(v=>v.code)
     if(!rules.classic){
       if(brain.sampleAt===undefined||sim.time>=brain.sampleAt){
@@ -2567,16 +2653,36 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
         chooseDoctrine(play.picks[p.doctrines.length],1)
     }
     const [airBias,armorBias,footBias]=brain.study?.bias||[]
+    const elapsed=sim.time/pace
+    const count=code=>side.filter(unit=>unit.code===code).length
+    const sightings=observed.filter(code=>defs[code].producer)
+    const air=sightings.filter(code=>defs[code].air).length
+    const infantryCount=sightings.filter(code=>code.startsWith('I')).length
+    const armor=sightings.length-air-infantryCount
+    const scoutDue=hard&&!incursion.length&&elapsed>38&&sim.time>=(brain.nextRecon||0)
+    if(scoutDue){
+      const drone=army.find(unit=>unit.code==='07'&&!unit.task&&!unit.recovery)
+      if(drone){
+        const offset=[0,32,-32][(brain.sweeps||0)%3]
+        order([drone],-baseX+12,clamp(baseZ+offset,-halfZ+3,halfZ-3))
+        drone.task='scout'
+        drone.duty=assignmentEnd([drone],18,5)
+        brain.sweeps=(brain.sweeps||0)+1
+        brain.nextRecon=sim.time+48
+      }
+    }
     const airThreat=airBias>=35||observed.some(k=>defs[k].air)
     const armorThreat=armorBias>=50||observed.filter(k=>k[0]==='0'&&!defs[k].air).length>=2
     const troops=footBias>=55||observed.filter(k=>k[0]==='I').length>=4
     const has=k=>side.some(b=>b.code===k)
     const building=k=>side.some(b=>b.code===k&&!ready(b))
     const planned=k=>p.tech[k]||side.some(b=>b.queue.some(q=>q.code===k))
-    const elapsed=sim.time/pace
+    const space=unitLimit-armySize(1)
     const needs=[]
     if(!has('B9'))needs.push('B9')
     if(!has('B10'))needs.push('B10')
+    if(hard&&air+armor>=3&&!has('B4'))needs.push('B4')
+    if(hard&&infantryCount>=3&&!has('B5'))needs.push('B5')
     const strips=side.filter(b=>b.code==='B8').length
     const wantedStrips=style==='air'&&elapsed>65?2:1
     if(style==='defensive')needs.push('B4','B5','B13')
@@ -2586,16 +2692,23 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(p.tech.heavy)needs.push('B11')
     }
     if(style==='air'&&strips<wantedStrips&&!building('B8'))needs.push('B8')
-    const depots=style==='industrialist'||hard?4:easy?2:3
+    const depots=hard?defs.B3.limit:style==='industrialist'?4:easy?2:3
     if(elapsed>8&&side.filter(b=>b.code==='B3').length<depots)needs.push('B3')
-    if(airThreat||elapsed>48)needs.push('B4')
+    if(!mission&&hard&&elapsed>65&&!incursion.length)needs.push('B15')
+    const baseline=hard?min(8,1+Math.floor(elapsed/160)):easy?1:min(3,1+Math.floor(elapsed/220))
+    const capacity=hard&&!p.tech.warp?3:Infinity
+    const rockets=min(defs.B4.limit,capacity,baseline+(hard?min(4,Math.floor((air*2+armor)/5)):0))
+    const lasers=min(defs.B5.limit,capacity,baseline+(hard?min(4,Math.floor(infantryCount/3)):0))
+    if(airThreat||armor>=3||elapsed>48)needs.push('B4')
     if(troops||brain.study?.rush||elapsed>64)needs.push('B5')
     if(elapsed>31)needs.push('B2')
     if(elapsed>46&&owns(1,'B2')&&!planned('heavy'))needs.push('heavy')
     if(elapsed>73&&p.tech.heavy)needs.push('B11')
+    if(!mission&&hard&&elapsed>84&&!incursion.length)needs.push('B14')
     if(elapsed>(hard?108:easy?240:155))needs.push('B7')
+    if(hard&&space>0&&p.tech.fabrication&&producer(1,'11')&&!incursion.length)needs.push('11')
     if(elapsed>125&&owns(1,'B2'))needs.push('composite','fabrication','reactors','warp')
-    if(elapsed>160&&p.tech.heavy&&producer(1,'11')&&!incursion.length)needs.push('11')
+    if(space>0&&elapsed>160&&p.tech.heavy&&producer(1,'11')&&!incursion.length)needs.push('11')
     if(elapsed>102&&owns(1,'B2'))needs.push('weapons','armor')
     if(elapsed>127)needs.push('B6','B13','B8')
     if(!mission&&!incursion.length&&elapsed>(style==='industrialist'?95:160))needs.push('B15')
@@ -2605,19 +2718,20 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     function wanted(code){
       if(code==='B3')return true
       if(code==='B8')return strips<wantedStrips
-      if(code==='11'&&hard&&elapsed>270)return side.filter(unit=>unit.code==='11').length<2
-      if((code==='B4'||code==='B5')&&hard&&elapsed>150)return side.filter(unit=>unit.code===code).length<2
+      if(code==='11')return count(code)<2
+      if(code==='B4'||code==='B5')return count(code)<(code==='B4'?rockets:lasers)
       return !has(code)
     }
     let next=needs.find(k=>wanted(k)&&!planned(k)&&(!defs[k].requires||defs[k].requires.every(id=>p.tech[id])))
     if(p.power<0||next&&p.power<defs[next].power)next='B12'
-    const shieldReserve=owns(1,'B7')&&army.length>=8&&p.cooldowns.citadel<10?window.citadelRules.cost:0
+    const shieldReserve=owns(1,'B7')&&p.cooldowns.citadel<10&&
+      (hard&&count('11')>=2||army.length>=8&&(incursion.length||side.some(unit=>sim.time-(unit.lastHit??-10)<5)))?window.citadelRules.cost:0
     if(next&&!building(next)&&(next==='B12'||p.credits>=defs[next].cost+shieldReserve)&&!canBuy(next,1)){
       if(defs[next].producer)buy(next,1)
       else placeEnemy(next)
     }
     const reserve=shieldReserve+(!incursion.length&&army.length>=(easy?6:8)&&next?defs[next].cost:0)
-    if(army.length<(easy?17:hard?35:26)){
+    if(space>0&&armySize(1)<unitLimit){
       const rotation=['02','I2','05D','I1','I3','05F','I2','08','I4','05A','06','05B','05C']
       const late=['01','I2','03','05D','04','I3','05F','10','02','I2','05B']
       const roster=owns(1,'B11')?(style==='technologist'?['01','03','04','I2','05F','01','05D']:late):play.roster||rotation
@@ -2633,8 +2747,39 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       if(!has('I5')&&need('I5',1))pool.unshift('I5')
       if(observed.includes('11')&&need('04',2))pool.unshift('04')
       if(brain.rebuild&&need('05D',2))pool.unshift('05D')
-      const code=pool.find(k=>producer(1,k)?.queue.length===0)
-      if(code&&p.credits>=defs[code].cost+reserve&&!buy(code,1))trained++
+      if(hard){
+        const counters=[]
+        function counter(code,wanted){
+          const queued=side.reduce((sum,b)=>sum+b.queue.filter(q=>q.code===code).length,0)
+          const gap=wanted-count(code)-queued
+          if(gap>0)counters.push({code,gap})
+        }
+        counter('09',min(8,ceil(air*.65)))
+        counter('04',min(5,ceil((air+observed.filter(k=>k==='11').length)/3)))
+        counter('I2',min(12,ceil(armor*.8+air*.45)))
+        counter('01',min(8,ceil(armor*.55)))
+        counter('10',min(5,ceil(armor/4)))
+        counter('I4',min(5,observed.filter(k=>k==='I3').length))
+        counter('06',min(6,ceil(infantryCount/3)))
+        counter('I3',min(6,ceil(infantryCount/3)))
+        counter('08',min(4,Math.floor(infantryCount/4)))
+        pool.unshift(...counters.sort((a,b)=>b.gap-a.gap).map(item=>item.code))
+        if(scoutDue&&!count('07')&&!planned('07'))pool.unshift('07')
+      }
+      const budget=hard&&p.credits>=reserve+650?3:1
+      let orders=0
+      for(const code of new Set(pool)){
+        if(producer(1,code)?.queue.length!==0)continue
+        if(p.credits<defs[code].cost+reserve){
+          if(hard&&owns(1,'B15')&&army.length<18&&sim.time>=(brain.reinforceAt||0)&&p.credits>=shieldReserve+180){
+            const relief=pool.find(k=>defs[k].cost<=230&&p.credits>=shieldReserve+defs[k].cost&&producer(1,k)?.queue.length===0)
+            if(relief&&!buy(relief,1)){trained++;brain.reinforceAt=sim.time+28}
+          }
+          break
+        }
+        if(!buy(code,1)){trained++;orders++}
+        if(orders>=budget||orders>=space)break
+      }
     }
     const workshop=side.find(b=>b.code==='B13'&&ready(b))
     const engineer=army.find(u=>u.code==='I5')
@@ -2660,6 +2805,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
         }
       }
       if(unit.task==='guard'&&!incursion.length)unit.task=''
+      if(unit.task==='scout'&&sim.time>unit.duty)unit.task=''
       if(unit.task==='relay'&&!unit.moving&&unit.path.length===0&&sim.time>unit.duty)unit.task=''
       if(unit.task==='wave'&&!unit.moving&&!unit.path.length&&!unit.target)unit.task=''
     }
@@ -2725,7 +2871,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
       }
     }
     if(sim.time>=wave&&hq){
-      const size=min(hard?15:11,(easy?3:hard?7:4)+2*waveIndex)
+      const size=min(hard?24:11,(easy?3:hard?7:4)+(hard?3:2)*waveIndex)
       const reserveCount=style==='defensive'||brain.rebuild||brain.study?.rush?4:0
       const free=available.filter(v=>!v.task||v.task==='relay'&&sim.time>v.duty)
       const fleet=hard&&p.tech.warp?warpShips(free,1).filter(ship=>ship.hp>=ship.maxHp*.55):[]
@@ -2748,7 +2894,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
           for(const unit of squad)unit.task='wave'
         }
         waveIndex++
-        wave=sim.time+(defending?35:easy?76:hard?53:68)*pace*play.wave
+        wave=sim.time+(defending?35:easy?76:hard?44:68)*pace*play.wave
         notify(hq,'Enemy wave approaching')
       }else wave=sim.time+6
     }
@@ -2770,6 +2916,7 @@ window.createMatch=function(map,difficulty='normal',mission=null,rules={}){
     }
     if(!pvp)ai()
     operations?.tick(dt)
+    prepareHalts()
     for(const u of units)if(u.hp>0)act(u,dt)
     if(engaged.size){
       for(const u of moves)if(u.march&&!u.counterMove&&engaged.has(u.march.id)){

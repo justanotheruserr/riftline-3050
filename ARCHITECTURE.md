@@ -106,9 +106,9 @@ The simulation resolves impacts from positions at the shared tick. There is no r
 
 The UI validates the envelope, map and roster. Simulation restore validates the version, entities, queues and players, rebuilds references and spatial indexes, and restores operations and history. Older saves may start a new recording on resume. A rejected save leaves the player able to start a fresh match. Browser storage is location-specific and may be unavailable.
 
-## Multiplayer protocol 13
+## Multiplayer protocol 14
 
-Both players and the host must run v1.0.9. Protocol 13 shares the host’s Hard co-op profile at setup and includes AI decisions in the simulation checksum. The relay rejects protocol 12 clients.
+Both players and the host must run v1.0.10. Protocol 14 adds Stop fire and move, shares the host’s Hard co-op profile at setup and includes AI decisions in the simulation checksum. The relay rejects older clients.
 
 The renderer follows ground vehicles across each simulation step and records cleared vegetation locally. The underlying Atlas tiles and simulation rules stay the same.
 

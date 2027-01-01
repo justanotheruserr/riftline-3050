@@ -35,11 +35,11 @@ with patch.object(LAN.time, 'perf_counter', return_value=100) as clock:
     assert sync(host)['tick']==0
     assert sync(guest)['tick']==0
     clock.return_value+=1
-    first=sync(guest,commands=[dict(op='orders',action='set',ids=[18],stance='passive')])
+    first=sync(guest,commands=[dict(op='orders',action='set',ids=[18],stance='returnFire')])
     assert first['tick']==10 and first['sides']==['AX','JP']
     assert first['rules']==dict(weather=True,logistics=False,victory='control',mode='versus',difficulty='normal',enemy='AX')
     clock.return_value+=4.5
-    retry=sync(guest,commands=[dict(op='orders',action='set',ids=[18],stance='passive')])
+    retry=sync(guest,commands=[dict(op='orders',action='set',ids=[18],stance='returnFire')])
     assert retry['tick']==100 and len(retry['commands'])==1
     assert sync(host)['commands']==retry['commands']
     assert sync(host,100,samples=[[1,71],[100,81]])['verified']==-1

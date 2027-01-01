@@ -1,6 +1,7 @@
 import {packager} from '@electron/packager'
 import {access, cp, mkdir, readFile, readdir, stat} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
 
@@ -44,10 +45,28 @@ const [folder] = await packager({
 })
 if (host) {
   const contents = await readdir(host, {recursive: true, withFileTypes: true})
-  if (contents.some(item => item.isSymbolicLink() || /^\.|\.(?:log|env|pem|key|pyc)$/i.test(item.name))) {
+  if (contents.some(item => item.isSymbolicLink() || /^\.|\.(?:log|env|pem|key|pyc|dpapi)$/i.test(item.name))) {
     throw Error('Host folder must contain only the built runtime and its public notices.')
   }
   await cp(host, path.join(folder, 'Host'), {recursive: true})
+  if (contents.some(item => item.name === 'RiftlineHost.json')) {
+    const metadata = await readFile(path.join(host,'RiftlineHost.json'))
+    const {record,signature} = JSON.parse(metadata)
+    const executable = await readFile(path.join(host,'RiftlineHost.exe'))
+    if (record.version !== manifest.version || record.size !== executable.length ||
+        record.sha256 !== createHash('sha256').update(executable).digest('hex') || !/^[0-9a-f]{128}$/.test(signature)) {
+      throw Error('Rebuild the signed host for this release before packaging.')
+    }
+    await mkdir(release, {recursive:true})
+    if (host !== release) {
+      for (const name of ['RiftlineHost.exe','RiftlineHost.json']) {
+        await cp(path.join(host,name),path.join(release,name))
+      }
+    }
+    console.log('Include RiftlineHost.exe and RiftlineHost.json as separate GitHub release assets.')
+  } else {
+    console.warn('Local host build only. To publish automatic host updates, sign the host with Host/build.py.')
+  }
 }
 const resources = path.join(folder, 'resources', 'app')
 for (const required of appFiles) await access(path.join(resources, required))

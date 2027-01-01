@@ -1,5 +1,5 @@
 'use strict'
-window.RIFTLINE_VERSION='1.0.9'
+window.RIFTLINE_VERSION='1.0.10'
 window.RIFTLINE_SERVER='https://riftline.129-225-73-191.sslip.io'
 window.riftAsset=path=>{
  const hash=window.RIFTLINE_ASSETS?.[path]
@@ -8,7 +8,7 @@ window.riftAsset=path=>{
 window.riftUpdates=(()=>{
  const hosted=Boolean(window.RIFTLINE_BUILD),local=location.protocol==='file:'
  const desktop=window.riftDesktop
- let current=window.RIFTLINE_BUILD||'1.0.9'
+ let current=window.RIFTLINE_BUILD||'1.0.10'
  let required='',pending,applying=false,ready=false
  const valid=value=>typeof value==='string'&&/^\d+\.\d+\.\d+(?:-r[1-9]\d*)?$/.test(value)
  const byId=id=>document.getElementById(id)

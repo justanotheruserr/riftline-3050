@@ -18,6 +18,14 @@ if not FROZEN:
     sys.path.insert(0, str(HERE.parent))
 BUNDLE = HERE.parent / 'resources' / 'app'
 GAME = Path(os.getenv('RIFTLINE_ROOT') or (BUNDLE if (BUNDLE / 'Play.html').is_file() else HERE.parent)).resolve()
+NOTICE = ''
+if __name__ == '__main__' and FROZEN:
+    if sys.argv[1:] == ['--host-runtime'] or sys.argv[1:2] == ['--check-host']:
+        HERE = Path.cwd()
+        NOTICE = os.environ.get('RIFTLINE_HOST_NOTICE','')
+    else:
+        from host_updates import start
+        GAME, NOTICE = start(GAME, HERE)
 os.environ['RIFTLINE_ROOT'] = str(GAME)
 import LAN
 
@@ -166,4 +174,10 @@ class Host:
 
 if __name__=='__main__':
     from panel import launch
-    launch(Host(), LAN.RELEASE)
+    if sys.argv[1:2] == ['--check-host']:
+        version = (GAME/'RTS/version.js').read_text(encoding='utf8')
+        compatible = (sys.argv[2:] == [LAN.RELEASE,str(LAN.PROTOCOL)]
+                      and "window.RIFTLINE_VERSION='"+LAN.RELEASE+"'" in version
+                      and all(name in LAN.FILES for name in ['RTS/sim.js','RTS/game.js','GLB/US-01.glb']))
+        raise SystemExit(0 if compatible else 1)
+    launch(Host(), LAN.RELEASE, NOTICE)
